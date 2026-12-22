@@ -154,10 +154,6 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .cover img{width:100%;height:100%;object-fit:cover}
 .cover-title{padding:10px 10px 10px 16px;text-align:center;font-weight:700;font-size:12px;overflow:hidden}
 
-.areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px;align-content:start;padding:10px}
-.page-body>.areas .card,.page>div>.areas .card{box-shadow:none}
-.page>div>.areas{padding:0}
-.areas .card{align-self:start}
 .toolbar{display:flex;justify-content:flex-end;margin-bottom:8px}
 .step{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;background:var(--surface-3);font-size:11px}
 .step.ok{background:var(--solid);color:var(--on-solid)}
@@ -294,9 +290,6 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .goal-new{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:170px;border-radius:22px;background:none;border:1.5px dashed var(--line-strong);color:var(--mute);font-weight:600}
 .goal-new:hover{color:var(--ink);background:var(--surface)}
 
-/* Competencias: una tarjeta por área */
-.areas{align-content:start;grid-auto-rows:max-content}
-.areas .card{border-radius:18px}
 
 /* Conocimiento */
 .two-col{display:grid;grid-template-columns:minmax(300px,2fr) 3fr;gap:10px}
@@ -482,13 +475,51 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .poster{position:relative;flex:0 0 268px;height:158px;scroll-snap-align:start;border-radius:16px;overflow:hidden;background:var(--p,var(--surface-2));transition:transform .18s,box-shadow .18s}
 .poster:hover,.poster:focus-within{transform:scale(1.04);z-index:2;box-shadow:var(--shadow-lg)}
 .poster>a{height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;padding:12px 14px 14px}
-.poster.poster:has(.poster-act) small{right:104px}
+.poster.poster:has(.poster-act) small{right:84px}
 .poster small{position:absolute;top:11px;left:14px;right:14px;display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--c,var(--mute));white-space:nowrap;overflow:hidden}
 .poster b{font:400 17px/1.2 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .poster span,.poster em{font-size:10.5px;font-style:normal;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .poster em{color:var(--mute)}
 .poster .watch{margin-top:4px}
 .poster-act{position:absolute;top:7px;right:8px;display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px;border:0;border-radius:8px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-size:11px;font-weight:700}
+
+/* Cifras que filtran, grupos por estado y competencias */
+.tilebar{flex:none}
+.stats.pick{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+button.stat{font:inherit;text-align:left;border:2px solid transparent;cursor:pointer}
+button.stat:hover{filter:brightness(.97)}
+button.stat.on{border-color:var(--solid)}
+.grouped>section>header{display:flex;align-items:center;gap:9px;padding:14px 14px 2px}
+.grouped h3{font:400 18px var(--serif)}
+.grouped .table-wrap{max-height:none;overflow:visible}
+.comps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:12px;align-content:start}
+.comp{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:14px 16px;border-radius:18px;background:var(--p,var(--surface-2))}
+.comp:hover{box-shadow:var(--shadow-lg)}
+.comp small{font-size:10.5px;font-weight:700;color:var(--c,var(--mute))}
+.comp>b{font:400 18px/1.25 var(--serif)}
+.comp .levels i{width:30px;height:8px}
+.comp .levels i:not(.on):not(.goal){background:var(--surface)}
+.comp>span{font-size:11px;color:var(--ink-2)}
+.comp em{font-style:normal;font-size:10.5px;color:var(--mute)}
+
+/* Inicio compacto: todo de un vistazo */
+.flix{padding-bottom:8px}
+.hero{min-height:0;margin:8px 8px 0;padding:12px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:20px;row-gap:3px;align-items:center}
+.hero>small,.hero>h2,.hero>p,.hero>.hero-progress{grid-column:1}
+.hero h2{font-size:25px}
+.hero-progress .watch{width:260px}
+.hero>.hero-actions{grid-column:2;grid-row:1/span 4;margin:0}
+.hero-main,.hero-alt{height:34px;padding:0 18px}
+.flix-now{padding:8px 20px 0}
+.flix-row{margin-top:6px}
+.flix-row>header{padding:0 20px}
+.flix-row h2{font-size:17px}
+.shelf-row{padding:6px 20px;scroll-padding:0 20px}
+.poster{flex-basis:228px;height:118px}
+.poster>a{padding:9px 12px 10px;gap:1px}
+.poster small{top:9px;left:12px}
+.poster b{font-size:15px;-webkit-line-clamp:1}
+.poster-act{top:5px;right:6px;height:24px}
 
 /* Inicio: tarjetas en proceso y Novedades al lado */
 .page-body.home-split{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr);gap:12px;overflow:hidden}
@@ -1888,61 +1919,97 @@ window.M = window.M || {};
     return box;
   }
 
-  function stats(kind, rows) {
-    const db = store.db, t = today(), year = t.slice(0, 4);
-    const count = fn => rows.filter(fn).length;
-    const done = m => metrics.compare(db, m, 'anual', t).value;
-    const sets = {
-      book: [['Terminados este año', done('libros')], ['Leyendo', count(r => r.status === 'leyendo')], ['Pendientes', count(r => r.status === 'pendiente')], ['Páginas leídas este año', num(db.sessions.filter(s => s.on_date >= year).reduce((a, s) => a + (s.pages || 0), 0))]],
-      course: [['Completados este año', done('cursos')], ['En curso', count(r => r.status === 'en_curso')], ['Pendientes', count(r => r.status === 'pendiente')], ['Horas certificables completadas', num(rows.filter(r => r.status === 'completado').reduce((a, r) => a + (r.duration_hours || 0), 0))]],
-      certification: [['Vigentes', count(r => metrics.certState(db, r, t).key === 'vigente')], ['Por vencer (90 días)', count(r => metrics.certState(db, r, t).key === 'por_vencer')], ['Vencidas', count(r => metrics.certState(db, r, t).key === 'vencida')], ['En proceso', count(r => r.status === 'en_proceso')]],
-      research: [['Conservadas este año', done('investigaciones')], ['Con documento', count(r => r.document_path)], ['Con reflexión propia', count(r => r.reflection || r.impact_reason)], ['Sin evaluar', count(r => !r.evidence_level || r.evidence_level === 'sin_evaluar')]],
-      insight: [['Este año', done('ensenanzas')], ['Aplicadas', count(r => db.practices.some(p => p.node_id === r.id))], ['Por aplicar', count(r => !db.practices.some(p => p.node_id === r.id))], ['Orígenes distintos', new Set(rows.map(r => r.origin_kind)).size]],
-      case: [['Personas de éxito', count(r => r.subject === 'persona' && r.outcome === 'exito')], ['Personas de fracaso', count(r => r.subject === 'persona' && r.outcome === 'fracaso')], ['Empresas exitosas', count(r => r.subject === 'empresa' && r.outcome === 'exito')], ['Empresas fracasadas', count(r => r.subject === 'empresa' && r.outcome === 'fracaso')]],
-      competency: [['Competencias', rows.length], ['Avanzadas o más', count(r => r.level >= 4)], ['Bajo su objetivo', count(r => r.target_level > r.level)], ['Áreas', new Set(rows.map(r => r.area).filter(Boolean)).size]]
-    };
-    return h('div.stats', (sets[kind] || []).map(([label, value], i) => h('div.stat.t' + i, h('span', label), h('b', String(value)))));
+  /** Cada cifra es también un filtro: [etiqueta, condición]. Sin condición, muestra todo. */
+  function tilesOf(kind, rows) {
+    const db = store.db, t = today();
+    const is = (field, value) => r => r[field] === value;
+    const cert = key => r => metrics.certState(db, r, t).key === key;
+    const applied = r => db.practices.some(p => p.node_id === r.id);
+    const kase = (subject, outcome) => r => r.subject === subject && r.outcome === outcome;
+    const extra = (label, test) => rows.some(test) ? [[label, test]] : [];
+    return ({
+      book: [['Leyendo', is('status', 'leyendo')], ['Pendientes', is('status', 'pendiente')], ...extra('Abandonados', is('status', 'abandonado')), ['Terminados', is('status', 'terminado')]],
+      course: [['En curso', is('status', 'en_curso')], ['Pendientes', is('status', 'pendiente')], ...extra('Abandonados', is('status', 'abandonado')), ['Terminados', is('status', 'completado')]],
+      certification: [['En proceso', is('status', 'en_proceso')], ['Vencidas', cert('vencida')], ['Por vencer (90 días)', cert('por_vencer')], ['Vigentes', cert('vigente')]],
+      research: [['Todas', null], ['Con documento', r => !!r.document_path], ['Con reflexión propia', r => !!(r.reflection || r.impact_reason)], ['Sin evaluar', r => !r.evidence_level || r.evidence_level === 'sin_evaluar']],
+      insight: [['Todas', null], ['Por aplicar', r => !applied(r)], ['Aplicadas', applied]],
+      case: [['Personas de éxito', kase('persona', 'exito')], ['Personas de fracaso', kase('persona', 'fracaso')], ['Empresas exitosas', kase('empresa', 'exito')], ['Empresas fracasadas', kase('empresa', 'fracaso')]],
+      competency: [['Todas', null], ['Bajo su objetivo', r => r.target_level > r.level], ['En su objetivo', r => !(r.target_level > r.level)], ['Avanzadas o más', r => r.level >= 4]]
+    })[kind] || [];
   }
 
-  function competencyMap(rows) {
-    if (!rows.length) return null;
-    const groups = new Map();
-    for (const r of rows) { const k = r.area || 'Sin área'; (groups.get(k) || groups.set(k, []).get(k)).push(r); }
-    return h('div.areas', [...groups].map(([area, list]) => h('section.card', h('header', h('h3', area), h('span.count', String(list.length))),
-      h('ul.rows', list.sort((a, b) => b.level - a.level).map(c => h('li', h('a.grow', { href: '#/competencias/' + c.id }, c.title),
-        h('span.levels', [1, 2, 3, 4, 5].map(i => h('i' + (i <= c.level ? '.on' : i <= c.target_level ? '.goal' : '')))), h('small', E.level[c.level])))))));
+  /** Grupos por estado; lo terminado siempre va al final. */
+  function groupsOf(kind) {
+    const db = store.db, t = today();
+    const by = (field, pairs) => pairs.map(([value, label]) => [label, r => r[field] === value]);
+    if (kind === 'book') return by('status', [['leyendo', 'Leyendo'], ['pendiente', 'Pendientes'], ['abandonado', 'Abandonados'], ['terminado', 'Terminados']]);
+    if (kind === 'course') return by('status', [['en_curso', 'En curso'], ['pendiente', 'Pendientes'], ['abandonado', 'Abandonados'], ['completado', 'Terminados']]);
+    if (kind === 'case') return by('study_status', [['aprendiendo', 'Aprendiendo'], ['pendiente', 'Pendientes'], ['aprendido', 'Aprendidos']]);
+    if (kind === 'certification') return [['En proceso', 'en_proceso'], ['Vencidas', 'vencida'], ['Por vencer', 'por_vencer'], ['Revocadas', 'revocada'], ['Vigentes', 'vigente']]
+      .map(([label, key]) => [label, r => metrics.certState(db, r, t).key === key]);
+    return null;
+  }
+
+  M.statTiles = statTiles;
+  function statTiles(items, selected, pick) {
+    return h('div.stats.pick', items.map(([label, value], i) => h('button.stat.t' + (i % 4) + (selected === i ? '.on' : ''),
+      { type: 'button', 'aria-pressed': String(selected === i), title: selected === i ? 'Quitar filtro' : 'Ver solo: ' + label, onclick: () => pick(selected === i ? null : i) },
+      h('span', label), h('b', String(value)))));
+  }
+
+  function competencyCards(rows) {
+    const reached = r => r.target_level > r.level ? 0 : 1;
+    return h('div.comps', [...rows].sort((a, b) => reached(a) - reached(b) || String(a.area).localeCompare(String(b.area), 'es') || a.title.localeCompare(b.title, 'es')).map(c => {
+      const links = store.linksOf(c.id).length;
+      return h('a.comp.' + M.ui.tone(c.topic_id), { href: '#/competencias/' + c.id },
+        h('small', c.area || 'Sin área'),
+        h('b', c.title),
+        h('span.levels', [1, 2, 3, 4, 5].map(i => h('i' + (i <= c.level ? '.on' : i <= c.target_level ? '.goal' : '')))),
+        h('span', E.level[c.level] + (c.target_level > c.level ? ' → ' + E.level[c.target_level] : ' · en su objetivo')),
+        h('em', M.plural(links, 'contribución', 'contribuciones')));
+    }));
   }
 
   function listPage(kind) {
     const spec = SPECS[kind], meta = KINDS[kind];
-    const s = state[kind] || (state[kind] = { q: '', filter: '', view: kind === 'competency' ? 'mapa' : 'tabla' });
+    const s = state[kind] || (state[kind] = { q: '', tile: null, view: 'tabla' });
     const all = store.records(kind);
+    const tiles = tilesOf(kind, all);
+    if (s.tile != null && !tiles[s.tile]) s.tile = null;
     const body = h('div.page-body');
+    const bar = h('div.tilebar');
     const open = r => { location.hash = '#/' + meta.route + '/' + r.id; };
+    const shelf = rows => h('div.shelf', rows.map(r => h('a.volume', { href: '#/libros/' + r.id, title: r.title }, cover(r), h('b', r.title), h('small', M.authorNames(r)), r.total_pages ? progress(r.current_page / r.total_pages) : null)));
+    const show = (id, rows) => kind === 'book' && s.view === 'portadas' ? shelf(rows) : table(id, spec.columns(), rows, open, 'Sin coincidencias');
 
     const draw = () => {
-      const q = norm(s.q);
-      const rows = all.filter(r => (!s.filter || r[spec.filter[0]] === s.filter) &&
+      const q = norm(s.q), test = s.tile == null ? null : tiles[s.tile][1];
+      const rows = all.filter(r => (!test || test(r)) &&
         (!q || norm([r.title, M.authorNames(r), r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
         .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
+      const groups = groupsOf(kind);
       let content;
       if (!all.length) content = emptyState('Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
-      else if (kind === 'book' && s.view === 'portadas') content = rows.length ? h('div.shelf', rows.map(r => h('a.volume', { href: '#/libros/' + r.id, title: r.title }, cover(r), h('b', r.title), h('small', M.authorNames(r)), r.total_pages ? progress(r.current_page / r.total_pages) : null))) : emptyState('Sin coincidencias');
-      else if (kind === 'competency' && s.view === 'mapa') content = competencyMap(rows) || emptyState('Sin coincidencias');
-      else content = table(kind, spec.columns(), rows, open, 'Sin coincidencias');
+      else if (!rows.length) content = emptyState('Sin coincidencias');
+      else if (kind === 'competency') content = competencyCards(rows);
+      else if (groups) content = h('div.grouped', groups.map(([label, member], i) => {
+        const list = rows.filter(member);
+        return list.length ? h('section', { 'aria-label': label }, h('header', h('h3', label), h('span.count', String(list.length))), show(kind + i, list)) : null;
+      }));
+      else content = show(kind, rows);
       body.replaceChildren(content);
+      bar.replaceChildren(statTiles(tiles.map(([label, fn]) => [label, fn ? all.filter(fn).length : all.length]), s.tile, i => { s.tile = i; draw(); }));
     };
     draw();
 
-    const views = kind === 'book' ? [['tabla', 'Tabla'], ['portadas', 'Portadas']] : kind === 'competency' ? [['tabla', 'Tabla'], ['mapa', 'Mapa']] : null;
+    const views = kind === 'book' ? [['tabla', 'Tabla'], ['portadas', 'Portadas']] : null;
     return h('div.page',
       h('header.page-head', h('h1', icon(meta.icon, 20), meta.many),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar ' + meta.many, value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
-          spec.filter && h('select', { 'aria-label': 'Filtrar por categoría', onchange: e => { s.filter = e.target.value; draw(); } }, h('option', { value: '' }, 'Todos'), Object.entries(spec.filter[1]).map(([v, l]) => h('option', { value: v, selected: s.filter === v }, l))),
           views && tabs(views, s.view, v => { s.view = v; M.render(); }),
           btn(meta.one, () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }))),
-      stats(kind, all),
+      bar,
       h('section.card.fill', body));
   }
 
@@ -2075,11 +2142,15 @@ window.M = window.M || {};
   }
 
   function documentacion() {
-    const all = rows(), year = today().slice(0, 4);
+    const all = rows();
     const href = r => '#/' + (r.rec.kind === 'document' ? 'documentacion' : KINDS[r.rec.kind].route) + '/' + r.rec.id;
     const create = () => M.editRecord('document', null, {}, id => { location.hash = '#/documentacion/' + id; });
     const body = h('div.page-body.card');
+    const bar = h('div.tilebar');
+    const tiles = [['Desactualizados', 'desactualizado'], ['Por revisar (30 días)', 'por_revisar'], ['Sin revisión', 'sin_fecha'], ['Al día', 'al_dia']];
     const draw = () => {
+      const picked = tiles.findIndex(t => t[1] === state.status);
+      bar.replaceChildren(M.statTiles(tiles.map(([label, key]) => [label, all.filter(r => r.status === key).length]), picked < 0 ? null : picked, i => { state.status = i == null ? '' : tiles[i][1]; draw(); }));
       const q = norm(state.q);
       const list = all.filter(r => (!state.status || r.status === state.status) &&
         (!q || norm([r.rec.title, r.rec.issuer, r.rec.tags.join(' '), M.topicName(r.rec), r.type].join(' ')).includes(q)));
@@ -2097,16 +2168,12 @@ window.M = window.M || {};
     };
     draw();
 
-    const count = s => all.filter(r => r.status === s).length;
-    const tiles = [['Al día', count('al_dia')], ['Por revisar (30 días)', count('por_revisar')], ['Desactualizados', count('desactualizado')],
-      ['Actualizaciones este año', store.all('doc_updates').filter(u => u.on_date.startsWith(year)).length]];
     return h('div.page',
       h('header.page-head', h('h1', 'Documentación'),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar documentos', value: state.q, oninput: e => { state.q = e.target.value; draw(); } }),
-          h('select', { 'aria-label': 'Filtrar por estado', onchange: e => { state.status = e.target.value; draw(); } }, h('option', { value: '' }, 'Todos'), Object.entries(STATUS).map(([v, [l]]) => h('option', { value: v, selected: state.status === v }, l))),
           btn('Documento', create, { kind: 'primary', icon: 'plus' }))),
-      h('div.stats', tiles.map(([label, value], i) => h('div.stat.t' + i, h('span', label), h('b', num(value))))),
+      bar,
       body);
   }
 
@@ -2245,7 +2312,7 @@ window.M = window.M || {};
       const group = groups.get(rec.id) || groups.set(rec.id, { rec, list: [] }).get(rec.id);
       for (const { r, score } of found) {
         used.add(r.id);
-        group.list.push({ rec: r, why: score === 3 ? 'Conectado con lo que aprendes' : score === 2 ? 'Mismo tema' : 'Misma área: ' + area.name });
+        group.list.push({ rec: r, why: (score === 3 ? 'Conectado con «' : score === 2 ? 'Mismo tema que «' : 'Misma área que «') + rec.title + '»' });
       }
     }
     return [...groups.values()];
@@ -2278,8 +2345,8 @@ window.M = window.M || {};
           behind ? h('a.alert', { href: '#/cronograma' }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
           late ? h('a.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null),
         row('Seguir aprendiendo', active.map(fromItem)),
-        recommendations(active.length ? active : items, items).map(g => row('Porque estás aprendiendo «' + g.rec.title + '»',
-          g.list.map(x => poster({ rec: x.rec, label: KINDS[x.rec.kind].one + ' · ' + topic(x.rec), line: byOf(x.rec), note: x.why })))),
+        row('Recomendado por lo que estás aprendiendo', recommendations(active.length ? active : items, items).flatMap(g => g.list)
+          .map(x => poster({ rec: x.rec, label: KINDS[x.rec.kind].one + ' · ' + topic(x.rec), line: byOf(x.rec), note: x.why }))),
         row('Por actualizar', review.map(fromItem))),
         M.novedadesCard()));
   }
