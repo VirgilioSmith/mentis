@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mentis · inteligencia del conocimiento</title>
+<style>
+:root{--bg:#f4f3f8;--surface:#fff;--raised:#efedf6;--line:#dedbe9;--text:#1b1c25;--muted:#62657a;--accent:#6450d6;--on-accent:#fff;--soft:#6450d61a;--danger:#b4233c;--shadow:0 1px 2px #1b1c2514,0 8px 24px #1b1c250a;color-scheme:light}
+[data-theme=dark]{--bg:#13151c;--surface:#1a1d27;--raised:#222634;--line:#2e3344;--text:#ecedf4;--muted:#9ea3ba;--accent:#a392ff;--on-accent:#15121f;--soft:#a392ff24;--danger:#ff8496;--shadow:0 1px 2px #0006;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:12px 28px;background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:650;letter-spacing:-.02em}
+.brand i{width:11px;height:11px;border-radius:50% 50% 50% 2px;background:var(--accent)}
+nav{display:flex;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px}
+nav button,.tabs button{border:0;background:none;padding:6px 16px;border-radius:999px;cursor:pointer;color:var(--muted)}
+nav button[aria-current],.tabs button[aria-current]{background:var(--accent);color:var(--on-accent);font-weight:600}
+.tools{display:flex;gap:8px;justify-content:flex-end}
+main{max-width:1180px;margin:0 auto;padding:26px 28px 60px}
+h1{font-size:25px;margin:0;letter-spacing:-.025em}
+h2{font-size:15px;margin:0 0 10px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.muted{color:var(--muted)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:22px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:7px 13px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.danger{color:var(--danger)}
+.btn.small{padding:3px 9px;font-size:13px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.kpis{display:grid;gap:14px;grid-template-columns:repeat(4,1fr);margin-bottom:22px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+button.card{text-align:left;cursor:pointer;width:100%;display:block}
+button.card:hover{border-color:var(--accent)}
+.kpi b{display:block;font-size:30px;line-height:1.15;letter-spacing:-.03em}
+.split{display:grid;grid-template-columns:2fr 1fr;gap:18px;align-items:start}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--accent);margin-right:4px}
+.bar{height:6px;border-radius:9px;background:var(--raised);overflow:hidden;margin:10px 0 4px}
+.bar span{display:block;height:100%;background:var(--accent)}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.linkish{border:0;background:none;padding:0;cursor:pointer;text-align:left}
+.linkish:hover{color:var(--accent)}
+.filters{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+input,select,textarea{background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:8px 10px;max-width:100%}
+input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px}
+::placeholder{color:var(--muted)}
+::file-selector-button{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:4px 10px;margin-right:10px;cursor:pointer}
+dialog{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:22px;width:min(560px,94vw);max-height:90vh}
+dialog::backdrop{background:#05060ab3}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.fields label>*{font-size:14px;color:var(--text);width:100%}
+.fields .wide{grid-column:1/-1}
+.actions{display:flex;gap:8px;justify-content:flex-end}
+.actions .left{margin-right:auto}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.week .card{padding:10px;min-height:250px}
+.block{display:block;width:100%;border:0;border-left:3px solid var(--accent);background:var(--soft);border-radius:7px;padding:6px 8px;margin-top:7px;cursor:pointer;text-align:left;font-size:13px}
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.month .day{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-height:86px;padding:6px;font-size:12px;overflow:hidden}
+.month .today{border-color:var(--accent);border-width:2px}
+.month .out{opacity:.35}
+.graph{width:100%;height:540px;cursor:grab;touch-action:none;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.graph line{stroke:var(--muted);stroke-opacity:.5;stroke-width:1.5}
+.graph text{fill:var(--text);font-size:14px}
+.graph g.node{cursor:pointer}
+.graph .dim{opacity:.18}
+.empty{padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:9px;z-index:20}
+#toast:empty{display:none}
+@media(max-width:900px){header{grid-template-columns:1fr auto;padding:10px 14px}nav{grid-row:2;grid-column:1/-1;justify-self:center}main{padding:18px 14px}.split{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.week{grid-template-columns:1fr}.week .card{min-height:0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>mentis</div>
+  <nav id="nav" aria-label="Principal"></nav>
+  <div class="tools">
+    <button class="btn" data-act="search" title="Buscar (⌘K o Ctrl+K)">Buscar ⌘K</button>
+    <button class="btn" data-act="theme" id="themeBtn"></button>
+  </div>
+</header>
+<main id="view"></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+const KEY='mentis.v1', MAX_FILE=1024*1024;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const fmt=s=>s?new Date(s+'T12:00').toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'}):'';
+const DAYS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const STATUS=['Pendiente','En proceso','Completado'];
+
+/* Cada módulo declara sus campos: [clave, etiqueta, tipo, opciones] */
+const common=[['status','Estado','select',STATUS],['category','Clasificación','category']];
+const progress=['progress','Avance (%)','number'];
+const notes=['notes','Notas','textarea'], url=['url','Enlace (https://…)','url'];
+const TYPES={
+ libro:{name:'Libros',one:'libro',color:'#8b7cf6',fields:[['author','Autor','text'],...common,progress,url,notes]},
+ curso:{name:'Cursos',one:'curso',color:'#35b6a4',fields:[['author','Plataforma','text'],...common,progress,url,notes]},
+ certificacion:{name:'Certificaciones',one:'certificación',color:'#e0a43a',fields:[['author','Entidad','text'],...common,progress,['date','Vence','date'],url,notes]},
+ investigacion:{name:'Investigaciones',one:'investigación',color:'#4f9be8',fields:[['question','Pregunta','text'],...common,progress,url,notes]},
+ caso:{name:'Casos de estudio',one:'caso',color:'#e2718f',fields:[['subject','Sobre','select',['Persona','Empresa']],['outcome','Resultado','select',['Éxito','Fracaso']],...common,['notes','Qué pasó y por qué','textarea'],['lesson','Qué aprendo','textarea'],url]},
+ ensenanza:{name:'Enseñanzas',one:'enseñanza',color:'#7fb255',fields:[...common,['notes','La enseñanza','textarea'],['lesson','Cómo aplicarla','textarea']]},
+ documentacion:{name:'Documentación',one:'documento',color:'#c47bd9',fields:[['author','Producto o tema','text'],['version','Versión','text'],...common,progress,['date','Próxima revisión','date'],['change','Última novedad','textarea'],['changeDate','Fecha de la novedad','date'],url,['file','Archivo (máx. 1 MB)','file'],notes]},
+ objetivo:{name:'Objetivos',one:'objetivo',color:'#ef8354',fields:[...common,progress,['date','Fecha meta','date'],notes]},
+ competencia:{name:'Competencias',one:'competencia',color:'#5cc8d7',fields:[['category','Clasificación','category'],['level','Nivel actual (1 a 5)','number'],['target','Nivel deseado (1 a 5)','number'],notes]},
+ bloque:{name:'Horario',one:'bloque',hidden:true,fields:[['day','Día','select',DAYS],['start','Desde','time'],['end','Hasta','time'],notes]},
+ evento:{name:'Calendario',one:'evento',hidden:true,fields:[['date','Fecha','date'],notes]}
+};
+const LIBRARY=['libro','curso','certificacion','investigacion','caso','ensenanza','documentacion'];
+const PLAN=['horario','calendario','objetivo','competencia'];
+const MENU={inicio:'Inicio',biblioteca:'Biblioteca',plan:'Plan',ajustes:'Ajustes'};
+
+function seed(){
+ const mk=(id,type,title,extra={})=>({id,type,title:title+' (ejemplo)',status:'En proceso',progress:0,category:'Datos',links:[],...extra});
+ return {theme:'dark',modules:{investigacion:true,ensenanza:true},categories:['Datos','Negocio','Liderazgo','Tecnología'],items:[
+  mk('s1','libro','Pensar con datos',{author:'Autora ficticia',progress:45,links:['s7','s8']}),
+  mk('s2','libro','El oficio de decidir',{author:'Autor ficticio',status:'Pendiente',category:'Liderazgo'}),
+  mk('s3','curso','Modelado de datos',{author:'Plataforma ficticia',progress:60,links:['s4','s9']}),
+  mk('s4','certificacion','Analista de datos',{author:'Entidad ficticia',progress:30,date:plus(120)}),
+  mk('s5','investigacion','Hábitos de estudio',{question:'¿Qué rutina sostiene mejor el aprendizaje?',progress:25,category:'Liderazgo'}),
+  mk('s6','caso','Comercial Aurora',{subject:'Empresa',outcome:'Fracaso',category:'Negocio',status:'Completado',notes:'Empresa inventada. Creció sin vigilar su caja.',lesson:'Revisar la caja antes de abrir un nuevo local.',links:['s7']}),
+  mk('s7','ensenanza','Medir antes de crecer',{category:'Negocio',status:'Completado',notes:'Sin un indicador claro, crecer esconde los problemas.',lesson:'Definir un indicador por cada decisión.'}),
+  mk('s8','documentacion','Guía de informes',{author:'Herramienta ficticia',version:'2.1',progress:50,date:plus(20),change:'Cambió la forma de compartir informes.',changeDate:plus(-3),category:'Tecnología'}),
+  mk('s9','competencia','Análisis de datos',{level:3,target:5}),
+  mk('s10','objetivo','Aprobar la certificación',{progress:30,date:plus(90),links:['s4']}),
+  mk('s11','caso','Trayectoria de Elena Ruiz',{subject:'Persona',outcome:'Éxito',category:'Liderazgo',status:'Completado',notes:'Persona inventada. Aprendió un oficio nuevo con práctica diaria.',lesson:'La constancia pesa más que las sesiones largas.'}),
+  mk('s12','bloque','Curso de modelado',{day:'Lunes',start:'19:00',end:'20:00'}),
+  mk('s13','bloque','Lectura',{day:'Miércoles',start:'07:00',end:'07:45'}),
+  mk('s14','evento','Repaso de certificación',{date:plus(5)})
+ ]};
+}
+
+/* Sanea lo leído del navegador o de un respaldo */
+function clean(data){
+ if(!data||!Array.isArray(data.items))throw new Error('El archivo no es un respaldo de mentis');
+ const ids=new Set();
+ const items=data.items.filter(i=>i&&Object.hasOwn(TYPES,i.type)&&/^[\w-]+$/.test(i.id)&&!ids.has(i.id)&&ids.add(i.id))
+  .map(i=>({...i,title:String(i.title??''),links:Array.isArray(i.links)?i.links:[],
+   file:i.file&&String(i.file.data).startsWith('data:')?i.file:undefined}));
+ items.forEach(i=>i.links=i.links.filter(l=>ids.has(l)&&l!==i.id));
+ return {theme:data.theme==='light'?'light':'dark',
+  modules:{investigacion:data.modules?.investigacion!==false,ensenanza:data.modules?.ensenanza!==false},
+  categories:Array.isArray(data.categories)?data.categories.map(String):[],items};
+}
+let db, unreadable=false;
+try{const raw=localStorage.getItem(KEY);db=raw?clean(JSON.parse(raw)):seed()}
+catch(e){unreadable=true;db=seed()}
+/* Si lo guardado no se puede leer, no se sobrescribe hasta restaurar */
+function save(){
+ if(unreadable){toast('No se guardó: tus datos anteriores no se pueden leer. Ve a Ajustes.');return false}
+ try{localStorage.setItem(KEY,JSON.stringify(db));return true}
+ catch(e){toast('No se pudo guardar: el almacenamiento del navegador está lleno o bloqueado');return false}
+}
+let toastTimer;
+function toast(m){$('#toast').textContent=m;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',4000)}
+
+const ui={page:'inicio',lib:'libro',plan:'horario',q:'',status:'',month:new Date(),net:false,netType:'',netQ:''};
+const on=t=>db.modules[t]!==false;
+const libs=()=>LIBRARY.filter(on);
+const of=t=>db.items.filter(i=>i.type===t);
+const visible=()=>db.items.filter(i=>on(i.type));
+const get=id=>db.items.find(i=>i.id===id);
+const linked=i=>visible().filter(o=>o.id!==i.id&&(i.links.includes(o.id)||o.links.includes(i.id)));
+const pct=i=>i.status==='Completado'?100:Math.max(0,Math.min(100,+i.progress||0));
+const bar=n=>`<div class="bar"><span style="width:${n}%"></span></div>`;
+const addBtn=(t,extra='')=>`<button class="btn primary" data-act="new" data-type="${t}" ${extra}>+ Añadir ${TYPES[t].one}</button>`;
+const tabs=(list,current,act,label)=>`<div class="tabs">${list.map(k=>`<button data-act="${act}" data-key="${k}" ${k===current?'aria-current="true"':''}>${esc(label(k))}</button>`).join('')}</div>`;
+
+function card(i){
+ const t=TYPES[i.type];
+ const meta=i.type==='caso'?`${i.subject||''} · ${i.outcome||''}`:i.type==='competencia'?`Nivel ${+i.level||1} de ${+i.target||5}`:i.author||i.question||'';
+ const value=i.type==='competencia'?Math.min(100,100*(+i.level||1)/(+i.target||5)):pct(i);
+ const showBar=!['caso','ensenanza'].includes(i.type);
+ return `<button class="card" data-act="edit" data-id="${i.id}">
+  <span class="tag">${esc(i.category||t.name)}</span>${i.status?`<span class="muted">${esc(i.status)}</span>`:''}
+  <h2 style="margin:10px 0 2px">${esc(i.title)}</h2><div class="muted">${esc(meta)}</div>
+  ${showBar?bar(value)+(i.type==='competencia'?'':`<span class="muted">${value}%${i.date?' · '+esc(fmt(i.date)):''}</span>`):`<p>${esc(i.lesson||i.notes||'')}</p>`}
+ </button>`;
+}
+
+function home(){
+ const active=libs().flatMap(of).filter(i=>i.status==='En proceso');
+ const count=t=>active.filter(i=>i.type===t).length;
+ const news=of('documentacion').filter(d=>d.change).sort((a,b)=>String(b.changeDate).localeCompare(String(a.changeDate))).slice(0,5);
+ const kpi=(n,l,t)=>`<button class="card kpi" data-act="go" data-type="${t}"><b>${n}</b><span class="muted">${l}</span></button>`;
+ return `<div class="head"><h1>Ahora aprendiendo</h1><span class="muted">${new Date().toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'})}</span></div>
+ <div class="kpis">${kpi(count('libro'),'Libros en proceso','libro')}${kpi(count('curso'),'Cursos en proceso','curso')}${kpi(count('certificacion'),'Certificaciones en proceso','certificacion')}${kpi(count('documentacion'),'Documentos en proceso','documentacion')}</div>
+ <div class="split"><section>${active.length?`<div class="grid">${active.map(card).join('')}</div>`:'<div class="empty">No tienes nada en proceso. Cambia el estado de un elemento a «En proceso».</div>'}</section>
+ <section class="card"><h2>Novedades</h2>${news.map(d=>`<div class="row"><button class="linkish" data-act="edit" data-id="${d.id}"><b>${esc(d.title)}</b><br><span class="muted">${esc(d.change)}</span></button><span class="tag">${esc(d.version||fmt(d.changeDate))}</span></div>`).join('')||'<p class="muted">Sin novedades. Anótalas en Documentación.</p>'}</section></div>`;
+}
+
+function listHTML(){
+ const q=ui.q.toLowerCase();
+ const items=of(ui.lib).filter(i=>(!ui.status||i.status===ui.status)&&[i.title,i.author,i.category,i.notes,i.lesson].join(' ').toLowerCase().includes(q));
+ return items.length?`<div class="grid">${items.map(card).join('')}</div>`:'<div class="empty">No hay elementos aquí.</div>';
+}
+function library(){
+ if(!libs().includes(ui.lib))ui.lib='libro';
+ return `<div class="head"><h1>Biblioteca</h1>${addBtn(ui.lib)}</div>${tabs(libs(),ui.lib,'lib',k=>TYPES[k].name)}
+ <div class="filters"><input id="q" placeholder="Filtrar…" aria-label="Filtrar" value="${esc(ui.q)}">
+ <select id="status" aria-label="Estado"><option value="">Todos los estados</option>${STATUS.map(s=>`<option ${s===ui.status?'selected':''}>${s}</option>`).join('')}</select></div>
+ <div id="list">${listHTML()}</div>`;
+}
+
+function schedule(){
+ return `<div class="week">${DAYS.map(d=>`<div class="card"><h2>${d}</h2>${of('bloque').filter(b=>b.day===d).sort((a,b)=>String(a.start).localeCompare(String(b.start))).map(b=>`<button class="block" data-act="edit" data-id="${b.id}"><span class="muted">${esc(b.start)}–${esc(b.end)}</span><br>${esc(b.title)}</button>`).join('')}</div>`).join('')}</div>`;
+}
+function calendar(){
+ const y=ui.month.getFullYear(),m=ui.month.getMonth(),offset=(new Date(y,m,1).getDay()+6)%7;
+ const cells=Math.ceil((offset+new Date(y,m+1,0).getDate())/7)*7;
+ const dated=visible().filter(i=>i.date);
+ const days=Array.from({length:cells},(_,k)=>{const d=new Date(y,m,1-offset+k),s=iso(d);
+  return `<div class="day ${d.getMonth()!==m?'out':''} ${s===iso(new Date())?'today':''}">${d.getDate()}${dated.filter(i=>i.date===s).map(i=>`<button class="block" data-act="edit" data-id="${i.id}">${esc(i.title)}</button>`).join('')}</div>`}).join('');
+ return `<div class="filters"><button class="btn" data-act="month" data-step="-1" aria-label="Mes anterior">‹</button><b style="align-self:center;min-width:150px;text-align:center">${esc(ui.month.toLocaleDateString('es',{month:'long',year:'numeric'}))}</b><button class="btn" data-act="month" data-step="1" aria-label="Mes siguiente">›</button></div>
+ <div class="month">${DAYS.map(d=>`<span class="muted">${d.slice(0,3)}</span>`).join('')}${days}</div>`;
+}
+function plan(){
+ const t={horario:'bloque',calendario:'evento'}[ui.plan]||ui.plan;
+ const names={horario:'Horario',calendario:'Calendario',objetivo:'Objetivos',competencia:'Competencias'};
+ const body=ui.plan==='horario'?schedule():ui.plan==='calendario'?calendar():of(t).length?`<div class="grid">${of(t).map(card).join('')}</div>`:'<div class="empty">No hay elementos aquí.</div>';
+ return `<div class="head"><h1>Plan</h1>${addBtn(t)}</div>${tabs(PLAN,ui.plan,'plan',k=>names[k])}${body}`;
+}
+
+function settings(){
+ const toggle=(k,l)=>`<div class="row"><label for="mod-${k}">${l}</label><input type="checkbox" id="mod-${k}" data-module="${k}" ${on(k)?'checked':''}></div>`;
+ return `<div class="head"><h1>Ajustes</h1>${ui.net?'<button class="btn" data-act="net">← Volver a ajustes</button>':''}</div>
+ ${ui.net?network():`${unreadable?'<p class="card" style="color:var(--danger)">No se pudieron leer los datos guardados. Ves datos de ejemplo y no se sobrescribe nada. <button class="btn small" data-act="rawdata">Descargar lo guardado</button></p>':''}
+ <div class="grid">
+ <section class="card"><h2>Módulos</h2>${toggle('investigacion','Investigaciones')}${toggle('ensenanza','Enseñanzas')}<p class="muted">Al desactivar un módulo sus datos se conservan.</p></section>
+ <section class="card"><h2>Clasificación</h2>${db.categories.map((c,n)=>`<div class="row"><span>${esc(c)}</span><button class="btn small danger" data-act="delcat" data-n="${n}">Quitar</button></div>`).join('')}
+  <form id="catForm" class="filters" style="margin:10px 0 0"><input name="c" placeholder="Nueva clasificación" aria-label="Nueva clasificación" required><button class="btn">Añadir</button></form></section>
+ <section class="card"><h2>Red de conexiones</h2><p class="muted">Cómo se relaciona lo que estudias.</p><button class="btn" data-act="net">Abrir red</button></section>
+ <section class="card"><h2>Respaldo</h2><p class="muted">Tus datos viven solo en este navegador. Descarga una copia de vez en cuando.</p>
+  <div class="filters"><button class="btn primary" data-act="export">Descargar respaldo</button><button class="btn" data-act="pick">Restaurar</button><input type="file" id="restore" accept=".json,application/json" hidden></div>
+  <button class="btn small danger" data-act="reset">Volver a los datos de ejemplo</button></section>
+ </div>`}`;
+}
+
+/* Red: posiciones calculadas por fuerzas, deterministas */
+function layout(nodes,edges){
+ const p=new Map(nodes.map((n,i)=>[n.id,{x:500+260*Math.cos(2*Math.PI*i/nodes.length),y:270+200*Math.sin(2*Math.PI*i/nodes.length)}]));
+ for(let step=0;step<220;step++){
+  const heat=1-step/220;
+  nodes.forEach(a=>{const u=p.get(a.id);let fx=(500-u.x)*.04,fy=(270-u.y)*.09;
+   nodes.forEach(b=>{if(a===b)return;const v=p.get(b.id),dx=u.x-v.x,dy=u.y-v.y,d=Math.max(dx*dx+dy*dy,100);fx+=dx*2200/d;fy+=dy*2200/d});
+   edges.forEach(([s,t])=>{if(s!==a.id&&t!==a.id)return;const v=p.get(s===a.id?t:s);fx+=(v.x-u.x)*.03;fy+=(v.y-u.y)*.03});
+   u.x+=Math.max(-12,Math.min(12,fx))*heat;u.y+=Math.max(-12,Math.min(12,fy))*heat;});
+ }
+ return p;
+}
+let box;
+/* tamaño mínimo para que pocos nodos no se vean gigantes */
+const fitBox=(min,max,size)=>{const s=Math.max(size,max-min);return [(min+max-s)/2,s]};
+function graph(){
+ const all=visible().filter(i=>!TYPES[i.type].hidden);
+ const nodes=ui.netType?all.filter(i=>i.type===ui.netType||linked(i).some(o=>o.type===ui.netType)):all;
+ const ids=new Set(nodes.map(n=>n.id));
+ const edges=nodes.flatMap(n=>n.links.filter(l=>ids.has(l)).map(l=>[n.id,l]));
+ const p=layout(nodes,edges),q=ui.netQ.toLowerCase();
+ const xs=[...p.values()].map(v=>v.x),ys=[...p.values()].map(v=>v.y);
+ const [x,w]=nodes.length?fitBox(Math.min(...xs)-90,Math.max(...xs)+90,800):[0,1000];
+ const [y,h]=nodes.length?fitBox(Math.min(...ys)-40,Math.max(...ys)+50,380):[0,540];
+ box={x,y,w,h};
+ return `<svg class="graph" id="graph" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" role="group" aria-label="Red de conexiones">
+  ${edges.map(([a,b])=>`<line x1="${p.get(a).x}" y1="${p.get(a).y}" x2="${p.get(b).x}" y2="${p.get(b).y}"/>`).join('')}
+  ${nodes.map(n=>{const v=p.get(n.id);return `<g class="node ${q&&!n.title.toLowerCase().includes(q)?'dim':''}" data-act="edit" data-id="${n.id}" tabindex="0" role="button"><circle cx="${v.x}" cy="${v.y}" r="${8+Math.min(linked(n).length,5)*2}" fill="${TYPES[n.type].color}"/><text x="${v.x}" y="${v.y+32}" text-anchor="middle">${esc(n.title.replace(' (ejemplo)','').slice(0,28))}</text></g>`}).join('')}
+ </svg>`;
+}
+function network(){
+ const types=Object.keys(TYPES).filter(t=>!TYPES[t].hidden&&on(t));
+ return `<div class="filters"><input id="netQ" placeholder="Buscar en la red…" aria-label="Buscar en la red" value="${esc(ui.netQ)}">
+ <select id="netType" aria-label="Tipo"><option value="">Todos los tipos</option>${types.map(t=>`<option value="${t}" ${t===ui.netType?'selected':''}>${TYPES[t].name}</option>`).join('')}</select>
+ <button class="btn" data-act="zoom" data-f="0.8" aria-label="Acercar">+</button><button class="btn" data-act="zoom" data-f="1.25" aria-label="Alejar">−</button><button class="btn" data-act="fit">Ajustar</button></div>
+ <div id="graphBox">${graph()}</div>
+ <div class="filters" style="margin-top:10px">${types.map(t=>`<span class="muted"><span style="color:${TYPES[t].color}">●</span> ${TYPES[t].name}</span>`).join('')}</div>`;
+}
+const setBox=()=>$('#graph').setAttribute('viewBox',`${box.x} ${box.y} ${box.w} ${box.h}`);
+function zoom(f){box.x+=box.w*(1-f)/2;box.y+=box.h*(1-f)/2;box.w*=f;box.h*=f;setBox()}
+
+function render(){
+ document.documentElement.dataset.theme=db.theme;
+ $('#themeBtn').textContent=db.theme==='dark'?'☀ Claro':'☾ Oscuro';
+ $('#nav').innerHTML=Object.entries(MENU).map(([k,l])=>`<button data-act="page" data-key="${k}" ${k===ui.page?'aria-current="page"':''}>${l}</button>`).join('');
+ $('#view').innerHTML={inicio:home,biblioteca:library,plan,ajustes:settings}[ui.page]();
+}
+
+function field([k,label,kind,opts],item){
+ const v=item[k]??'';
+ const wide=['textarea','file','url'].includes(kind)?'wide':'';
+ let input;
+ if(kind==='textarea')input=`<textarea name="${k}" rows="3">${esc(v)}</textarea>`;
+ else if(kind==='select'||kind==='category'){
+  const list=kind==='category'?['',...new Set([...db.categories,...(v?[v]:[])])]:opts;
+  input=`<select name="${k}">${list.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o||'Sin clasificar')}</option>`).join('')}</select>`;
+ }else if(kind==='file')input=`<input type="file" name="${k}">`;
+ else{
+  const limits=k==='progress'?'min="0" max="100"':k==='level'||k==='target'?'min="1" max="5"':'';
+  input=`<input type="${kind}" name="${k}" value="${esc(v)}" ${limits} ${kind==='time'||(k==='date'&&item.type==='evento')?'required':''}>`;
+ }
+ const extra=kind==='file'&&item.file?`<span>${esc(item.file.name)} <button type="button" class="btn small" data-act="download" data-id="${item.id}">Descargar</button> <button type="button" class="btn small danger" data-act="unfile" data-id="${item.id}">Quitar</button></span>`:kind==='url'&&/^https?:\/\//i.test(v)?`<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">Abrir enlace ↗</a>`:'';
+ return `<label class="${wide}">${label}${input}${extra}</label>`;
+}
+function openForm(type,id){
+ const t=TYPES[type];
+ const item=id?get(id):{type,title:'',status:'Pendiente',day:'Lunes',subject:'Persona',outcome:'Éxito',level:1,target:5,links:[]};
+ const others=visible().filter(o=>o.id!==id&&!TYPES[o.type].hidden);
+ const current=id?new Set(linked(item).map(o=>o.id)):new Set();
+ $('#dlg').innerHTML=`<form id="itemForm" data-type="${type}" data-id="${id||''}">
+  <h1>${id?'Editar':'Añadir'} ${t.one}</h1>
+  <div class="fields"><label class="wide">Título<input name="title" required value="${esc(item.title)}"></label>${t.fields.map(f=>field(f,item)).join('')}</div>
+  ${!t.hidden&&others.length?`<details ${current.size?'open':''}><summary>Conexiones (${current.size})</summary><div style="max-height:150px;overflow:auto">${others.map(o=>`<label class="row"><span>${esc(o.title)} <span class="muted">· ${TYPES[o.type].one}</span></span><input type="checkbox" name="link" value="${o.id}" ${current.has(o.id)?'checked':''}></label>`).join('')}</div></details>`:''}
+  <div class="actions" style="margin-top:16px">${id?`<button type="button" class="btn danger left" data-act="delete" data-id="${id}">Eliminar</button>`:''}<button type="button" class="btn" data-act="close">Cancelar</button><button class="btn primary">Guardar</button></div></form>`;
+ if(!$('#dlg').open)$('#dlg').showModal();
+}
+const readFile=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+async function submitItem(form){
+ const {type,id}=form.dataset,data=new FormData(form);
+ const item=id?{...get(id)}:{id:uid(),type,links:[]};
+ item.title=data.get('title').trim();
+ if(!item.title)return toast('Escribe un título');
+ for(const [k,,kind] of TYPES[type].fields){
+  if(kind!=='file')item[k]=data.get(k)??'';
+  else{const f=data.get(k);if(f&&f.size){if(f.size>MAX_FILE)return toast('El archivo supera 1 MB');item.file={name:f.name,data:await readFile(f)}}}
+ }
+ const before=JSON.stringify(db);
+ const chosen=data.getAll('link'),shown=new Set([...form.querySelectorAll('[name=link]')].map(c=>c.value));
+ /* las conexiones de módulos desactivados no se tocan */
+ item.links=[...item.links.filter(l=>!shown.has(l)),...chosen];
+ db.items.forEach(o=>{if(o.id!==item.id&&shown.has(o.id))o.links=o.links.filter(l=>l!==item.id)});
+ const at=db.items.findIndex(o=>o.id===item.id);
+ at<0?db.items.push(item):db.items[at]=item;
+ if(!save()&&!unreadable){db=JSON.parse(before);return}
+ $('#dlg').close();render();
+}
+function openSearch(){
+ $('#dlg').innerHTML=`<input id="find" style="width:100%" placeholder="Buscar en todo mentis…" aria-label="Buscar en todo mentis" autocomplete="off"><div id="found"></div>`;
+ if(!$('#dlg').open)$('#dlg').showModal();
+ found('');$('#find').focus();
+}
+function found(q){
+ const list=visible().filter(i=>[i.title,i.author,i.category,i.notes,i.lesson].join(' ').toLowerCase().includes(q.toLowerCase())).slice(0,8);
+ $('#found').innerHTML=list.map(i=>`<div class="row"><button class="linkish" data-act="edit" data-id="${i.id}">${esc(i.title)}</button><span class="tag">${TYPES[i.type].one}</span></div>`).join('')||'<p class="muted">Sin resultados.</p>';
+}
+function download(name,href){const a=document.createElement('a');a.href=href;a.download=name;document.body.append(a);a.click();a.remove()}
+const downloadText=(name,text)=>{const u=URL.createObjectURL(new Blob([text],{type:'application/json'}));download(name,u);setTimeout(()=>URL.revokeObjectURL(u),1000)};
+
+const actions={
+ page:d=>{ui.page=d.key;ui.net=false;render()},
+ lib:d=>{ui.lib=d.key;ui.q='';ui.status='';render()},
+ plan:d=>{ui.plan=d.key;render()},
+ go:d=>{ui.page='biblioteca';ui.lib=d.type;ui.q='';ui.status='En proceso';render()},
+ new:d=>openForm(d.type),
+ edit:d=>openForm(get(d.id).type,d.id),
+ close:()=>$('#dlg').close(),
+ delete:d=>{if(!confirm('¿Eliminar este elemento? No se puede deshacer.'))return;
+  db.items=db.items.filter(i=>i.id!==d.id);db.items.forEach(i=>i.links=i.links.filter(l=>l!==d.id));save();$('#dlg').close();render()},
+ search:openSearch,
+ theme:()=>{db.theme=db.theme==='dark'?'light':'dark';save();render()},
+ month:d=>{ui.month=new Date(ui.month.getFullYear(),ui.month.getMonth()+ +d.step,1);render()},
+ net:()=>{ui.net=!ui.net;render()},
+ zoom:d=>zoom(+d.f),
+ fit:()=>{$('#graphBox').innerHTML=graph()},
+ delcat:d=>{db.categories.splice(+d.n,1);save();render()},
+ export:()=>downloadText(`mentis-respaldo-${iso(new Date())}.json`,JSON.stringify(db,null,2)),
+ rawdata:()=>downloadText('mentis-datos-sin-leer.json',localStorage.getItem(KEY)),
+ pick:()=>$('#restore').click(),
+ reset:()=>{if(!confirm('Se reemplazará todo por los datos de ejemplo. ¿Continuar?'))return;unreadable=false;const theme=db.theme;db={...seed(),theme};save();render()},
+ download:d=>{const f=get(d.id).file;download(f.name,f.data)},
+ unfile:d=>{if(!confirm('¿Quitar el archivo adjunto?'))return;delete get(d.id).file;save();openForm('documentacion',d.id)}
+};
+let dragged=false;
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(el&&!(dragged&&el.closest('#graph')))actions[el.dataset.act](el.dataset)});
+document.addEventListener('submit',e=>{e.preventDefault();
+ if(e.target.id==='itemForm')submitItem(e.target);
+ if(e.target.id==='catForm'){const c=new FormData(e.target).get('c').trim();if(c&&!db.categories.includes(c)){db.categories.push(c);save();render()}}
+});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='q'){ui.q=t.value;$('#list').innerHTML=listHTML()}
+ if(t.id==='find')found(t.value);
+ if(t.id==='netQ'){ui.netQ=t.value;$('#graphBox').innerHTML=graph()}
+});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='status'){ui.status=t.value;$('#list').innerHTML=listHTML()}
+ if(t.id==='netType'){ui.netType=t.value;$('#graphBox').innerHTML=graph()}
+ if(t.dataset.module){db.modules[t.dataset.module]=t.checked;save();render()}
+ if(t.id==='restore'&&t.files[0]){
+  try{const next=clean(JSON.parse(await t.files[0].text()));
+   if(confirm(`El respaldo tiene ${next.items.length} elementos y reemplazará lo actual. ¿Continuar?`)){db=next;unreadable=false;if(save())toast('Respaldo restaurado');render()}
+  }catch(err){toast('No se pudo restaurar: el archivo no es un respaldo válido')}
+  t.value='';
+ }
+});
+document.addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch()}
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches('g.node')){e.preventDefault();actions.edit(e.target.dataset)}
+});
+/* Arrastrar para mover la red */
+let drag;
+document.addEventListener('pointerdown',e=>{dragged=false;if(e.target.closest('#graph'))drag={x:e.clientX,y:e.clientY}});
+document.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!dragged&&Math.hypot(dx,dy)<4)return;dragged=true;
+ const r=$('#graph').getBoundingClientRect(),k=Math.max(box.w/r.width,box.h/r.height);box.x-=dx*k;box.y-=dy*k;drag={x:e.clientX,y:e.clientY};setBox()});
+document.addEventListener('pointerup',()=>drag=null);
+render();
+</script>
+</body>
+</html>
