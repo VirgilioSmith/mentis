@@ -223,7 +223,6 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 
 /* Plan */
 .plan{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px}
-.plan>.stats{flex:none}
 .plan-bar{display:flex;align-items:center;gap:10px;flex:none;padding:0 4px}
 .plan-bar h3{font:400 19px var(--serif);min-width:190px;text-align:center}
 .wk{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:8px}
@@ -2255,7 +2254,6 @@ window.M = window.M || {};
   const hours = minutes => num(minutes / 60, 1) + ' h';
   const isLate = a => a.status === 'pendiente' && a.due_on < today();
   const slotsOn = d => store.all('timetable').filter(s => s.weekday === weekday(d)).sort((a, b) => a.start_time.localeCompare(b.start_time));
-  const stat = (label, value, i) => h('div.stat.t' + i, h('span', label), h('b', String(value)));
 
   function editSlot(slot, preset) {
     formModal(slot ? 'Editar horario' : 'Nuevo horario semanal', [
@@ -2288,7 +2286,6 @@ window.M = window.M || {};
     const acts = store.all('activities').filter(a => a.due_on >= dates[0] && a.due_on <= dates[6] && a.status !== 'omitida');
     const shift = n => { weekStart = addDays(weekStart, n * 7); M.render(); };
     const short = d => parse(d).getDate() + ' ' + M.MONTHS[parse(d).getMonth()];
-    const overdue = store.all('activities').filter(isLate).length;
 
     const column = (date, i) => {
       const items = [
@@ -2303,11 +2300,6 @@ window.M = window.M || {};
     };
 
     return h('div.plan',
-      h('div.stats',
-        stat('Horas fijas por semana', hours(fixed.reduce((a, s) => a + s.minutes, 0)), 0),
-        stat('Actividades esta semana', acts.length, 1),
-        stat('Hechas', acts.filter(a => a.status === 'hecha').length + ' de ' + acts.length, 2),
-        stat('Vencidas sin hacer', overdue, 3)),
       h('div.plan-bar', iconBtn('left', 'Semana anterior', () => shift(-1)), h('h3', short(dates[0]) + ' – ' + short(dates[6]) + ' ' + dates[6].slice(0, 4)), iconBtn('right', 'Semana siguiente', () => shift(1)),
         btn('Hoy', () => { weekStart = null; M.render(); }), h('span.grow'), btn('Horario', () => editSlot(null), { icon: 'plus' })),
       h('div.wk', dates.map(column)));
