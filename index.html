@@ -451,46 +451,44 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 /* Inicio: cartelera */
-.flix{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;border-radius:22px;background:#13151C;color:#F5F5F5;padding-bottom:18px}
-.flix :focus-visible{outline-color:#fff}
-.hero{min-height:290px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:10px;padding:30px 36px 26px;
-  background:linear-gradient(to top,#13151C 0,transparent 55%),radial-gradient(120% 140% at 88% 0,color-mix(in srgb,var(--c) 85%,#13151C),transparent 68%),#1b1e27}
-.hero>small{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#e4e4ea}
-.hero h2{font:400 44px/1.1 var(--serif);max-width:760px}
-.hero p{color:#d4d5de;max-width:640px}
+.flix{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;border-radius:22px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);padding-bottom:18px}
+.hero{margin:12px 12px 0;border-radius:18px;min-height:190px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:9px;padding:24px 28px;background:var(--p,var(--surface-2))}
+.hero>small{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--c,var(--mute))}
+.hero h2{font:400 38px/1.1 var(--serif);max-width:760px}
+.hero p{color:var(--ink-2);max-width:640px}
 .hero-progress{display:flex;align-items:center;gap:10px}
-.hero-progress .watch{width:300px}
+.hero-progress .watch{width:300px;background:var(--surface)}
 .hero-actions{display:flex;gap:10px;margin-top:4px}
-.hero-main,.hero-alt{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 24px;border:0;border-radius:11px;font-weight:700;font-size:13px}
-.hero-main{background:#fff;color:#13151C}
-.hero-alt{background:rgba(255,255,255,.18);color:#fff}
-.hero-main:hover,.hero-alt:hover{filter:brightness(.88)}
-.watch{display:block;height:4px;border-radius:4px;background:rgba(255,255,255,.25);overflow:hidden}
-.watch>i{display:block;height:100%;background:#fff}
-.flix-now{display:flex;flex-wrap:wrap;gap:8px;padding:2px 36px 6px}
-.flix-now a{padding:4px 13px;border-radius:999px;background:#262a36;font-size:11px;font-weight:700;color:#e4e4ea}
-.flix-now a:hover{background:#343949}
-.flix-now a.alert{background:#4a2230;color:#ffb3c0}
+.hero-main,.hero-alt{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 22px;border:0;border-radius:11px;font-weight:700;font-size:13px}
+.hero-main{background:var(--solid);color:var(--on-solid)}
+.hero-alt{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.hero-main:hover,.hero-alt:hover{filter:brightness(.93)}
+.watch{display:block;height:5px;border-radius:5px;background:var(--surface);overflow:hidden}
+.watch>i{display:block;height:100%;background:var(--c,var(--solid))}
+.flix-now{display:flex;flex-wrap:wrap;gap:8px;padding:12px 28px 2px}
+.flix-now a{padding:4px 13px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-size:11px;font-weight:700;color:var(--ink-2)}
+.flix-now a:hover{background:var(--surface-3)}
+.flix-now a.alert{background:var(--neg-soft);border-color:transparent;color:var(--neg)}
 .flix-row{margin-top:14px}
-.flix-row>header{display:flex;align-items:baseline;gap:10px;padding:0 36px}
+.flix-row>header{display:flex;align-items:baseline;gap:10px;padding:0 28px}
 .flix-row h2{font:400 21px var(--serif)}
-.flix-row>header span{font-size:11px;color:#9b9eab}
+.flix-row>header span{font-size:11px;color:var(--mute)}
 .rail{position:relative}
-.shelf-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 36px;padding:12px 36px;scrollbar-width:none}
+.shelf-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 28px;padding:10px 28px;scrollbar-width:none}
 .shelf-row::-webkit-scrollbar{display:none}
-.arrow{position:absolute;top:12px;bottom:12px;width:36px;z-index:3;display:grid;place-items:center;border:0;color:#fff;background:rgba(19,21,28,.82);opacity:0;transition:opacity .15s}
-.arrow.prev{left:0}.arrow.next{right:0}
+.arrow{position:absolute;top:50%;width:36px;height:36px;margin-top:-18px;z-index:3;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;color:var(--ink);background:var(--surface);box-shadow:var(--shadow-lg);opacity:0;transition:opacity .15s}
+.arrow.prev{left:8px}.arrow.next{right:8px}
 .rail:hover .arrow,.arrow:focus-visible{opacity:1}
-.poster{position:relative;flex:0 0 268px;height:158px;scroll-snap-align:start;border-radius:12px;overflow:hidden;
-  background:linear-gradient(145deg,color-mix(in srgb,var(--c) 70%,#13151C),#232733 78%);transition:transform .18s,box-shadow .18s}
-.poster:hover,.poster:focus-within{transform:scale(1.05);z-index:2;box-shadow:0 12px 30px rgba(0,0,0,.6)}
+.poster{position:relative;flex:0 0 268px;height:158px;scroll-snap-align:start;border-radius:16px;overflow:hidden;background:var(--p,var(--surface-2));transition:transform .18s,box-shadow .18s}
+.poster:hover,.poster:focus-within{transform:scale(1.04);z-index:2;box-shadow:var(--shadow-lg)}
 .poster>a{height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;padding:12px 14px 14px}
-.poster small{position:absolute;top:11px;left:14px;right:96px;display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden}
+.poster.poster:has(.poster-act) small{right:104px}
+.poster small{position:absolute;top:11px;left:14px;right:14px;display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--c,var(--mute));white-space:nowrap;overflow:hidden}
 .poster b{font:400 17px/1.2 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.poster span,.poster em{font-size:10.5px;font-style:normal;color:#d4d5de;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.poster em{color:#b4b6c2}
+.poster span,.poster em{font-size:10.5px;font-style:normal;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.poster em{color:var(--mute)}
 .poster .watch{margin-top:4px}
-.poster-act{position:absolute;top:7px;right:8px;display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px;border:0;border-radius:8px;background:rgba(255,255,255,.92);color:#13151C;font-size:11px;font-weight:700}
+.poster-act{position:absolute;top:7px;right:8px;display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px;border:0;border-radius:8px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-size:11px;font-weight:700}
 
 /* Inicio: tarjetas en proceso y Novedades al lado */
 .page-body.home-split{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr);gap:12px;overflow:hidden}
@@ -2230,6 +2228,29 @@ window.M = window.M || {};
       h('div.hero-actions', h('a.hero-main', { href: link(rec) }, 'Continuar'), action(i, 'hero-alt')));
   }
 
+  /** Lo que ya tienes guardado y se relaciona con lo que estás aprendiendo: conectado, mismo tema o misma disciplina. */
+  function recommendations(current, open) {
+    const busy = new Set(open.map(i => i.rec.id));
+    const kinds = ['book', 'course', 'certification', 'document', 'case', M.isOn('investigaciones') && 'research', M.isOn('ensenanzas') && 'insight'].filter(Boolean);
+    const pool = kinds.flatMap(k => store.records(k)).filter(r => !busy.has(r.id));
+    const used = new Set(), groups = new Map();
+    for (const { rec } of current) {
+      const linked = new Set(store.linksOf(rec.id).map(x => x.other.id));
+      const area = store.discipline(rec.topic_id);
+      const found = pool.map(r => {
+        const score = linked.has(r.id) ? 3 : rec.topic_id && r.topic_id === rec.topic_id ? 2 : area && store.discipline(r.topic_id)?.id === area.id ? 1 : 0;
+        return { r, score };
+      }).filter(x => x.score && !used.has(x.r.id)).sort((a, b) => b.score - a.score);
+      if (!found.length) continue;
+      const group = groups.get(rec.id) || groups.set(rec.id, { rec, list: [] }).get(rec.id);
+      for (const { r, score } of found) {
+        used.add(r.id);
+        group.list.push({ rec: r, why: score === 3 ? 'Conectado con lo que aprendes' : score === 2 ? 'Mismo tema' : 'Misma área: ' + area.name });
+      }
+    }
+    return [...groups.values()];
+  }
+
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
     const goals = db.goals.filter(g => g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
@@ -2239,8 +2260,6 @@ window.M = window.M || {};
     const review = items.filter(i => i.review);
     const active = items.filter(i => !i.review && i.rec.kind !== 'case');
     const featured = [...active].filter(i => i.tracked).sort((a, b) => (b.last || '').localeCompare(a.last || ''))[0] || active[0];
-    const waiting = [...store.records('book'), ...store.records('course')].filter(r => r.status === 'pendiente');
-    const cases = store.records('case');
     const count = (kind, one, many, href) => { const n = active.filter(i => i.rec.kind === kind).length; return n ? h('a', { href }, plural(n, one, many)) : null; };
 
     return h('div.page.proceso',
@@ -2258,10 +2277,10 @@ window.M = window.M || {};
           behind ? h('a.alert', { href: '#/cronograma' }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
           late ? h('a.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null),
         row('Seguir aprendiendo', active.map(fromItem)),
+        recommendations(active.length ? active : items, items).map(g => row('Porque estás aprendiendo «' + g.rec.title + '»',
+          g.list.map(x => poster({ rec: x.rec, label: KINDS[x.rec.kind].one + ' · ' + topic(x.rec), line: byOf(x.rec), note: x.why })))),
         row('Por actualizar', review.map(fromItem)),
-        row('Novedades', M.newsList().map(n => poster({ rec: n.rec, label: n.label, line: n.text, note: fdate(n.date) }))),
-        row('Para empezar', waiting.map(r => poster({ rec: r, line: byOf(r), note: 'Pendiente' }))),
-        row('Casos de estudio', cases.map(r => poster({ rec: r, line: r.lessons, note: M.E.caseSubject[r.subject] + ' · ' + M.E.caseOutcome[r.outcome] })))));
+        row('Novedades', M.newsList().map(n => poster({ rec: n.rec, label: n.label, line: n.text, note: fdate(n.date) })))));
   }
 
   M.views = { ...(M.views || {}), proceso };
