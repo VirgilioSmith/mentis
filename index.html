@@ -105,11 +105,15 @@ textarea{height:auto;resize:vertical}
 .feed-status:empty{display:none}
 .gcal-warn{color:#b45309;font-weight:700}
 #gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:var(--bg,#f4f4f7);overflow:auto}
-.gate-card{width:min(340px,100%);display:flex;flex-direction:column;gap:10px;text-align:center}
-.gate-card h1{margin:0;font-size:40px;font-weight:400}
-.gate-card p{margin:0;font-size:13px}
-.gate-card input{width:100%;text-align:center}
-.gate-card .btn{justify-content:center}
+.gate-card{width:min(400px,100%);display:flex;flex-direction:column;gap:12px;padding:34px;border-radius:26px;background:var(--card,#fff);border:1px solid var(--line)}
+.gate-card h1{margin:0;font-size:36px;font-weight:400}
+.gate-card p{margin:0;font-size:13px;color:var(--mute)}
+.gate-card label,.gcal label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--mute)}
+.gate-card input{width:100%}
+.gate-card .btn{justify-content:center;padding:12px}
+.gate-tabs{display:flex;gap:6px;padding:4px;border-radius:14px;background:var(--bg,#efeff2)}
+.gate-tabs button{flex:1;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;font-weight:700;padding:9px;border-radius:11px;cursor:pointer}
+.gate-tabs button[aria-pressed=true]{background:var(--card,#fff);color:var(--ink,#13151c);box-shadow:0 1px 4px rgb(0 0 0 / .12)}
 .gate-skip{border:0;background:none;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
 .gate-status{min-height:1.4em;font-weight:700}
 .add-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -3672,9 +3676,10 @@ window.M = window.M || {};
   const state = { note: '', timer: null, queue: Promise.resolve(), applying: false, asking: false, asked: false };
   const say = note => { state.note = note; const el = document.querySelector('.cloud-status'); if (el) el.textContent = note; };
 
-  const MESSAGES = { invalid_credentials: 'El correo o la contraseña no coinciden.', email_not_confirmed: 'Falta confirmar tu correo: abre el enlace que te llegó.',
+  const MESSAGES = { invalid_credentials: 'Correo o contraseña incorrectos. Si ya usas oken, es la misma contraseña.', email_not_confirmed: 'Falta confirmar tu correo: abre el enlace que te enviamos.',
     weak_password: 'La contraseña es muy débil: usa al menos 8 caracteres.', over_email_send_rate_limit: 'Se enviaron demasiados correos. Espera un rato e inténtalo otra vez.',
-    signup_disabled: 'Las cuentas nuevas están desactivadas.', validation_failed: 'Revisa el correo y la contraseña.', email_address_invalid: 'Ese correo no es válido.' };
+    signup_disabled: 'Las cuentas nuevas están desactivadas.', validation_failed: 'Revisa el correo y la contraseña.', email_address_invalid: 'Ese correo no es válido.',
+    same_password: 'Usa una contraseña distinta a la actual.', over_request_rate_limit: 'Demasiados intentos. Espera unos minutos.' };
 
   async function call(path, { method = 'GET', body, headers = {}, token, raw } = {}) {
     let res;
@@ -3866,30 +3871,59 @@ window.M = window.M || {};
     for (const id of ['bar', 'main']) document.getElementById(id)?.removeAttribute('inert');
   }
 
+  /* Como en oken: se elige «Entrar» o «Crear cuenta» y hay un solo botón. */
   function showGate(note) {
     if (document.getElementById('gate')) return;
-    const email = h('input', { id: 'gate-email', type: 'email', autocomplete: 'email', required: true, placeholder: 'Correo', 'aria-label': 'Correo' });
-    const password = h('input', { id: 'gate-pass', type: 'password', autocomplete: 'current-password', required: true, minLength: 8, placeholder: 'Contraseña (8 o más)', 'aria-label': 'Contraseña' });
+    let mode = 'entrar';
+    const email = h('input', { id: 'gate-email', type: 'email', autocomplete: 'email', required: true });
+    const password = h('input', { id: 'gate-pass', type: 'password', autocomplete: 'current-password', required: true, minLength: 8 });
     const status = h('p.gate-status', { role: 'status' }, note || '');
-    const run = async work => {
-      if (!email.reportValidity() || !password.reportValidity()) return;
-      status.textContent = 'Un momento…';
-      try { await work(email.value.trim(), password.value); }
-      catch (e) { status.textContent = e.message; }
+    const submit = h('button.btn.primary', { type: 'submit' }, 'Entrar');
+    const choice = [['entrar', 'Entrar'], ['crear', 'Crear cuenta']].map(([key, label]) => h('button', { type: 'button', 'aria-pressed': String(key === mode), onclick: () => {
+      mode = key;
+      choice.forEach((b, n) => b.setAttribute('aria-pressed', String((n === 0) === (key === 'entrar'))));
+      submit.textContent = label;
+      password.autocomplete = key === 'crear' ? 'new-password' : 'current-password';
+      status.textContent = '';
+    } }, label));
+    const create = async (mail, pass) => {
+      const back = location.origin + location.pathname;
+      const data = await (await call('/auth/v1/signup?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: { email: mail, password: pass } })).json();
+      if (data.access_token) return signIn(mail, pass);
+      // Con un correo que ya existe el servidor no envía nada y devuelve la lista de identidades vacía
+      const taken = (data.identities || data.user?.identities)?.length === 0;
+      status.textContent = taken ? 'Ese correo ya tiene cuenta. Elige «Entrar»: es la misma contraseña que en oken.'
+        : 'Te enviamos un correo para confirmar la cuenta. Ábrelo y luego entra aquí.';
     };
-    const form = h('form.gate-card', { onsubmit: e => { e.preventDefault(); run(signIn); } },
-      h('h1', 'mentis'), h('p', 'Entra para tener tus datos en todos tus equipos.'), email, password,
-      h('button.btn.primary', { type: 'submit' }, 'Entrar'),
-      btn('Crear cuenta', () => run(async (mail, pass) => {
-        const data = await (await call('/auth/v1/signup', { method: 'POST', body: { email: mail, password: pass } })).json();
-        if (data.access_token) return signIn(mail, pass);
-        status.textContent = 'Te enviamos un correo para confirmar. Ábrelo, vuelve aquí y pulsa Entrar. Si ya tenías cuenta, usa esa contraseña.';
-      })),
-      h('button.gate-skip', { type: 'button', onclick: () => { localStorage.setItem(GUEST, '1'); hideGate(); } }, 'Usar sin cuenta, solo en este navegador'),
-      status);
+    const form = h('form.gate-card', { onsubmit: async e => {
+      e.preventDefault();
+      submit.disabled = true;
+      status.textContent = 'Un momento…';
+      try { await (mode === 'crear' ? create : signIn)(email.value.trim(), password.value); }
+      catch (err) { status.textContent = err.message; }
+      submit.disabled = false;
+    } },
+      h('h1', 'mentis'), h('p', 'Tu conocimiento, en tu cuenta.'),
+      h('div.gate-tabs', choice),
+      h('label', 'Correo', email), h('label', 'Contraseña', password), submit, status,
+      h('button.gate-skip', { type: 'button', onclick: () => { localStorage.setItem(GUEST, '1'); hideGate(); } }, 'Usar sin cuenta, solo en este navegador'));
     for (const id of ['bar', 'main']) document.getElementById(id)?.setAttribute('inert', '');
     document.body.append(h('div', { id: 'gate' }, form));
     email.focus();
+  }
+
+  function changePassword() {
+    const field = label => h('input', { type: 'password', autocomplete: 'new-password', minLength: 8, required: true, 'aria-label': label });
+    const one = field('Contraseña nueva'), two = field('Repítela');
+    const status = h('p.gate-status', { role: 'status' });
+    const save = async close => {
+      if (!one.reportValidity() || !two.reportValidity()) return;
+      if (one.value !== two.value) return (status.textContent = 'Las dos contraseñas no coinciden.');
+      try { await authed('/auth/v1/user', { method: 'PUT', body: { password: one.value } }); close(); toast('Contraseña cambiada. Vale también para oken.'); }
+      catch (e) { status.textContent = e.message; }
+    };
+    modal('Cambiar contraseña', h('div.gcal', h('p', 'Es la misma cuenta que en oken: la nueva contraseña vale en las dos.'), h('label', 'Contraseña nueva', one), h('label', 'Repítela', two), status),
+      close => [btn('Guardar contraseña', () => save(close), { kind: 'primary' })]);
   }
 
   function card() {
@@ -3897,7 +3931,7 @@ window.M = window.M || {};
     return h('section.card', h('header', h('h3', 'Cuenta')), h('div.pad', s ? [
       h('p', 'Has entrado como ', h('strong', s.email), '.'),
       h('p.cloud-status', { role: 'status' }, state.note),
-      h('div.actions', btn('Sincronizar ahora', () => { state.asked = false; sync(); }), btn('Cerrar sesión', signOut))
+      h('div.actions', btn('Sincronizar ahora', () => { state.asked = false; sync(); }), btn('Cambiar contraseña', changePassword), btn('Cerrar sesión', signOut))
     ] : [
       h('p.muted', 'Entra para tener tus datos en todos tus equipos.'),
       h('div.actions', btn('Iniciar sesión', () => showGate(), { kind: 'primary' }))
