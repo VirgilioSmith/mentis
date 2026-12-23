@@ -100,7 +100,9 @@ textarea{height:auto;resize:vertical}
 .gcal input{width:100%}
 .gcal .actions{display:flex;gap:8px;flex-wrap:wrap}
 .gcal summary{cursor:pointer;font-weight:700}
-.gcal-status{font-weight:700}
+.gcal-status,.feed-status{font-weight:700}
+.gcal-block{display:flex;flex-direction:column;gap:10px}
+.feed-status:empty{display:none}
 .gcal-warn{color:#b45309;font-weight:700}
 .add-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .add-kinds .btn{justify-content:flex-start;gap:10px;height:44px}
@@ -2875,12 +2877,12 @@ window.M = window.M || {};
   /* ── Calendarios de fuera: un archivo .ics, o Google Calendar al día ── */
 
   /** Todo lo que tiene fecha. `done` incluye las actividades hechas, marcadas con ✓. */
-  function calendarEvents(done) {
+  function calendarEvents(done, since) {
     const t = today(), db = store.db, events = [];
     const push = (uid, title, day, time, minutes, weekly) => events.push({ uid, title, day, time: time || '', minutes: minutes || 60, weekly: !!weekly });
     for (const a of db.activities) if (a.status === 'pendiente' || (done && a.status !== 'omitida')) push(a.id, (a.status === 'pendiente' ? '' : '✓ ') + a.title, a.due_on, a.start_time, a.minutes);
     for (const x of db.timetable) {
-      let first = t;
+      let first = since || t;
       while (weekday(first) !== x.weekday) first = addDays(first, 1);
       push(x.id, x.title, first, x.start_time, x.minutes, true);
     }
@@ -2891,11 +2893,11 @@ window.M = window.M || {};
   }
   const wallTime = (day, time, plus = 0) => { const d = new Date(day + 'T' + time + ':00Z'); d.setUTCMinutes(d.getUTCMinutes() + plus); return d.toISOString().slice(0, 19); };
 
-  function calendarFile() {
+  function calendarFile(done, since) {
     const compact = d => d.replace(/[-:]/g, '');
     const text = v => String(v).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([;,])/g, '\\$1');
     const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
-    const events = calendarEvents(false).map(e => ['BEGIN:VEVENT', 'UID:' + e.uid + '@mentis', 'DTSTAMP:' + stamp, 'SUMMARY:' + text(e.title),
+    const events = calendarEvents(done, since).map(e => ['BEGIN:VEVENT', 'UID:' + e.uid + '@mentis', 'DTSTAMP:' + stamp, 'SUMMARY:' + text(e.title),
       ...(e.time ? ['DTSTART:' + compact(wallTime(e.day, e.time)), 'DTEND:' + compact(wallTime(e.day, e.time, e.minutes))] : ['DTSTART;VALUE=DATE:' + compact(e.day), 'DTEND;VALUE=DATE:' + compact(addDays(e.day, 1))]),
       ...(e.weekly ? ['RRULE:FREQ=WEEKLY'] : []), 'END:VEVENT']);
     // Las líneas no pueden pasar de 75 bytes: las largas continúan en la siguiente, tras un espacio
@@ -3032,10 +3034,89 @@ window.M = window.M || {};
     gSay('Desconectado. El calendario «mentis» sigue en Google; bórralo allí si no lo quieres.');
   }
 
+  /* URL del calendario (para TickTick y demás): mentis sube una copia a un servidor cada vez que algo cambia.
+     Quien tiene la URL puede leerlo; solo este navegador, que guarda la clave de escritura, puede cambiarlo. */
+  const FKEY = 'mentis.feed';
+  const FEED = 'https://sxzpfkhqmovtebvbeldi.supabase.co/functions/v1/mentis-calendario';
+  const fRead = () => { try { return JSON.parse(localStorage.getItem(FKEY)); } catch (e) { return null; } };
+  const feed_ = { note: '', timer: null, queue: Promise.resolve() };
+  const randomKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const feedUrl = f => FEED + '/' + f.read + '.ics';
+  const fSay = note => { feed_.note = note; const el = document.querySelector('.feed-status'); if (el) el.textContent = note; };
+  const fCall = async (method, body) => {
+    let res;
+    try { res = await fetch(FEED, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('No se pudo llegar al servidor. Revisa tu conexión.'); }
+    if (!res.ok) throw new Error('El servidor respondió ' + res.status + '.');
+  };
+
+  /** Sube el calendario si cambió desde la última vez. Las subidas van en fila, nunca a la vez. */
+  function pushFeed() {
+    feed_.queue = feed_.queue.then(async () => {
+      const f = fRead();
+      if (!f) return;
+      const ics = calendarFile(true, f.since).text, mark = ics.replace(/DTSTAMP:\S+/g, '');
+      if (mark === f.mark) return fSay('URL al día.');
+      fSay('Actualizando…');
+      try {
+        await fCall('PUT', { write: f.write, read: f.read, ics });
+        // Si la URL se quitó o cambió mientras subía, no se revive
+        if (fRead()?.write === f.write) { localStorage.setItem(FKEY, JSON.stringify({ ...f, mark })); fSay('URL al día.'); }
+      } catch (e) { fSay(e.message); }
+    });
+    return feed_.queue;
+  }
+
+  async function createFeed() {
+    if (!fRead()) localStorage.setItem(FKEY, JSON.stringify({ write: randomKey(), read: randomKey(), since: today() }));
+    await pushFeed();
+  }
+
+  async function removeFeed() {
+    const f = fRead();
+    if (!f) return;
+    await feed_.queue;
+    try {
+      await fCall('DELETE', { write: f.write });
+      localStorage.removeItem(FKEY);
+      fSay('URL eliminada: ya no muestra nada.');
+    } catch (e) { fSay(e.message); }
+  }
+
+  store.listeners.push(() => {
+    if (!fRead()) return;
+    clearTimeout(feed_.timer);
+    feed_.timer = setTimeout(pushFeed, 1200);
+  });
+  // Al abrir mentis se pone al día (por si algo cambió con la conexión caída)
+  setTimeout(() => { if (fRead()) pushFeed(); }, 2000);
+
+  function feedSection() {
+    const box = h('div.gcal-block');
+    const paint = () => {
+      const f = fRead();
+      box.replaceChildren(
+        h('h3', 'URL para TickTick'),
+        store.db.demo ? h('p.gcal-warn', 'Ahora tienes datos de prueba: la URL mostrará esos ejemplos.') : null,
+        h('p', 'Los títulos y las fechas se guardan en un servidor. Quien tenga la URL puede verlos: no la compartas.'),
+        f ? h('input', { type: 'text', readonly: true, value: feedUrl(f), 'aria-label': 'URL del calendario', onfocus: e => e.target.select() }) : null,
+        h('div.actions', f ? [
+          btn('Copiar URL', () => navigator.clipboard.writeText(feedUrl(f)).then(() => M.ui.toast('URL copiada'), () => { box.querySelector('input').select(); M.ui.toast('Selecciónala y cópiala a mano', 'neg'); }), { kind: 'primary' }),
+          btn('Quitar URL', () => removeFeed().then(paint))
+        ] : [btn('Crear URL', () => createFeed().then(paint), { kind: 'primary' })]),
+        h('p.feed-status', { role: 'status' }, feed_.note),
+        f ? h('p', 'En TickTick: Configuración → Importar e integrar → Calendario → URL, y pega la dirección. TickTick la revisa cada cierto tiempo, así que un cambio puede tardar en verse.') : null);
+    };
+    feed_.note = '';
+    paint();
+    return box;
+  }
+
   function calendarDialog() {
     const key = h('input', { id: 'gcal-key', type: 'text', value: gRead().client || '', placeholder: '…apps.googleusercontent.com', 'aria-label': 'Clave de cliente de Google' });
     google_.note = '';
     M.ui.modal('Tu calendario', h('div.gcal',
+      feedSection(),
       h('h3', 'Google Calendar, al día'),
       store.db.demo ? h('p.gcal-warn', 'Ahora tienes datos de prueba: si conectas, esos ejemplos irán a tu calendario.') : null,
       h('p', 'mentis crea un calendario llamado «mentis» y solo puede tocar ese. Los títulos y las fechas pasan a tu cuenta de Google.'),
@@ -3048,7 +3129,7 @@ window.M = window.M || {};
         h('li', 'En «Google Auth Platform», completa la marca (nombre y tu correo) y elige público Externo. En «Público», añade tu correo como usuario de prueba.'),
         h('li', 'En «Clientes», crea uno de tipo Aplicación web. En «Orígenes autorizados de JavaScript» pon ' + (location.protocol === 'file:' ? 'https://virgiliosmith.github.io' : location.origin) + ' y guarda.'),
         h('li', 'Copia el ID de cliente y pégalo arriba. El «secreto» no hace falta: no lo pegues.'))),
-      h('p.muted', 'Funciona mientras mentis está abierto y va en un solo sentido: lo que cambies en Google no vuelve aquí. Apple Calendar y TickTick lo ven conectando esa cuenta de Google.'),
+      h('p.muted', 'Funciona mientras mentis está abierto y va en un solo sentido: lo que cambies en Google no vuelve aquí. Apple Calendar lo ve conectando esa cuenta de Google.'),
       h('h3', 'O solo una copia'),
       h('div.actions', btn('Descargar archivo (.ics)', downloadCalendar))),
       close => [btn('Cerrar', close)], { wide: true });
