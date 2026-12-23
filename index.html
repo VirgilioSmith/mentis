@@ -117,6 +117,9 @@ textarea{height:auto;resize:vertical}
 .gate-skip{border:0;background:none;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
 .gate-status{min-height:1.4em;font-weight:700}
 .stages{flex:1;min-height:0;overflow:auto;padding:2px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));grid-auto-rows:max-content;gap:10px;align-content:start}
+.paths{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.path-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.path-bar .tools{margin-left:auto;display:flex;gap:6px}
 .stage{display:flex;flex-direction:column;gap:8px;padding:14px}
 .stage.now{outline:2px solid var(--ink)}
 .stage header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:0}
@@ -3167,6 +3170,19 @@ window.M = window.M || {};
   const IN_ROUTE = ['book', 'course', 'certification', 'research', 'document', 'case'];
   const isDone = x => x.status === 'terminado' || x.status === 'completado' || x.status === 'obtenida' || x.study_status === 'aprendido';
   const stages = () => store.records('route').sort((a, b) => (a.starts_on || '9999').localeCompare(b.starts_on || '9999') || a.title.localeCompare(b.title, 'es', { numeric: true }));
+  const pathOf = stage => stage.disambiguator || 'Mi ruta';
+  const paths = () => [...new Set(stages().map(pathOf))];
+  let path = null;
+  const newStage = (route, title, detail = {}) => { const id = M.uid(); store.apply([add('nodes', { id, kind: 'route', title, disambiguator: route }), add('routes', { id, ...detail })]); };
+  function editPath(old) {
+    formModal(old ? 'Cambiar nombre de la ruta' : 'Nueva ruta de aprendizaje', [{ k: 'name', label: 'Nombre', req: true, wide: true }], old ? { name: old } : {}, v => {
+      const name = v.name.trim();
+      if (name !== old && paths().includes(name)) throw new M.StoreError('Ya tienes una ruta con ese nombre');
+      if (!old) { path = name; newStage(name, 'Etapa 1'); }
+      else if (name !== old) { path = name; store.apply(stages().filter(x => pathOf(x) === old).map(x => upd('nodes', { id: x.id, disambiguator: name }))); }
+    });
+  }
+  const removePath = name => confirmBox('Eliminar ruta', '«' + name + '» y sus etapas se eliminarán. Su contenido sigue en la biblioteca.', 'Eliminar', () => attempt(() => store.apply(stages().filter(x => pathOf(x) === name).map(x => del('nodes', x.id))), 'Ruta eliminada'));
   const stepsOf = id => store.db.links.filter(l => l.relation === STEP && l.source_id === id).sort((a, b) => (a.position || 0) - (b.position || 0))
     .map(link => ({ link, rec: store.record(link.target_id) })).filter(x => x.rec && IN_ROUTE.includes(x.rec.kind));
 
@@ -3176,10 +3192,10 @@ window.M = window.M || {};
       { k: 'starts_on', label: 'Desde', type: 'date' },
       { k: 'ends_on', label: 'Hasta', type: 'date' },
       { k: 'description', label: 'Qué quieres lograr', type: 'textarea', rows: 3 }
-    ], stage || { title: 'Etapa ' + (stages().length + 1) }, v => {
+    ], stage || { title: 'Etapa ' + (stages().filter(x => pathOf(x) === path).length + 1) }, v => {
       const detail = { starts_on: v.starts_on || null, ends_on: v.ends_on || null, description: v.description || null };
-      if (stage) store.apply([upd('nodes', stage.id, { title: v.title }), upd('routes', stage.id, detail)]);
-      else { const id = M.uid(); store.apply([add('nodes', { id, kind: 'route', title: v.title }), add('routes', { id, ...detail })]); }
+      if (stage) store.apply([upd('nodes', { id: stage.id, title: v.title }), upd('routes', { id: stage.id, ...detail })]);
+      else newStage(path || 'Mi ruta', v.title, detail);
     });
   }
 
@@ -3198,9 +3214,17 @@ window.M = window.M || {};
   }
 
   function roadmap() {
-    const all = stages(), t = today();
-    if (!all.length) return h('section.card.fill', h('div.page-body', emptyState('Arma tu ruta por etapas: cursos, libros, documentación, investigaciones.', btn('Nueva etapa', () => editStage(null), { kind: 'primary', icon: 'plus' }))));
-    return h('div.stages', all.map(stage => {
+    const names = paths(), t = today();
+    if (!names.length) return h('section.card.fill', h('div.page-body', emptyState('Arma una ruta de aprendizaje con cursos, libros, documentación e investigaciones.', btn('Nueva ruta', () => editPath(null), { kind: 'primary', icon: 'plus' }))));
+    if (!names.includes(path)) path = names[0];
+    const all = stages().filter(x => pathOf(x) === path);
+    const counted = all.flatMap(x => stepsOf(x.id)).filter(x => x.rec.kind !== 'research'), done = counted.filter(x => isDone(x.rec)).length;
+    return h('div.paths',
+      h('div.path-bar',
+        tabs(names.map(n => [n, n]), path, n => { path = n; M.render(); }),
+        counted.length ? h('div.stage-progress', M.ui.progress(done / counted.length), h('small.muted', done + ' de ' + counted.length)) : null,
+        h('div.tools', iconBtn('edit', 'Cambiar nombre de la ruta', () => editPath(path)), iconBtn('trash', 'Eliminar ruta', () => removePath(path)), btn('Ruta', () => editPath(null), { icon: 'plus' }))),
+      h('div.stages', all.map(stage => {
       const steps = stepsOf(stage.id), counted = steps.filter(x => x.rec.kind !== 'research'), done = counted.filter(x => isDone(x.rec)).length;
       const now = stage.starts_on && stage.starts_on <= t && (!stage.ends_on || stage.ends_on >= t);
       return h('section.card.stage' + (now ? '.now' : ''),
@@ -3212,14 +3236,14 @@ window.M = window.M || {};
           h('a' + (isDone(x.rec) ? '.done' : ''), { href: '#/' + KINDS[x.rec.kind].route + '/' + x.rec.id }, x.rec.title, h('small.muted', KINDS[x.rec.kind].one)),
           iconBtn('x', 'Quitar de la etapa', () => attempt(() => store.apply([del('links', x.link.id)]), 'Quitado de la etapa'))))),
         btn('Añadir', () => addStep(stage), { icon: 'plus' }));
-    }));
+    })));
   }
 
   function schedule() {
     const body = { calendario: calendar, ruta: roadmap, objetivos: goals, horario: timetable }[view]();
     return h('div.page',
-      h('header.page-head', h('h1', icon('calendar', 20), 'Cronograma'),
-        h('div.tools', tabs([['horario', 'Horario'], ['calendario', 'Calendario'], ['ruta', 'Ruta'], ['objetivos', 'Objetivos']], view, v => { view = v; M.render(); }),
+      h('header.page-head', h('h1', icon('calendar', 20), view === 'ruta' ? 'Rutas de aprendizaje' : 'Cronograma'),
+        h('div.tools', tabs([['horario', 'Horario'], ['calendario', 'Calendario'], ['ruta', 'Rutas'], ['objetivos', 'Objetivos']], view, v => { view = v; M.render(); }),
           btn('A mi calendario', calendarDialog),
           view === 'ruta' && btn('Etapa', () => editStage(null), { kind: 'primary', icon: 'plus' }),
           view !== 'objetivos' && view !== 'ruta' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
