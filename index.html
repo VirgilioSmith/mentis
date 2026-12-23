@@ -140,6 +140,9 @@ li.plan-slot{padding:8px 10px;border-radius:12px;background:var(--bg)}
 .field input.switch:checked{background:var(--ink)}
 .field input.switch:checked::after{transform:translateX(18px)}
 .field input.switch:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.today-row>header{display:flex;align-items:baseline;gap:12px}
+ul.today-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,320px));gap:10px;margin:0;padding:0 6px;list-style:none}
+.today-slots li.plan-slot{background:var(--surface);box-shadow:var(--shadow);padding:12px 14px;gap:6px}
 .plan-row{display:flex;gap:7px;align-items:flex-start;min-width:0}
 .plan-row>input{margin:1px 0 0;width:15px;height:15px;flex:none;cursor:pointer}
 .plan-row>input:disabled{opacity:.35;cursor:default}
@@ -2286,6 +2289,8 @@ window.M = window.M || {};
     location.hash = hash;
   };
 
+  const bySchedule = (a, b) => (a.plan_from || '9999').localeCompare(b.plan_from || '9999') || (a.plan_time || '').localeCompare(b.plan_time || '');
+
   function allPage() {
     const s = allState;
     const all = ALL_KINDS.flatMap(k => store.records(k));
@@ -2300,7 +2305,7 @@ window.M = window.M || {};
       const base = all.filter(r => (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
         (!q || norm([r.title, byWho(r), r.tags.join(' '), M.topicName(r)].join(' ')).includes(q)));
       const rows = base.filter(r => s.tile == null || r.kind === ALL_KINDS[s.tile])
-        .sort((a, b) => order[stateOf(a)] - order[stateOf(b)] || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
+        .sort((a, b) => order[stateOf(a)] - order[stateOf(b)] || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       bar.replaceChildren(statTiles(ALL_KINDS.map(k => [KINDS[k].many, base.filter(r => r.kind === k).length]), s.tile, i => { s.tile = i; draw(); }));
       body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.') : table('todo', [
         { label: 'Título', get: r => h('b', r.title), sort: r => r.title },
@@ -2346,7 +2351,7 @@ window.M = window.M || {};
       const q = norm(s.q), test = s.tile == null ? null : tiles[s.tile][1];
       const rows = all.filter(r => (!test || test(r)) &&
         (!q || norm([r.title, M.authorNames(r), r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
-        .sort((a, b) => rank(a) - rank(b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
+        .sort((a, b) => rank(a) - rank(b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       let content;
       if (!all.length) content = emptyState('Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
       else if (!rows.length) content = emptyState('Sin coincidencias');
@@ -2742,6 +2747,16 @@ window.M = window.M || {};
     return box;
   }
 
+  /** Lo de hoy, por hora, con su check. */
+  function todayRow(t) {
+    const slots = M.planOn(t);
+    if (!slots.length) return null;
+    const all = slots.flatMap(x => x.courses), made = all.filter(c => store.all('sessions').some(s => s.node_id === c.id && s.on_date === t)).length;
+    return h('section.flix-row.today-row', { 'aria-label': 'Hoy' },
+      h('header', h('h2', 'Hoy'), h('span.muted', made + ' de ' + all.length + ' hechos'), h('a.muted', { href: '#/cronograma' }, 'Ver la semana')),
+      h('ul.today-slots', slots.map(x => M.planCard(x, t))));
+  }
+
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
     const goals = db.goals.filter(g => g.metric !== 'ensenanzas' && g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
@@ -2752,12 +2767,12 @@ window.M = window.M || {};
     const recent = [...active].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
     const alerts = [
       behind ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
-      late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null,
-      ...M.planOn(t).map(x => h('a.bb-chip', { href: '#/cronograma', title: x.courses.map(c => c.title).join('\n') }, x.start_time + ' · ' + (x.courses[0].title.length > 24 ? x.courses[0].title.slice(0, 23).trim() + '…' : x.courses[0].title) + (x.courses.length > 1 ? ' +' + (x.courses.length - 1) : '')))];
+      late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null];
 
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
       billboard(recent.slice(0, 5), alerts),
+      todayRow(t),
       row('Seguir aprendiendo', recent, fromItem),
       row('Novedades', M.newsList(), n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n })));
   }
@@ -2869,6 +2884,7 @@ window.M = window.M || {};
     return [...slots.values()].sort((a, b) => a.start_time.localeCompare(b.start_time));
   }
   M.planOn = planOn;
+  M.planCard = (x, date) => planCard(x, date);
   const studiedOn = (id, date) => store.all('sessions').filter(s => s.node_id === id && s.on_date === date);
   /** Marcar guarda el tiempo como sesión (la franja se reparte entre sus cursos); desmarcar la quita. */
   function toggleStudied(c, date, minutes) {
