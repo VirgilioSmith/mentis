@@ -88,6 +88,7 @@ textarea{height:auto;resize:vertical}
 .pick-stars button.on{color:#e0a100}
 .pick-chips{display:flex;flex-wrap:wrap;gap:6px}
 .pick-chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:12px;cursor:pointer}
+.tools select{width:auto;max-width:220px;min-width:120px;flex:none}
 .stats-view{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .stats-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 .stats-table th,.stats-table td{padding:9px 4px;text-align:center;border-bottom:1px solid var(--line)}
@@ -2095,7 +2096,8 @@ window.M = window.M || {};
 
   /** Terminados por periodo, este año frente al anterior. Cada relectura cuenta. */
   function statsDialog(kind) {
-    const db = store.db, now = today(), year = Number(now.slice(0, 4)), many = KINDS[kind].many.toLowerCase();
+    const meta = KINDS[kind] || { one: 'Registro', many: 'Todo' };
+    const db = store.db, now = today(), year = Number(now.slice(0, 4)), many = meta.many.toLowerCase();
     // Cada apartado cuenta por la fecha que ya guarda; `what` la explica bajo la tabla
     const day = r => r.created_at.slice(0, 10);
     const SOURCES = {
@@ -2109,6 +2111,8 @@ window.M = window.M || {};
       insight: { what: 'Enseñanzas, por la fecha en que las registraste.', rows: () => store.records('insight').map(x => ({ on: day(x) })) },
       document: { what: 'Documentos, por su fecha o, si no tienen, la de registro.', rows: () => store.records('document').map(x => ({ on: x.dated_on || day(x) })) }
     };
+    SOURCES.all = { what: 'Todo junto: libros y cursos terminados, certificaciones obtenidas y lo demás por su fecha.',
+      rows: () => ['book', 'course', 'certification', 'research', 'case', 'document'].flatMap(k => SOURCES[k].rows()) };
     const source = SOURCES[kind], done = source.rows();
     const dated = done.filter(x => x.on);
     const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -2134,8 +2138,8 @@ window.M = window.M || {};
       view.replaceChildren(
         tabs([['mes', 'Mensual'], ['tri', 'Trimestral'], ['sem', 'Semestral'], ['ano', 'Anual']], mode, v => { mode = v; paint(); }),
         h('table.stats-table',
-          h('caption.sr-only', KINDS[kind].many + ' por año'),
-          h('thead', h('tr', h('th', 'Año'), names.map(n => h('th', n)), h('th.total', names.length ? 'Total' : KINDS[kind].many), measure && h('th', measure))),
+          h('caption.sr-only', meta.many + ' por año'),
+          h('thead', h('tr', h('th', 'Año'), names.map(n => h('th', n)), h('th.total', names.length ? 'Total' : meta.many), measure && h('th', measure))),
           h('tbody', years.map(y => h('tr', h('th', String(y)), names.map((_, i) => cell(y, i)), h('td.total', String(inYear(y).length)), measure && h('td', extra(inYear(y))))))),
         h('p.stats-note', source.what),
         h('p.stats-note', year + ' hasta hoy: ' + mine.length + '. A esta misma fecha en ' + (year - 1) + ': ' + sameDate.length +
@@ -2143,6 +2147,60 @@ window.M = window.M || {};
     };
     paint();
     M.ui.modal('Estadísticas de ' + many, view, c => [btn('Cerrar', c)], { wide: true });
+  }
+
+  /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
+  const ALL_KINDS = ['book', 'course', 'certification', 'research', 'case', 'document'];
+  const allState = { q: '', tile: null, status: '', area: '' };
+  const STATES = { curso: ['En curso', 'info'], pendiente: ['Pendiente', 'mute'], hecho: ['Terminado', 'pos'] };
+  function stateOf(r) {
+    if (r.kind === 'certification') return r.status === 'en_proceso' ? 'curso' : 'hecho';
+    const v = r.kind === 'case' || r.kind === 'document' ? r.study_status : r.status;
+    return { leyendo: 'curso', en_curso: 'curso', aprendiendo: 'curso', pendiente: 'pendiente', terminado: 'hecho', completado: 'hecho', aprendido: 'hecho' }[v] || '';
+  }
+  const byWho = r => M.authorNames(r) || r.institution || r.issuer || r.source || r.industry || '';
+
+  function allPage() {
+    const s = allState;
+    const all = ALL_KINDS.flatMap(k => store.records(k));
+    const areas = store.all('taxonomy').filter(t => t.level === 1).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    if (s.area && !areas.some(a => a.id === s.area)) s.area = '';
+    const body = h('div.page-body');
+    const bar = h('div.tilebar');
+    const order = { curso: 0, pendiente: 1, '': 2, hecho: 3 };
+    const draw = () => {
+      const q = norm(s.q);
+      // Las cifras por tipo respetan los demás filtros
+      const base = all.filter(r => (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
+        (!q || norm([r.title, byWho(r), r.tags.join(' '), M.topicName(r)].join(' ')).includes(q)));
+      const rows = base.filter(r => s.tile == null || r.kind === ALL_KINDS[s.tile])
+        .sort((a, b) => order[stateOf(a)] - order[stateOf(b)] || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
+      bar.replaceChildren(statTiles(ALL_KINDS.map(k => [KINDS[k].many, base.filter(r => r.kind === k).length]), s.tile, i => { s.tile = i; draw(); }));
+      body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.') : table('todo', [
+        { label: 'Título', get: r => h('b', r.title), sort: r => r.title },
+        { label: 'Tipo', width: '150px', get: r => KINDS[r.kind].one, sort: r => KINDS[r.kind].one },
+        { label: 'Autor o entidad', get: r => byWho(r) || '—', sort: byWho },
+        { label: 'Disciplina', get: r => M.topicName(r), sort: r => M.topicName(r) },
+        { label: 'Estado', width: '120px', get: r => STATES[stateOf(r)] ? badge(...STATES[stateOf(r)]) : '—', sort: r => order[stateOf(r)] }
+      ], rows, r => { location.hash = '#/todo/' + r.id; }, 'Sin coincidencias'));
+    };
+    draw();
+
+    const pick = (key, label, options) => {
+      const el = h('select', { 'aria-label': label, onchange: e => { s[key] = e.target.value; draw(); } },
+        h('option', { value: '' }, label), options.map(([v, t]) => h('option', { value: v }, t)));
+      el.value = s[key];
+      return el;
+    };
+    return h('div.page',
+      h('header.page-head', h('h1', icon('book', 20), 'Todo'),
+        h('div.tools',
+          h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar toda la biblioteca', value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
+          pick('status', 'Estado', Object.entries(STATES).map(([k, v]) => [k, v[0]])),
+          pick('area', 'Clasificación', areas.map(a => [a.id, a.name])),
+          btn('Estadísticas', () => statsDialog('all')))),
+      bar,
+      h('section.card.fill', body));
   }
 
   function listPage(kind) {
@@ -2289,7 +2347,7 @@ window.M = window.M || {};
       h('div.drawer-body', content));
   }
 
-  Object.assign(M, { views: { ...(M.views || {}), listPage }, drawer, cover, historyList, statsDialog });
+  Object.assign(M, { views: { ...(M.views || {}), listPage, todo: allPage }, drawer, cover, historyList, statsDialog });
 })(window.M);
 </script>
 <script>
@@ -3186,7 +3244,7 @@ window.M = window.M || {};
   // Tres destinos; cada uno agrupa sus secciones.
   const NAV = [
     ['Inicio', [['', 'Ahora aprendiendo', 'proceso']]],
-    ['Biblioteca', [['libros', 'Libros', 'book'], ['cursos', 'Cursos', 'course'], ['certificaciones', 'Certificaciones', 'certification'], ['investigaciones', 'Investigaciones', 'research'], ['casos', 'Casos de estudio', 'case'], ['documentacion', 'Documentación', 'documentacion']]],
+    ['Biblioteca', [['todo', 'Todo', 'todo'], ['libros', 'Libros', 'book'], ['cursos', 'Cursos', 'course'], ['certificaciones', 'Certificaciones', 'certification'], ['investigaciones', 'Investigaciones', 'research'], ['casos', 'Casos de estudio', 'case'], ['documentacion', 'Documentación', 'documentacion']]],
     ['Plan', [['cronograma', 'Cronograma', 'schedule']]]
   ];
   const ROUTES = Object.fromEntries([...NAV.flatMap(g => g[1]), ['conocimiento', 'Clasificación y mapa', 'knowledge'], ['ajustes', 'Ajustes', 'settings']].map(([path, label, view]) => [path, { label, view }]));
