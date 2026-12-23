@@ -493,6 +493,15 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .nf-foot{display:flex;align-items:center;gap:10px;min-height:32px}
 .nf-foot .watch{flex:1;height:6px;background:var(--surface)}
 .nf-foot em{font-style:normal;font-size:11px;font-weight:700;min-width:30px}
+.nf-card.big{position:relative;overflow:hidden;flex-basis:440px;max-width:440px;min-height:236px;padding:22px 24px;border-radius:24px}
+.nf-card.big>*:not(.nf-art){position:relative}
+.nf-art{position:absolute;right:-14px;top:14px;color:var(--c);opacity:.16;transform:rotate(-8deg);pointer-events:none}
+.nf-card.big small{font-size:12px}
+.nf-card.big b{font-size:27px;line-height:1.18;max-width:88%}
+.nf-card.big .nf-by{font-size:13px}
+.nf-card.big .nf-info{font-size:13px;font-weight:600}
+.nf-card.big .nf-btn{height:40px;padding:0 22px;border-radius:12px;font-size:13px;display:inline-flex;align-items:center;background:var(--solid);color:var(--on-solid)}
+.nf-card.big .nf-foot .grow{order:1}
 .nf-add,.nf-btn{flex:none;height:32px;border:0;border-radius:11px;font-weight:700;font-size:12px}
 .nf-add{width:32px;display:grid;place-items:center;background:var(--solid);color:var(--on-solid)}
 .nf-btn{padding:0 14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
@@ -2292,9 +2301,10 @@ window.M = window.M || {};
     : i.tracked && h('button.' + cls, { type: 'button', 'aria-label': 'Registrar sesión de ' + i.rec.title, onclick: () => M.logSession(i.rec.id) }, icon('plus', 15), 'Sesión');
   const watch = ratio => ratio == null ? null : h('i.watch', h('i', { style: 'width:' + Math.round(100 * Math.min(1, ratio)) + '%' }));
   /** La tarjeta de siempre: color del tema, qué falta, avance y su acción. */
-  function card({ rec, line, note, warn, ratio, button, flag }) {
+  function card({ rec, line, note, warn, ratio, button, flag, big }) {
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
-    return h('li.nf-card.' + tone(rec.topic_id),
+    return h('li.nf-card.' + tone(rec.topic_id) + (big ? '.big' : ''),
+      big && h('span.nf-art', { 'aria-hidden': 'true' }, icon(kind.icon, 120)),
       h('a', { href: link(rec) },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
         h('b', rec.title),
@@ -2371,7 +2381,8 @@ window.M = window.M || {};
     const startable = (rec.kind === 'book' || rec.kind === 'course') && rec.status === 'pendiente';
     const start = () => M.ui.attempt(() => store.apply([{ t: KINDS[rec.kind].table, op: 'update',
       row: { id: rec.id, status: rec.kind === 'book' ? 'leyendo' : 'en_curso', started_on: rec.started_on || today() } }]), 'En marcha');
-    return card({ rec, note, button: startable ? h('button.nf-btn', { type: 'button', onclick: start }, 'Empezar') : null });
+    return card({ rec, note, big: true, button: startable ? h('button.nf-btn', { type: 'button', onclick: start }, 'Empezar')
+      : h('a.nf-btn', { href: link(rec), 'aria-label': 'Ver ' + rec.title }, 'Ver') });
   }
 
   /**
