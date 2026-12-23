@@ -2984,7 +2984,7 @@ window.M = window.M || {};
           h('div.actions', btn('Exportar copia', exportNow, { kind: 'primary' }), btn('Restaurar copia…', () => picker.click()), picker),
           h('p.muted', 'Los datos viven solo en este navegador. Exporta una copia con regularidad: incluye documentos y portadas.'))),
         h('section.card', h('header', h('h3', 'Secciones de Biblioteca')), h('div.pad',
-          [['investigaciones', 'Investigaciones'], ['ensenanzas', 'Enseñanzas']].map(([path, label]) => h('label.switch',
+          [['ensenanzas', 'Enseñanzas']].map(([path, label]) => h('label.switch',
             h('input', { type: 'checkbox', role: 'switch', checked: M.isOn(path), onchange: e => M.setSection(path, e.target.checked) }), h('span', label))),
           h('p.muted', 'Al desactivar una sección se oculta; sus registros se conservan.'))),
         h('section.card', h('header', h('h3', 'Datos')), h('div.pad', h('div.actions',
@@ -3013,7 +3013,7 @@ window.M = window.M || {};
   ];
   const ROUTES = Object.fromEntries([...NAV.flatMap(g => g[1]), ['conocimiento', 'Clasificación y mapa', 'knowledge'], ['ajustes', 'Ajustes', 'settings']].map(([path, label, view]) => [path, { label, view }]));
   // Secciones que se activan en Ajustes; mientras están apagadas no aparecen en la barra.
-  const OPTIONAL = ['investigaciones', 'ensenanzas'];
+  const OPTIONAL = ['ensenanzas'];
   const SECTIONS_KEY = 'mentis.sections';
   const enabled = () => { try { return JSON.parse(localStorage.getItem(SECTIONS_KEY)) || []; } catch (e) { return []; } };
   const isOn = path => !OPTIONAL.includes(path) || enabled().includes(path);
