@@ -92,6 +92,7 @@ textarea{height:auto;resize:vertical}
 /* Si las pestañas y los filtros no caben en una línea, los filtros bajan a la siguiente */
 .page-head:has(.sections a:nth-child(6)){flex-wrap:wrap;height:auto;min-height:58px;row-gap:6px}
 .page-head:has(.sections a:nth-child(6)) .tools{margin-left:auto}
+.review-next{margin:0;padding:10px 14px}
 .add-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .add-kinds .btn{justify-content:flex-start;gap:10px;height:44px}
 .stats-view{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
@@ -454,7 +455,7 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 
 /* Barra centrada */
 #bar{position:fixed;top:10px;left:14px;right:14px;height:48px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;z-index:20}
-.brand{display:flex;align-items:center;gap:9px;justify-self:start;font:400 21px var(--serif);letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:9px;justify-self:start;font:400 26px var(--serif);letter-spacing:-.01em;padding-left:6px}
 .bar-nav{display:flex;gap:4px;padding:5px;background:var(--surface);border-radius:18px;box-shadow:var(--shadow)}
 .bar-nav a{padding:6px 22px;border-radius:13px;font-weight:600;color:var(--mute)}
 .bar-nav a:hover{color:var(--ink);background:var(--surface-2)}
@@ -700,10 +701,10 @@ window.M = window.M || {};
     books: { isbn: { max: 13 }, status: { r: true, e: E.bookStatus }, total_pages: { n: [1, 100000] }, current_page: { n: [0, 100000] }, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, impact: { n: [1, 5] }, reflection: {}, cover_path: {} },
     book_reads: { book_id: nodeFk, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, notes: {} },
     quotes: { node_id: nodeFk, body: { r: true }, locator: {}, comment: {} },
-    courses: { cover_path: {}, institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, progress: { n: [0, 100] }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
+    courses: { review_every: {}, review_on: { d: 1 }, cover_path: {}, institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, progress: { n: [0, 100] }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
     lessons: { course_id: nodeFk, module: {}, title: { r: true }, position: { n: [0, 100000] }, minutes: { n: [0, 100000] }, done_on: { d: 1 } },
     assessments: { course_id: nodeFk, title: { r: true }, on_date: { r: true, d: 1 }, score: { n: [0, 100000] }, max_score: { n: [0.01, 100000] }, notes: {} },
-    certifications: { cover_path: {}, issuer: {}, issued_on: { d: 1 }, expires_on: { d: 1 }, status: { r: true, e: E.certStatus }, verify_url: { url: 1 }, credential_code: {}, document_path: {} },
+    certifications: { review_every: {}, review_on: { d: 1 }, cover_path: {}, issuer: {}, issued_on: { d: 1 }, expires_on: { d: 1 }, status: { r: true, e: E.certStatus }, verify_url: { url: 1 }, credential_code: {}, document_path: {} },
     renewals: { certification_id: nodeFk, issued_on: { r: true, d: 1 }, expires_on: { d: 1 }, notes: {} },
     research: { cover_path: {}, source: {}, published_on: { d: 1 }, doi: {}, url: { url: 1 }, document_path: {}, summary: {}, findings: {}, evidence_level: { e: E.evidence }, limitations: {}, impact_reason: {}, reflection: {}, applications: {}, conserved_on: { r: true, d: 1 } },
     insights: { origin_kind: { r: true, e: E.origin }, origin_detail: {}, learned: {}, why: {}, perspective: {}, application: {}, learned_on: { r: true, d: 1 } },
@@ -1370,7 +1371,7 @@ window.M = window.M || {};
 
     // Cursos
     const course = (title, topic, o, tags, inst) => { const id = node('course', title, topic, tags, inst); add('courses', { id, institution: inst, progress: 0, ...o }); return id; };
-    const cCrit = course('Pensamiento crítico y argumentación', 'Toma de decisiones', { platform: 'Plataforma demo', instructor: 'Docente de prueba', status: 'completado', duration_hours: 24, progress: 100, started_on: ago(120), finished_on: ago(64), notes: 'Separar premisas, inferencias y conclusiones antes de opinar.' }, ['decisiones'], 'Universidad Demo');
+    const cCrit = course('Pensamiento crítico y argumentación', 'Toma de decisiones', { review_every: 6, review_on: ago(3), platform: 'Plataforma demo', instructor: 'Docente de prueba', status: 'completado', duration_hours: 24, progress: 100, started_on: ago(120), finished_on: ago(64), notes: 'Separar premisas, inferencias y conclusiones antes de opinar.' }, ['decisiones'], 'Universidad Demo');
     const cML = course('Fundamentos de aprendizaje automático', 'Aprendizaje automático', { platform: 'Plataforma demo', instructor: 'Docente de prueba', status: 'en_curso', duration_hours: 60, started_on: ago(80) }, ['ia'], 'Instituto Demo');
     course('Estadística aplicada', 'Estadística', { status: 'completado', duration_hours: 40, progress: 100, started_on: ago(300), finished_on: ago(215) }, ['datos'], 'Universidad Demo');
     const cLid = course('Liderazgo de equipos', 'Liderazgo', { status: 'en_curso', duration_hours: 16, progress: 35, started_on: ago(30) }, [], 'Escuela Demo');
@@ -1633,15 +1634,16 @@ window.M = window.M || {};
 
   /** Qué cambió en un documento y cuándo toca volver a revisarlo. */
   function logUpdate(id) {
-    const rec = store.record(id);
+    const rec = store.record(id), table_ = KINDS[rec.kind].table;
+    const next = day => rec.review_every ? addMonths(day, rec.review_every) : M.addDays(day, 180);
     formModal('Actualizar «' + rec.title + '»', [
       { k: 'on_date', label: 'Fecha', type: 'date', req: true, def: today(), max: today() },
-      { k: 'review_on', label: 'Próxima revisión', type: 'date', def: M.addDays(today(), 180) },
-      { k: 'learned', label: '¿Qué cambió o qué aprendiste?', type: 'textarea', req: true }
+      { k: 'review_on', label: 'Próxima revisión', type: 'date', def: next(today()) },
+      { k: 'learned', label: '¿Qué hay de nuevo? Conceptos, cambios…', type: 'textarea', req: true }
     ], {}, v => {
       if (v.on_date > today()) throw new M.StoreError('Una actualización no puede tener fecha futura');
       if (v.review_on && v.review_on <= v.on_date) throw new M.StoreError('La próxima revisión debe ser posterior');
-      store.apply([add('doc_updates', { document_id: id, on_date: v.on_date, learned: v.learned }), upd('documents', { id, review_on: v.review_on || null })]);
+      store.apply([add('doc_updates', { document_id: id, on_date: v.on_date, learned: v.learned }), upd(table_, { id, review_on: v.review_on || null })]);
     });
   }
 
@@ -1690,6 +1692,22 @@ window.M = window.M || {};
       } catch (e) { M.ui.toast(e.message, 'neg'); }
     }
   }, label) : null;
+
+  /* Recordatorio para actualizar lo aprendido en un curso o una certificación */
+  const addMonths = (day, n) => { const d = new Date(day + 'T12:00:00'); const date = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n);
+    d.setDate(Math.min(date, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return M.iso(d); };
+  const reviewField = { k: 'review_every', label: 'Recordarme actualizar', type: 'select', options: [['3', 'Cada 3 meses'], ['6', 'Cada 6 meses'], ['12', 'Cada año']],
+    hint: 'Aparece en Novedades cuando toque revisar qué hay de nuevo' };
+  function planReview(d, rec) {
+    d.review_every = d.review_every ? Number(d.review_every) : null;
+    d.review_on = !d.review_every ? null : d.review_every === rec.review_every && rec.review_on ? rec.review_on : addMonths(today(), d.review_every);
+  }
+  function refresher(rec) {
+    const notes = M.updatesOf(rec.id);
+    return h('section.block', h('header', h('h3', 'Actualizar conocimiento'), btn('Ya lo revisé', () => logUpdate(rec.id), { icon: 'plus' })),
+      h('p.muted.review-next', rec.review_on ? 'Próximo recordatorio: ' + fdate(rec.review_on) : 'Sin recordatorio. Actívalo en Editar.'),
+      recordRows(notes, u => h('li', h('b', fdate(u.on_date)), h('span.grow', u.learned), removeRow('doc_updates', u, 'actualización'))));
+  }
 
   const SPECS = {
     book: {
@@ -1745,6 +1763,7 @@ window.M = window.M || {};
         { k: 'institution', label: 'Institución' },
         ...(store.all('lessons').some(l => l.course_id === rec.id) ? [] : [{ k: 'progress', label: 'Progreso %', type: 'number', min: 0, max: 100 }]),
         { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
+        reviewField,
         { k: 'platform', label: 'Plataforma', more: true },
         { k: 'instructor', label: 'Instructor', more: true },
         { k: 'duration_hours', label: 'Duración (horas)', type: 'number', min: 0, more: true },
@@ -1752,7 +1771,8 @@ window.M = window.M || {};
         { k: 'url', label: 'Enlace', type: 'url', wide: true, more: true },
         { k: 'notes', label: 'Apuntes', type: 'textarea', rows: 5, more: true }
       ],
-      normalize(d) {
+      normalize(d, rec) {
+        planReview(d, rec);
         if ('progress' in d) d.progress = d.progress || 0;
         if (d.status === 'en_curso' && !d.started_on) d.started_on = today();
         if (d.status === 'completado') { d.finished_on = d.finished_on || today(); d.progress = 100; }
@@ -1768,7 +1788,7 @@ window.M = window.M || {};
         { label: 'Duración', width: '90px', num: true, get: r => r.duration_hours != null ? num(r.duration_hours) + ' h' : '—', sort: r => r.duration_hours || 0 },
         { label: 'Finalizado', width: '115px', get: r => fdate(r.finished_on), sort: r => r.finished_on || '' }
       ],
-      summary: rec => [facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes)],
+      summary: rec => [facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes), refresher(rec)],
       work: rec => {
         const lessons = store.all('lessons').filter(l => l.course_id === rec.id).sort((a, b) => a.position - b.position);
         const modules = [...new Set(lessons.map(l => l.module || 'Sin módulo'))];
@@ -1800,10 +1820,12 @@ window.M = window.M || {};
         { k: 'status', label: 'Estado', type: 'select', options: E.certStatus, req: true, def: 'obtenida' },
         { k: 'issued_on', label: 'Fecha de obtención', type: 'date' },
         { k: 'expires_on', label: 'Vencimiento', type: 'date' },
+        reviewField,
         { k: 'credential_code', label: 'Código de credencial' },
         { k: 'verify_url', label: 'Enlace de verificación', type: 'url' },
         { k: 'document', label: 'Documento acreditativo', type: 'file', accept: 'application/pdf,image/*', store: 'document_path', wide: true }
       ],
+      normalize: planReview,
       filter: ['status', E.certStatus],
       columns: () => [
         { label: 'Certificación', get: r => h('b', r.title), sort: r => r.title },
@@ -1815,7 +1837,7 @@ window.M = window.M || {};
       ],
       summary: rec => {
         const s = metrics.certState(store.db, rec, today());
-        return [facts([['Emisor', rec.issuer], ['Estado', badge(s.label, s.tone)], ['Obtenida', rec.issued_on && fdate(rec.issued_on)], ['Vence', s.expires && fdate(s.expires)], ['Código', rec.credential_code], ['Verificación', extLink(rec.verify_url)], ['Documento', fileLink(rec.document_path, 'Descargar')]])];
+        return [facts([['Emisor', rec.issuer], ['Estado', badge(s.label, s.tone)], ['Obtenida', rec.issued_on && fdate(rec.issued_on)], ['Vence', s.expires && fdate(s.expires)], ['Código', rec.credential_code], ['Verificación', extLink(rec.verify_url)], ['Documento', fileLink(rec.document_path, 'Descargar')]]), refresher(rec)];
       },
       work: rec => {
         const list = store.all('renewals').filter(r => r.certification_id === rec.id).sort((a, b) => b.issued_on.localeCompare(a.issued_on));
@@ -2450,7 +2472,10 @@ window.M = window.M || {};
         .map(e => ({ rec: c, date: e.date, text: e.text, label: 'Certificación', tone: 'pos' }));
     });
     const recent = [...updates, ...certEvents].sort((a, b) => b.date.localeCompare(a.date));
-    return [...due, ...recent].slice(0, 20);
+    const soon = addDays(t, 14);
+    const review = [...store.records('course'), ...certs].filter(x => x.review_on && x.review_on <= soon).sort((a, b) => a.review_on.localeCompare(b.review_on))
+      .map(x => ({ rec: x, date: x.review_on, text: x.review_on <= t ? 'Toca actualizar: mira qué hay de nuevo' : 'Pronto toca actualizarlo', label: 'Actualizar', tone: 'warn' }));
+    return [...review, ...due, ...recent].slice(0, 20);
   }
 
   function novedades() {
@@ -3275,7 +3300,7 @@ window.M = window.M || {};
     const { path } = route();
     const tool = (ic, label, attrs) => h((attrs.href ? 'a' : 'button') + '.bar-tool' + (attrs.href === '#/' + path ? '.on' : ''), { type: attrs.href ? null : 'button', title: label, 'aria-label': label, ...attrs }, icon(ic, 18));
     document.getElementById('bar').replaceChildren(
-      h('a.brand', { href: '#/', 'aria-label': 'mentis, inicio' }, M.ui.mark(), h('span', 'mentis')),
+      h('a.brand', { href: '#/', 'aria-label': 'mentis, inicio' }, h('span', 'mentis')),
       h('div.bar-nav', NAV.map(([label, pages]) => {
         const on = pages.some(p => p[0] === path);
         return h('a' + (on ? '.on' : ''), { href: '#/' + pages[0][0], 'aria-current': on ? 'page' : null }, label);
