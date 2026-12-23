@@ -964,7 +964,7 @@ window.M = window.M || {};
       if (localStorage.getItem(KEY) !== lastRaw) throw new M.StoreError('Otra pestaña cambió los datos. Recarga la página antes de seguir.');
       const raw = JSON.stringify(db);
       try { localStorage.setItem(KEY, raw); }
-      catch (e) { throw new M.StoreError('No queda espacio en el navegador. Exporta una copia antes de continuar.'); }
+      catch (e) { throw new M.StoreError('No queda espacio en el navegador.'); }
       lastRaw = raw;
     }
   };
@@ -3463,13 +3463,12 @@ window.M = window.M || {};
 })(window.M);
 </script>
 <script>
-/* mentis · Ajustes: apariencia, copias de seguridad, importación y datos de prueba. */
+/* mentis · Ajustes: apariencia, cuenta y datos. */
 window.M = window.M || {};
 (function (M) {
   'use strict';
   const { h, fdate, num, store, files, today } = M;
   const { icon, btn, confirmBox, toast } = M.ui;
-  const BACKUP_KEY = 'mentis.lastBackup';
 
   const toDataUrl = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(blob); });
   const fromDataUrl = url => {
@@ -3505,51 +3504,21 @@ window.M = window.M || {};
     await files.sweep(db);
   }
 
-  async function exportNow() {
-    try {
-      const blob = new Blob([JSON.stringify(await buildBackup())], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      h('a', { href: url, download: 'mentis-copia-' + today() + '.json' }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      localStorage.setItem(BACKUP_KEY, today());
-      toast('Copia exportada');
-      M.render();
-    } catch (e) { toast(e.message, 'neg'); }
-  }
-
-  function importFile(e) {
-    const file = e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-    confirmBox('Restaurar copia', 'Los datos actuales se reemplazarán por los de «' + file.name + '».', 'Reemplazar', async () => {
-      try { await restoreBackup(await file.text()); toast('Copia restaurada'); }
-      catch (err) { toast(err.message, 'neg'); }
-    });
-  }
-
   const replaceWith = (title, message, label, db, done) => confirmBox(title, message, label, async () => {
     try { store.replace(db()); await files.sweep(store.db); toast(done); }
     catch (e) { toast(e.message, 'neg'); }
   });
 
   function settings() {
-    const last = localStorage.getItem(BACKUP_KEY);
-    const size = (localStorage.getItem(M.STORAGE_KEY) || '').length * 2;
-    const records = store.all('nodes').length;
     const theme = document.documentElement.dataset.theme;
-    const picker = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: importFile });
     return h('div.page',
       h('header.page-head', h('h1', icon('settings', 20), 'Ajustes')),
       h('div.settings',
         M.cloud ? M.cloud.card() : null,
         h('section.card', h('header', h('h3', 'Apariencia')), h('div.pad', h('div.tabs', ['light', 'dark'].map(t => h('button' + (theme === t ? '.on' : ''), { type: 'button', onclick: () => M.setTheme(t) }, t === 'light' ? 'Claro' : 'Oscuro'))))),
-        h('section.card', h('header', h('h3', 'Copias de seguridad')), h('div.pad',
-          h('dl.facts', h('div', h('dt', 'Última copia'), h('dd', last ? fdate(last) : 'Nunca')), h('div', h('dt', 'Registros'), h('dd', num(records))), h('div', h('dt', 'Datos en este navegador'), h('dd', num(size / 1024) + ' KB'))),
-          h('div.actions', btn('Exportar copia', exportNow, { kind: 'primary' }), btn('Restaurar copia…', () => picker.click()), picker),
-          h('p.muted', (M.cloud?.signedIn() ? 'Tus datos están en este navegador y en tu cuenta.' : 'Los datos viven solo en este navegador.') + ' Exporta una copia con regularidad: incluye documentos y portadas.'))),
         h('section.card', h('header', h('h3', 'Datos')), h('div.pad', h('div.actions',
           btn('Restaurar datos de prueba', () => replaceWith('Datos de prueba', 'Se reemplazará todo lo actual por los datos de prueba.', 'Reemplazar', () => M.demoData(), 'Datos de prueba restaurados')),
-          btn('Borrar todo', () => replaceWith('Borrar todo', 'Se eliminarán todos los registros, documentos e histórico' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos' : '') + '. No se puede deshacer: exporta una copia antes si quieres conservarlos.', 'Eliminar todo', () => M.emptyDb(), 'mentis está vacío'), { kind: 'danger' }),
+          btn('Borrar todo', () => replaceWith('Borrar todo', 'Se eliminarán todos los registros, documentos e histórico' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos' : '') + '. No se puede deshacer.', 'Eliminar todo', () => M.emptyDb(), 'mentis está vacío'), { kind: 'danger' }),
           btn('Clasificación y mapa', () => { location.hash = '#/conocimiento'; })))),
         h('section.card.span', h('header', h('h3', 'Actividad reciente')), h('div.page-body', M.historyList(() => true, 80)))));
   }
@@ -3772,7 +3741,7 @@ window.M = window.M || {};
     if ((read().changes || 0) !== changes) return; // se editó mientras llegaba: lo verá la próxima vuelta
     state.applying = true;
     try {
-      if (row.data.feed) localStorage.setItem(FEED, JSON.stringify(row.data.feed)); else localStorage.removeItem(FEED);
+      if (row.data.feed) localStorage.setItem(FEED, JSON.stringify(row.data.feed)); else if ('feed' in row.data) localStorage.removeItem(FEED);
       store.replace(db);
     } finally { state.applying = false; }
     patch({ version: row.version, dirty: false });
@@ -3785,12 +3754,6 @@ window.M = window.M || {};
     state.asked = true;
     say('Falta decidir qué datos usar.');
     modal(title, h('p', text), close => [
-      btn('Exportar copia', async () => {
-        const blob = new Blob([JSON.stringify(await M.backup.buildBackup())], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        h('a', { href: url, download: 'mentis-copia-' + M.today() + '.json' }).click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-      }),
       ...options.map(([label, run, primary]) => btn(label, () => { close(); enqueue(run); }, primary ? { kind: 'primary' } : {}))
     ]);
   }
@@ -3863,7 +3826,7 @@ window.M = window.M || {};
     if (!s) return;
     const safe = s.version && !s.dirty && state.note === 'Guardado en tu cuenta.';
     confirmBox('Cerrar sesión', safe ? 'Tus datos quedan en tu cuenta y se quitan de este navegador.'
-      : 'Atención: hay cambios que no llegaron a tu cuenta y se perderán. Exporta antes una copia en «Copias de seguridad».', 'Cerrar sesión', leave);
+      : 'Atención: hay cambios que no llegaron a tu cuenta y se perderán.', 'Cerrar sesión', leave);
   }
 
   function hideGate() {
