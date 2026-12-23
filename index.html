@@ -892,7 +892,7 @@ window.M = window.M || {};
     linksOf(id) {
       return this.db.links.filter(l => l.source_id === id || l.target_id === id)
         .map(l => ({ link: l, outgoing: l.source_id === id, other: this.record(l.source_id === id ? l.target_id : l.source_id) }))
-        .filter(x => x.other && x.other.kind !== 'route');
+        .filter(x => x.other && !['route', 'insight', 'competency'].includes(x.other.kind));
     },
     authorsOf(id) {
       return this.linksOf(id).filter(x => x.link.relation === 'autor' && x.other.kind === 'author').map(x => x.other);
@@ -1459,7 +1459,6 @@ window.M = window.M || {};
     const mEnd = iso(new Date(parse(today).getFullYear(), parse(today).getMonth() + 1, 0));
     add('goals', { title: '18 horas de estudio este mes', metric: 'horas', target: 18, starts_on: mStart, ends_on: mEnd });
     add('goals', { title: '12 libros en el año', metric: 'libros', target: 12, starts_on: y + '-01-01', ends_on: y + '-12-31' });
-    add('goals', { title: '40 enseñanzas en el año', metric: 'ensenanzas', target: 40, starts_on: y + '-01-01', ends_on: y + '-12-31' });
 
     const act = (days, title, node_id, status, extra) => add('activities', { title, node_id, due_on: addDays(today, days), status, reschedules: 0, minutes: 45, done_on: status === 'hecha' ? addDays(today, days) : null, ...extra });
     act(-12, 'Lección: árboles de decisión', cML, 'hecha');
@@ -2187,7 +2186,7 @@ window.M = window.M || {};
     const links = store.linksOf(rec.id);
     const openAdd = () => {
       const linked = new Set(links.map(x => x.other.id));
-      const options = store.all('nodes').filter(n => n.id !== rec.id && n.kind !== 'route' && !linked.has(n.id))
+      const options = store.all('nodes').filter(n => n.id !== rec.id && !['route', 'insight', 'competency'].includes(n.kind) && !linked.has(n.id))
         .map(n => [n.id, KINDS[n.kind].one + ' · ' + n.title]).sort((a, b) => a[1].localeCompare(b[1], 'es'));
       if (!options.length) return M.ui.toast('No quedan elementos por conectar', 'neg');
       const relations = Object.fromEntries(Object.entries(E.relation).filter(([k]) => k !== 'autor' && k !== 'paso_de_ruta'));
@@ -2204,7 +2203,7 @@ window.M = window.M || {};
         h('a.grow', { href: '#/' + KINDS[kind].route + '/' + x.other.id }, x.other.title, x.link.note && h('small', x.link.note)),
         badge(x.link.relation === 'desarrolla' && !x.outgoing ? 'Contribuye' : E.relation[x.link.relation]),
         iconBtn('x', 'Quitar conexión', () => attempt(() => store.apply([del('links', x.link.id)]), 'Conexión quitada')))))])
-        : emptyState('Sin conexiones. Relaciónalo con libros, cursos, investigaciones, enseñanzas o competencias.'),
+        : emptyState('Sin conexiones. Relaciónalo con libros, cursos o investigaciones.'),
       secondDegree(rec, links));
   }
 
@@ -2541,8 +2540,7 @@ window.M = window.M || {};
     const box = h('section.billboard',
       stage,
       h('div.bb-foot', dots,
-        h('div.bb-tools', alerts,
-          M.isOn('ensenanzas') && h('button.bb-chip', { type: 'button', onclick: () => M.editRecord('insight', null) }, icon('plus', 13), 'Enseñanza'))));
+        h('div.bb-tools', alerts)));
     clearInterval(timer);
     if (featured.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       timer = setInterval(() => {
@@ -2557,7 +2555,7 @@ window.M = window.M || {};
 
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
-    const goals = db.goals.filter(g => g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
+    const goals = db.goals.filter(g => g.metric !== 'ensenanzas' && g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
     const behind = goals.filter(g => g.state === 'atrasado').length;
     const late = db.activities.filter(a => a.status === 'pendiente' && a.due_on < t).length;
 
@@ -2745,7 +2743,7 @@ window.M = window.M || {};
     const t = today();
     const edit = g => formModal(g ? 'Editar objetivo' : 'Nuevo objetivo', [
       { k: 'title', label: 'Objetivo', req: true, wide: true },
-      { k: 'metric', label: 'Se mide con', type: 'select', options: E.metric, req: true },
+      { k: 'metric', label: 'Se mide con', type: 'select', options: Object.fromEntries(Object.entries(E.metric).filter(([k]) => k !== 'ensenanzas')), req: true },
       { k: 'target', label: 'Meta', type: 'number', req: true, min: 0.01 },
       { k: 'starts_on', label: 'Desde', type: 'date', req: true, def: t.slice(0, 8) + '01' },
       { k: 'ends_on', label: 'Hasta', type: 'date', req: true, def: t.slice(0, 4) + '-12-31' }
@@ -2764,7 +2762,7 @@ window.M = window.M || {};
           h('small', left < 0 ? 'Plazo terminado' : left === 0 ? 'Termina hoy' : M.plural(left, 'día restante', 'días restantes'))),
         remove('goals', g, 'objetivo'));
     };
-    const rows = [...store.all('goals')].sort((a, b) => a.ends_on.localeCompare(b.ends_on));
+    const rows = store.all('goals').filter(g => g.metric !== 'ensenanzas').sort((a, b) => a.ends_on.localeCompare(b.ends_on));
     return h('div.plan',
       h('div.goals', rows.map(card),
         h('button.goal-new', { type: 'button', onclick: () => edit(null) }, icon('plus', 20), 'Nuevo objetivo')));
@@ -2793,7 +2791,7 @@ window.M = window.M || {};
   const { add, upd, del } = M.ops;
 
   // Las rutas ya no forman parte de mentis; las guardadas se conservan, pero no se muestran.
-  const shown = () => store.all('nodes').filter(n => n.kind !== 'route');
+  const shown = () => store.all('nodes').filter(n => !['route', 'insight', 'competency'].includes(n.kind));
   let view = 'clasificacion', selected = null, q = '', kind = '';
   const open = id => { const n = store.get('nodes', id); location.hash = '#/' + KINDS[n.kind].route + '/' + id; };
 
@@ -2831,7 +2829,7 @@ window.M = window.M || {};
     const go = n => { close(); open(n.id); };
     const recent = () => {
       const ids = [...store.all('sessions')].sort((a, b) => b.on_date.localeCompare(a.on_date)).map(x => x.node_id);
-      const nodes = [...store.all('nodes')].filter(n => n.kind !== 'author' && n.kind !== 'route').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+      const nodes = [...store.all('nodes')].filter(n => !['author', 'route', 'insight', 'competency'].includes(n.kind)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
       return [...new Set([...ids, ...nodes.map(n => n.id)])].map(id => id && store.get('nodes', id)).filter(Boolean).slice(0, 6);
     };
     const draw = () => {
@@ -2910,7 +2908,7 @@ window.M = window.M || {};
     const input = h('input.filter', { type: 'search', placeholder: 'Buscar en todo…', 'aria-label': 'Buscar', value: q, oninput: e => { q = e.target.value; draw(); } });
     return h('section.card.fill', h('header',
       input,
-      h('select', { 'aria-label': 'Tipo', onchange: e => { kind = e.target.value; draw(); } }, h('option', { value: '' }, 'Todos los tipos'), Object.entries(KINDS).filter(([k]) => k !== 'route').map(([k, v]) => h('option', { value: k, selected: kind === k }, v.many))),
+      h('select', { 'aria-label': 'Tipo', onchange: e => { kind = e.target.value; draw(); } }, h('option', { value: '' }, 'Todos los tipos'), Object.entries(KINDS).filter(([k]) => !['route', 'insight', 'competency'].includes(k)).map(([k, v]) => h('option', { value: k, selected: kind === k }, v.many))),
       h('div.tags.grow', [...tags].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t, n]) => h('button.tag' + (q === '#' + t ? '.on' : ''), { type: 'button', onclick: () => { q = q === '#' + t ? '' : '#' + t; M.render(); } }, '#' + t + ' ' + n)))),
       body);
   }
@@ -3167,10 +3165,6 @@ window.M = window.M || {};
           h('dl.facts', h('div', h('dt', 'Última copia'), h('dd', last ? fdate(last) : 'Nunca')), h('div', h('dt', 'Registros'), h('dd', num(records))), h('div', h('dt', 'Datos en este navegador'), h('dd', num(size / 1024) + ' KB'))),
           h('div.actions', btn('Exportar copia', exportNow, { kind: 'primary' }), btn('Restaurar copia…', () => picker.click()), picker),
           h('p.muted', 'Los datos viven solo en este navegador. Exporta una copia con regularidad: incluye documentos y portadas.'))),
-        h('section.card', h('header', h('h3', 'Secciones de Biblioteca')), h('div.pad',
-          [['ensenanzas', 'Enseñanzas']].map(([path, label]) => h('label.switch',
-            h('input', { type: 'checkbox', role: 'switch', checked: M.isOn(path), onchange: e => M.setSection(path, e.target.checked) }), h('span', label))),
-          h('p.muted', 'Al desactivar una sección se oculta; sus registros se conservan.'))),
         h('section.card', h('header', h('h3', 'Datos')), h('div.pad', h('div.actions',
           btn('Restaurar datos de prueba', () => replaceWith('Datos de prueba', 'Se reemplazará todo lo actual por los datos de prueba.', 'Reemplazar', () => M.demoData(), 'Datos de prueba restaurados')),
           btn('Empezar vacío', () => replaceWith('Empezar vacío', 'Se eliminarán todos los registros, documentos e histórico. Exporta una copia antes si quieres conservarlos.', 'Eliminar todo', () => M.emptyDb(), 'mentis está vacío'), { kind: 'danger' }),
@@ -3192,19 +3186,12 @@ window.M = window.M || {};
   // Tres destinos; cada uno agrupa sus secciones.
   const NAV = [
     ['Inicio', [['', 'Ahora aprendiendo', 'proceso']]],
-    ['Biblioteca', [['libros', 'Libros', 'book'], ['cursos', 'Cursos', 'course'], ['certificaciones', 'Certificaciones', 'certification'], ['investigaciones', 'Investigaciones', 'research'], ['ensenanzas', 'Enseñanzas', 'insight'], ['casos', 'Casos de estudio', 'case'], ['documentacion', 'Documentación', 'documentacion']]],
-    ['Plan', [['cronograma', 'Cronograma', 'schedule'], ['competencias', 'Competencias', 'competency']]]
+    ['Biblioteca', [['libros', 'Libros', 'book'], ['cursos', 'Cursos', 'course'], ['certificaciones', 'Certificaciones', 'certification'], ['investigaciones', 'Investigaciones', 'research'], ['casos', 'Casos de estudio', 'case'], ['documentacion', 'Documentación', 'documentacion']]],
+    ['Plan', [['cronograma', 'Cronograma', 'schedule']]]
   ];
   const ROUTES = Object.fromEntries([...NAV.flatMap(g => g[1]), ['conocimiento', 'Clasificación y mapa', 'knowledge'], ['ajustes', 'Ajustes', 'settings']].map(([path, label, view]) => [path, { label, view }]));
-  // Secciones que se activan en Ajustes; mientras están apagadas no aparecen en la barra.
-  const OPTIONAL = ['ensenanzas'];
-  const SECTIONS_KEY = 'mentis.sections';
-  const enabled = () => { try { return JSON.parse(localStorage.getItem(SECTIONS_KEY)) || []; } catch (e) { return []; } };
-  const isOn = path => !OPTIONAL.includes(path) || enabled().includes(path);
-  function setSection(path, on) {
-    localStorage.setItem(SECTIONS_KEY, JSON.stringify(OPTIONAL.filter(p => p === path ? on : enabled().includes(p))));
-    render();
-  }
+  // Enseñanzas y competencias se retiraron de la app
+  const isOn = path => !['ensenanzas', 'competencias'].includes(path);
 
   const route = () => { const [, path = '', id = null] = location.hash.split('/'); return { path: ROUTES[path] ? path : '', id }; };
 
@@ -3284,7 +3271,7 @@ window.M = window.M || {};
     if (problem) toast(problem, 'neg');
   }
 
-  Object.assign(M, { render, renderDrawer, setTheme, isOn, setSection, SECTIONS_KEY });
+  Object.assign(M, { render, renderDrawer, setTheme, isOn });
   start();
 })(window.M);
 </script>
