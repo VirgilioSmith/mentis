@@ -2097,10 +2097,20 @@ window.M = window.M || {};
   /** Terminados por periodo, este año frente al anterior. Cada relectura cuenta. */
   function statsDialog(kind) {
     const db = store.db, now = today(), year = Number(now.slice(0, 4)), many = KINDS[kind].many.toLowerCase();
-    const done = kind === 'book'
-      ? [...db.books.filter(b => b.status === 'terminado').map(b => ({ on: b.finished_on, pages: b.total_pages || 0 })),
-        ...db.book_reads.filter(x => x.finished_on).map(x => ({ on: x.finished_on, pages: db.books.find(b => b.id === x.book_id)?.total_pages || 0 }))]
-      : db.courses.filter(c => c.status === 'completado').map(c => ({ on: c.finished_on, hours: c.duration_hours || 0 }));
+    // Cada apartado cuenta por la fecha que ya guarda; `what` la explica bajo la tabla
+    const day = r => r.created_at.slice(0, 10);
+    const SOURCES = {
+      book: { what: 'Libros terminados, por la fecha en que los terminaste. Las relecturas cuentan.', measure: 'Páginas', rows: () => [
+        ...db.books.filter(b => b.status === 'terminado').map(b => ({ on: b.finished_on, size: b.total_pages || 0 })),
+        ...db.book_reads.filter(x => x.finished_on).map(x => ({ on: x.finished_on, size: db.books.find(b => b.id === x.book_id)?.total_pages || 0 }))] },
+      course: { what: 'Cursos terminados, por la fecha en que los terminaste.', measure: 'Horas', rows: () => db.courses.filter(c => c.status === 'completado').map(c => ({ on: c.finished_on, size: c.duration_hours || 0 })) },
+      certification: { what: 'Certificaciones obtenidas, por su fecha de emisión.', rows: () => db.certifications.filter(c => c.status !== 'en_proceso').map(c => ({ on: c.issued_on })) },
+      research: { what: 'Investigaciones guardadas, por la fecha en que las conservaste.', rows: () => db.research.map(x => ({ on: x.conserved_on })) },
+      case: { what: 'Casos de estudio, por la fecha en que los registraste.', rows: () => store.records('case').map(x => ({ on: day(x) })) },
+      insight: { what: 'Enseñanzas, por la fecha en que las registraste.', rows: () => store.records('insight').map(x => ({ on: day(x) })) },
+      document: { what: 'Documentos, por su fecha o, si no tienen, la de registro.', rows: () => store.records('document').map(x => ({ on: x.dated_on || day(x) })) }
+    };
+    const source = SOURCES[kind], done = source.rows();
     const dated = done.filter(x => x.on);
     const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const VIEWS = { mes: [1, MONTHS.map(m => m[0].toUpperCase() + m.slice(1))], tri: [3, ['T1', 'T2', 'T3', 'T4']], sem: [6, ['1.er semestre', '2.º semestre']], ano: [12, []] };
@@ -2109,8 +2119,8 @@ window.M = window.M || {};
     const paint = () => {
       const [size, names] = VIEWS[mode];
       const inYear = y => dated.filter(x => x.on.startsWith(String(y)));
-      const extra = list => kind === 'book' ? num(list.reduce((t, x) => t + x.pages, 0)) : num(list.reduce((t, x) => t + x.hours, 0));
-      const measure = kind === 'book' ? 'Páginas' : 'Horas';
+      const measure = source.measure;
+      const extra = list => num(list.reduce((t, x) => t + x.size, 0));
       const mine = inYear(year), past = inYear(year - 1), sameDate = past.filter(x => x.on.slice(5) <= now.slice(5));
       const diff = mine.length - sameDate.length;
       // Un año por fila, el más reciente arriba: todo el histórico cabe en una tabla
@@ -2125,9 +2135,10 @@ window.M = window.M || {};
       view.replaceChildren(
         tabs([['mes', 'Mensual'], ['tri', 'Trimestral'], ['sem', 'Semestral'], ['ano', 'Anual']], mode, v => { mode = v; paint(); }),
         h('table.stats-table',
-          h('caption.sr-only', KINDS[kind].many + ' terminados por año'),
-          h('thead', h('tr', h('th', 'Año'), names.map(n => h('th', n)), h('th.total', KINDS[kind].many), h('th', measure))),
-          h('tbody', years.map(y => h('tr', h('th', String(y)), names.map((_, i) => cell(y, i)), h('td.total', String(inYear(y).length)), h('td', extra(inYear(y))))))),
+          h('caption.sr-only', KINDS[kind].many + ' por año'),
+          h('thead', h('tr', h('th', 'Año'), names.map(n => h('th', n)), h('th.total', names.length ? 'Total' : KINDS[kind].many), measure && h('th', measure))),
+          h('tbody', years.map(y => h('tr', h('th', String(y)), names.map((_, i) => cell(y, i)), h('td.total', String(inYear(y).length)), measure && h('td', extra(inYear(y))))))),
+        h('p.stats-note', source.what),
         h('p.stats-note', year + ' hasta hoy: ' + mine.length + '. A esta misma fecha en ' + (year - 1) + ': ' + sameDate.length +
           (diff ? ' (' + (diff > 0 ? '+' : '−') + Math.abs(diff) + ').' : ' (igual).')));
     };
@@ -2165,7 +2176,7 @@ window.M = window.M || {};
       h('header.page-head', h('h1', icon(meta.icon, 20), meta.many),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar ' + meta.many, value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
-          (kind === 'book' || kind === 'course') && btn('Estadísticas', () => statsDialog(kind)),
+          kind !== 'competency' && btn('Estadísticas', () => statsDialog(kind)),
           btn(meta.one, () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }))),
       bar,
       h('section.card.fill', body));
@@ -2279,7 +2290,7 @@ window.M = window.M || {};
       h('div.drawer-body', content));
   }
 
-  Object.assign(M, { views: { ...(M.views || {}), listPage }, drawer, cover, historyList });
+  Object.assign(M, { views: { ...(M.views || {}), listPage }, drawer, cover, historyList, statsDialog });
 })(window.M);
 </script>
 <script>
@@ -2350,6 +2361,7 @@ window.M = window.M || {};
       h('header.page-head', h('h1', 'Documentación'),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar documentos', value: state.q, oninput: e => { state.q = e.target.value; draw(); } }),
+          btn('Estadísticas', () => M.statsDialog('document')),
           btn('Documento', create, { kind: 'primary', icon: 'plus' }))),
       bar,
       body);
