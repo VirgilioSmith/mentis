@@ -93,6 +93,15 @@ textarea{height:auto;resize:vertical}
 .page-head:has(.sections a:nth-child(6)){flex-wrap:wrap;height:auto;min-height:58px;row-gap:6px}
 .page-head:has(.sections a:nth-child(6)) .tools{margin-left:auto}
 .review-next{margin:0;padding:10px 14px}
+.gcal{display:flex;flex-direction:column;gap:10px;font-size:13px}
+.gcal h3{margin:6px 0 0;font-size:14px}
+.gcal p,.gcal ol{margin:0}
+.gcal ol{padding:8px 0 0 18px;display:flex;flex-direction:column;gap:4px}
+.gcal input{width:100%}
+.gcal .actions{display:flex;gap:8px;flex-wrap:wrap}
+.gcal summary{cursor:pointer;font-weight:700}
+.gcal-status{font-weight:700}
+.gcal-warn{color:#b45309;font-weight:700}
 .add-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .add-kinds .btn{justify-content:flex-start;gap:10px;height:44px}
 .stats-view{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
@@ -2863,44 +2872,186 @@ window.M = window.M || {};
         h('button.goal-new', { type: 'button', onclick: () => edit(null) }, icon('plus', 20), 'Nuevo objetivo')));
   }
 
-  /* Archivo .ics para Google Calendar, Apple Calendar y compañía: una foto de lo que hay hoy */
-  function calendarFile() {
+  /* ── Calendarios de fuera: un archivo .ics, o Google Calendar al día ── */
+
+  /** Todo lo que tiene fecha. `done` incluye las actividades hechas, marcadas con ✓. */
+  function calendarEvents(done) {
     const t = today(), db = store.db, events = [];
-    const compact = d => d.replace(/-/g, '');
-    const clock = (day, time, plus = 0) => { const d = new Date(day + 'T' + time + ':00Z'); d.setUTCMinutes(d.getUTCMinutes() + plus); return d.toISOString().slice(0, 19).replace(/[-:]/g, ''); };
-    const text = v => String(v).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([;,])/g, '\\$1');
-    const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
-    const push = (uid, title, day, time, minutes, extra = []) => events.push(['BEGIN:VEVENT', 'UID:' + uid + '@mentis', 'DTSTAMP:' + stamp, 'SUMMARY:' + text(title),
-      ...(time ? ['DTSTART:' + clock(day, time), 'DTEND:' + clock(day, time, minutes || 60)] : ['DTSTART;VALUE=DATE:' + compact(day), 'DTEND;VALUE=DATE:' + compact(addDays(day, 1))]),
-      ...extra, 'END:VEVENT']);
-    for (const a of db.activities) if (a.status === 'pendiente') push(a.id, a.title, a.due_on, a.start_time, a.minutes);
+    const push = (uid, title, day, time, minutes, weekly) => events.push({ uid, title, day, time: time || '', minutes: minutes || 60, weekly: !!weekly });
+    for (const a of db.activities) if (a.status === 'pendiente' || (done && a.status !== 'omitida')) push(a.id, (a.status === 'pendiente' ? '' : '✓ ') + a.title, a.due_on, a.start_time, a.minutes);
     for (const x of db.timetable) {
       let first = t;
       while (weekday(first) !== x.weekday) first = addDays(first, 1);
-      push(x.id, x.title, first, x.start_time, x.minutes, ['RRULE:FREQ=WEEKLY']);
+      push(x.id, x.title, first, x.start_time, x.minutes, true);
     }
     for (const n of [...store.records('course'), ...store.records('certification'), ...store.records('document')]) if (n.review_on) push('revisar-' + n.id, 'Actualizar: ' + n.title, n.review_on);
     for (const c of store.records('certification')) { const end = metrics.certState(db, c, t).expires; if (end && end >= t) push('vence-' + c.id, 'Vence: ' + c.title, end); }
     for (const g of db.goals) if (g.metric !== 'ensenanzas' && g.ends_on >= t) push('objetivo-' + g.id, 'Objetivo: ' + g.title, g.ends_on);
+    return events;
+  }
+  const wallTime = (day, time, plus = 0) => { const d = new Date(day + 'T' + time + ':00Z'); d.setUTCMinutes(d.getUTCMinutes() + plus); return d.toISOString().slice(0, 19); };
+
+  function calendarFile() {
+    const compact = d => d.replace(/[-:]/g, '');
+    const text = v => String(v).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([;,])/g, '\\$1');
+    const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+    const events = calendarEvents(false).map(e => ['BEGIN:VEVENT', 'UID:' + e.uid + '@mentis', 'DTSTAMP:' + stamp, 'SUMMARY:' + text(e.title),
+      ...(e.time ? ['DTSTART:' + compact(wallTime(e.day, e.time)), 'DTEND:' + compact(wallTime(e.day, e.time, e.minutes))] : ['DTSTART;VALUE=DATE:' + compact(e.day), 'DTEND;VALUE=DATE:' + compact(addDays(e.day, 1))]),
+      ...(e.weekly ? ['RRULE:FREQ=WEEKLY'] : []), 'END:VEVENT']);
     // Las líneas no pueden pasar de 75 bytes: las largas continúan en la siguiente, tras un espacio
     const bytes = new TextEncoder();
     const fold = line => { let out = '', size = 0; for (const ch of line) { const n = bytes.encode(ch).length; if (size + n > 74) { out += '\r\n '; size = 1; } out += ch; size += n; } return out; };
     return { count: events.length, text: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mentis//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:mentis', ...events.flat(), 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n' };
   }
 
-  function exportCalendar() {
+  function downloadCalendar() {
     const file = calendarFile();
     if (!file.count) return M.ui.toast('Todavía no hay nada con fecha que llevar al calendario', 'neg');
     const url = URL.createObjectURL(new Blob([file.text], { type: 'text/calendar' }));
     h('a', { href: url, download: 'mentis.ics' }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    M.ui.modal('Llevar a tu calendario', h('div',
-      h('p', 'Se descargó mentis.ics con ' + M.plural(file.count, 'evento', 'eventos') + '.'),
-      h('p', h('b', 'Google Calendar (en la computadora): '), 'Configuración → Importar y exportar → Importar.'),
-      h('p', h('b', 'Apple Calendar (Mac): '), 'Archivo → Importar.'),
-      h('p', h('b', 'TickTick: '), 'conecta en TickTick el calendario de Google o de iCloud donde lo importaste.'),
-      h('p.muted', 'Es una copia de hoy: los cambios no se sincronizan solos. Impórtalo en un calendario aparte llamado «mentis», así puedes borrarlo y volver a importar.')),
-      close => [btn('Entendido', close)]);
+    M.ui.toast('Descargado mentis.ics con ' + M.plural(file.count, 'evento', 'eventos'));
+  }
+
+  /* Google Calendar: mentis crea un calendario propio llamado «mentis» y solo puede tocar ese.
+     La clave de cliente y lo ya enviado se guardan en este navegador; el permiso dura una hora y no se guarda. */
+  const GKEY = 'mentis.gcal';
+  const GSCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
+  const gRead = () => { try { return JSON.parse(localStorage.getItem(GKEY)) || {}; } catch (e) { return {}; } };
+  const gWrite = v => localStorage.setItem(GKEY, JSON.stringify(v));
+  const google_ = { token: '', until: 0, running: false, again: false, note: '', timer: null };
+  const gLive = () => google_.token && Date.now() < google_.until;
+  const gStatus = () => google_.note || (gLive() ? 'Conectado. Lo que guardes aquí pasa a Google en unos segundos.' : gRead().calendar ? 'Conexión caducada: pulsa Conectar para seguir.' : 'Sin conectar.');
+  const gSay = note => { google_.note = note; const el = document.querySelector('.gcal-status'); if (el) el.textContent = gStatus(); };
+
+  function loadGoogle() {
+    if (window.google?.accounts?.oauth2) return Promise.resolve();
+    return new Promise((ok, fail) => {
+      const el = h('script', { src: 'https://accounts.google.com/gsi/client' });
+      el.onload = ok;
+      el.onerror = () => { el.remove(); fail(new Error('No se pudo cargar el acceso de Google. Revisa tu conexión o el bloqueador.')); };
+      document.head.append(el);
+    });
+  }
+
+  async function connectGoogle(clientId) {
+    if (!/\.apps\.googleusercontent\.com$/.test(clientId)) return gSay('La clave termina en .apps.googleusercontent.com');
+    if (location.protocol === 'file:') return gSay('Google solo permite conectar desde la web publicada, no desde un archivo.');
+    gWrite({ ...gRead(), client: clientId });
+    try {
+      await loadGoogle();
+      window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId, scope: GSCOPE,
+        callback: res => {
+          if (!res.access_token) return gSay('Google no dio el permiso.');
+          google_.token = res.access_token;
+          google_.until = Date.now() + (Number(res.expires_in || 3600) - 60) * 1000;
+          syncGoogle();
+        },
+        error_callback: () => gSay('Se cerró la ventana de Google sin dar el permiso.')
+      }).requestAccessToken();
+    } catch (e) { gSay(e.message); }
+  }
+
+  async function gApi(method, path, body) {
+    const res = await fetch('https://www.googleapis.com/calendar/v3' + path, {
+      method, headers: { Authorization: 'Bearer ' + google_.token, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
+    if (res.status === 401) { google_.token = ''; throw new Error('La conexión caducó: pulsa Conectar.'); }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* un borrado no devuelve nada */ }
+    if (!res.ok && ![404, 409, 410].includes(res.status)) throw new Error('Google respondió ' + res.status + (data?.error?.message ? ': ' + data.error.message : ''));
+    return { status: res.status, data };
+  }
+
+  /** Deja el calendario «mentis» de Google igual que lo que hay aquí. */
+  async function syncGoogle(retry) {
+    if (!gLive()) return gSay('');
+    if (google_.running) { google_.again = true; return; }
+    google_.running = true;
+    gSay('Sincronizando…');
+    const saved = gRead(), sent = saved.sent || {};
+    try {
+      if (!saved.calendar) {
+        const made = await gApi('POST', '/calendars', { summary: 'mentis' });
+        if (!made.data?.id) throw new Error('No se pudo crear el calendario en Google.');
+        saved.calendar = made.data.id;
+        gWrite({ ...saved, sent });
+      }
+      const base = '/calendars/' + encodeURIComponent(saved.calendar) + '/events';
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      // El identificador sale del de mentis (en hexadecimal), así cada cosa tiene un solo evento
+      const want = new Map(calendarEvents(true).map(e => [[...new TextEncoder().encode(e.uid)].map(b => b.toString(16).padStart(2, '0')).join(''), e]));
+      let lost = false;
+      for (const [id, e] of want) {
+        const old = sent[id];
+        // Un horario semanal conserva su primer día, para no borrar las semanas pasadas
+        if (e.weekly && old && weekday(old.day) === weekday(e.day)) e.day = old.day;
+        const hash = JSON.stringify([e.title, e.day, e.time, e.minutes, e.weekly]);
+        if (old?.hash === hash) continue;
+        const body = { id, status: 'confirmed', summary: e.title,
+          ...(e.time ? { start: { dateTime: wallTime(e.day, e.time), timeZone: zone }, end: { dateTime: wallTime(e.day, e.time, e.minutes), timeZone: zone } }
+            : { start: { date: e.day }, end: { date: addDays(e.day, 1) } }),
+          ...(e.weekly && { recurrence: ['RRULE:FREQ=WEEKLY'] }) };
+        let res = old ? await gApi('PUT', base + '/' + id, body) : await gApi('POST', base, body);
+        if (res.status === 409) res = await gApi('PUT', base + '/' + id, body);
+        else if (old && res.status === 404) res = await gApi('POST', base, body);
+        if (res.status === 404) { lost = true; break; }
+        sent[id] = { hash, day: e.day };
+        gWrite({ ...saved, sent });
+      }
+      if (lost) {
+        // El calendario se borró en Google: se crea de nuevo
+        gWrite({ client: saved.client });
+        if (retry) throw new Error('No se encontró el calendario en Google.');
+        google_.running = false;
+        return syncGoogle(true);
+      }
+      for (const id of Object.keys(sent)) if (!want.has(id)) { await gApi('DELETE', base + '/' + id); delete sent[id]; gWrite({ ...saved, sent }); }
+      const n = want.size;
+      google_.running = false;
+      gSay('Al día: ' + M.plural(n, 'evento', 'eventos') + ' en tu calendario «mentis».');
+    } catch (e) {
+      google_.running = false;
+      gSay(e.message);
+    }
+    if (google_.again) { google_.again = false; syncGoogle(); }
+  }
+
+  // Cada cambio guardado se envía, juntando los que llegan seguidos
+  store.listeners.push(() => {
+    if (!gLive()) return;
+    clearTimeout(google_.timer);
+    google_.timer = setTimeout(() => syncGoogle(), 1200);
+  });
+
+  function disconnectGoogle() {
+    if (gLive()) window.google?.accounts?.oauth2?.revoke(google_.token, () => {});
+    Object.assign(google_, { token: '', until: 0, note: '' });
+    const { client, calendar, sent } = gRead();
+    gWrite({ client, calendar, sent });
+    gSay('Desconectado. El calendario «mentis» sigue en Google; bórralo allí si no lo quieres.');
+  }
+
+  function calendarDialog() {
+    const key = h('input', { id: 'gcal-key', type: 'text', value: gRead().client || '', placeholder: '…apps.googleusercontent.com', 'aria-label': 'Clave de cliente de Google' });
+    google_.note = '';
+    M.ui.modal('Tu calendario', h('div.gcal',
+      h('h3', 'Google Calendar, al día'),
+      store.db.demo ? h('p.gcal-warn', 'Ahora tienes datos de prueba: si conectas, esos ejemplos irán a tu calendario.') : null,
+      h('p', 'mentis crea un calendario llamado «mentis» y solo puede tocar ese. Los títulos y las fechas pasan a tu cuenta de Google.'),
+      key,
+      h('div.actions', btn('Conectar', () => connectGoogle(key.value.trim()), { kind: 'primary' }), btn('Sincronizar ahora', () => gLive() ? syncGoogle() : gSay('Primero pulsa Conectar.')), btn('Desconectar', disconnectGoogle)),
+      h('p.gcal-status', { role: 'status' }, gStatus()),
+      h('details', h('summary', 'Cómo conseguir la clave (una sola vez, gratis)'), h('ol',
+        h('li', 'Entra en console.cloud.google.com y crea un proyecto llamado mentis.'),
+        h('li', 'Busca «Google Calendar API» y pulsa Habilitar.'),
+        h('li', 'En «Google Auth Platform», completa la marca (nombre y tu correo) y elige público Externo. En «Público», añade tu correo como usuario de prueba.'),
+        h('li', 'En «Clientes», crea uno de tipo Aplicación web. En «Orígenes autorizados de JavaScript» pon ' + (location.protocol === 'file:' ? 'https://virgiliosmith.github.io' : location.origin) + ' y guarda.'),
+        h('li', 'Copia el ID de cliente y pégalo arriba. El «secreto» no hace falta: no lo pegues.'))),
+      h('p.muted', 'Funciona mientras mentis está abierto y va en un solo sentido: lo que cambies en Google no vuelve aquí. Apple Calendar y TickTick lo ven conectando esa cuenta de Google.'),
+      h('h3', 'O solo una copia'),
+      h('div.actions', btn('Descargar archivo (.ics)', downloadCalendar))),
+      close => [btn('Cerrar', close)], { wide: true });
   }
 
   function schedule() {
@@ -2908,7 +3059,7 @@ window.M = window.M || {};
     return h('div.page',
       h('header.page-head', h('h1', icon('calendar', 20), 'Cronograma'),
         h('div.tools', tabs([['horario', 'Horario'], ['calendario', 'Calendario'], ['objetivos', 'Objetivos']], view, v => { view = v; M.render(); }),
-          btn('A mi calendario', exportCalendar),
+          btn('A mi calendario', calendarDialog),
           view !== 'objetivos' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
       body);
   }
