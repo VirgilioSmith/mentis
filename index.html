@@ -131,6 +131,11 @@ textarea{height:auto;resize:vertical}
 .stage li a{flex:1;min-width:0;color:inherit;text-decoration:none;font-size:13px;font-weight:600}
 .stage li a small{display:block;font-weight:400;font-size:11px}
 .stage li a.done{text-decoration:line-through;opacity:.6}
+.plan-slot{display:flex;flex-direction:column;gap:3px}
+li.plan-slot{padding:8px 10px;border-radius:12px;background:var(--bg)}
+.plan-slot small{font-size:11px;font-weight:700;color:var(--mute)}
+.plan-course{font-size:12px;font-weight:600;color:inherit;text-decoration:none;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.plan-course+.plan-course{border-top:1px solid var(--line);padding-top:3px}
 .add-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .add-kinds .btn{justify-content:flex-start;gap:10px;height:44px}
 .stats-view{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
@@ -739,7 +744,7 @@ window.M = window.M || {};
     books: { isbn: { max: 13 }, status: { r: true, e: E.bookStatus }, total_pages: { n: [1, 100000] }, current_page: { n: [0, 100000] }, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, impact: { n: [1, 5] }, reflection: {}, cover_path: {} },
     book_reads: { book_id: nodeFk, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, notes: {} },
     quotes: { node_id: nodeFk, body: { r: true }, locator: {}, comment: {} },
-    courses: { review_every: {}, review_on: { d: 1 }, cover_path: {}, institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, progress: { n: [0, 100] }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
+    courses: { review_every: {}, review_on: { d: 1 }, cover_path: {}, institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, plan_from: { d: 1 }, plan_to: { d: 1 }, plan_time: {}, plan_minutes: { n: [1, 1440] }, progress: { n: [0, 100] }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
     lessons: { course_id: nodeFk, module: {}, title: { r: true }, position: { n: [0, 100000] }, minutes: { n: [0, 100000] }, done_on: { d: 1 } },
     assessments: { course_id: nodeFk, title: { r: true }, on_date: { r: true, d: 1 }, score: { n: [0, 100000] }, max_score: { n: [0.01, 100000] }, notes: {} },
     certifications: { review_every: {}, review_on: { d: 1 }, cover_path: {}, issuer: {}, issued_on: { d: 1 }, expires_on: { d: 1 }, status: { r: true, e: E.certStatus }, verify_url: { url: 1 }, credential_code: {}, document_path: {} },
@@ -796,6 +801,7 @@ window.M = window.M || {};
       if (!row) continue;
       if (DETAIL.has(table)) { const n = byId[id]; if (!n || KINDS[n.kind].table !== table) fail('Registro sin ficha principal'); }
       order(row.started_on, row.finished_on, 'La finalización no puede ser anterior al inicio');
+      order(row.plan_from, row.plan_to, 'El horario termina antes de empezar');
       order(row.issued_on, row.expires_on, 'El vencimiento no puede ser anterior a la obtención');
       order(row.starts_on, row.ends_on, 'El objetivo termina antes de empezar');
       if (table === 'books') {
@@ -1807,6 +1813,10 @@ window.M = window.M || {};
         { k: 'instructor', label: 'Instructor', more: true },
         { k: 'duration_hours', label: 'Duración (horas)', type: 'number', min: 0, more: true },
         { k: 'started_on', label: 'Inicio', type: 'date', more: true },
+        { k: 'plan_time', label: 'Horario diario: hora', type: 'time', more: true },
+        { k: 'plan_minutes', label: 'Minutos al día', type: 'number', min: 1, max: 1440, more: true },
+        { k: 'plan_from', label: 'En horario desde', type: 'date', more: true },
+        { k: 'plan_to', label: 'Hasta', type: 'date', more: true },
         { k: 'url', label: 'Enlace', type: 'url', wide: true, more: true },
         { k: 'notes', label: 'Apuntes', type: 'textarea', rows: 5, more: true }
       ],
@@ -2802,6 +2812,20 @@ window.M = window.M || {};
   }
 
   /** Semana en siete columnas: horario fijo y actividades, en orden de hora. */
+  /* Horario diario de los cursos: uno por franja, con todos los que la comparten */
+  function planOn(date) {
+    const slots = new Map();
+    for (const c of store.records('course')) {
+      if (c.status === 'completado' || !c.plan_time || !c.plan_from || c.plan_from > date || (c.plan_to && c.plan_to < date)) continue;
+      const key = c.plan_time + '|' + (c.plan_minutes || 60);
+      if (!slots.has(key)) slots.set(key, { start_time: c.plan_time, minutes: c.plan_minutes || 60, courses: [] });
+      slots.get(key).courses.push(c);
+    }
+    return [...slots.values()].sort((a, b) => a.start_time.localeCompare(b.start_time));
+  }
+  const planLinks = x => x.courses.map(c => h('a.plan-course', { href: '#/cursos/' + c.id, title: c.title }, c.title));
+  const planCard = x => h('li.plan-slot', h('small', range(x)), planLinks(x));
+
   function timetable() {
     const t = today();
     weekStart = weekStart || addDays(t, 1 - weekday(t));
@@ -2814,12 +2838,13 @@ window.M = window.M || {};
     const column = (date, i) => {
       const items = [
         ...slotsOn(date).map(x => [x, true]),
-        ...acts.filter(a => a.due_on === date).map(x => [x, false])
+        ...acts.filter(a => a.due_on === date).map(x => [x, false]),
+        ...planOn(date).map(x => [x, null])
       ].sort((a, b) => (a[0].start_time || '').localeCompare(b[0].start_time || ''));
       const minutes = items.reduce((s, [x]) => s + (x.minutes || 0), 0);
       return h('section.wk-day' + (date === t ? '.today' : ''), { 'aria-label': DAYS_LONG[i] + ' ' + short(date) },
         h('header', h('span', DAYS_LONG[i]), h('b', String(parse(date).getDate())), h('small', minutes ? hours(minutes) : 'Libre')),
-        h('ul', items.map(([x, isFixed]) => weekCard(x, isFixed))),
+        h('ul', items.map(([x, isFixed]) => isFixed === null ? planCard(x) : weekCard(x, isFixed))),
         h('button.wk-add', { type: 'button', 'aria-label': 'Añadir actividad el ' + DAYS_LONG[i] + ' ' + short(date), onclick: () => editActivity(null, { due_on: date }) }, icon('plus', 14), 'Añadir'));
     };
 
@@ -2844,7 +2869,8 @@ window.M = window.M || {};
       const d = addDays(start, i), studied = store.all('sessions').filter(s => s.on_date === d).reduce((x, s) => x + s.minutes, 0);
       const entries = [
         ...acts(d).map(a => ({ at: a.start_time || '', el: h('span.chip.' + (a.status === 'hecha' ? 'ok' : isLate(a) ? 'late' : 'todo.' + toneOf(a.node_id)), (a.start_time ? a.start_time + ' ' : '') + a.title) })),
-        ...slotsOn(d).map(x => ({ at: x.start_time, el: h('span.chip.fixed.' + toneOf(x.node_id), x.start_time + ' ' + x.title) }))
+        ...slotsOn(d).map(x => ({ at: x.start_time, el: h('span.chip.fixed.' + toneOf(x.node_id), x.start_time + ' ' + x.title) })),
+        ...planOn(d).map(x => ({ at: x.start_time, el: h('span.chip.fixed', x.start_time + ' ' + x.courses[0].title + (x.courses.length > 1 ? ' +' + (x.courses.length - 1) : '')) }))
       ].sort((a, b) => a.at.localeCompare(b.at));
       cells.push(h('button.day' + (d.slice(0, 7) !== month ? '.out' : '') + (d === t ? '.today' : '') + (d === day ? '.sel' : ''),
         { type: 'button', 'aria-label': fdate(d), 'aria-pressed': String(d === day), onclick: () => { day = d; M.render(); } },
@@ -2855,6 +2881,7 @@ window.M = window.M || {};
     const overdue = store.all('activities').filter(isLate).sort((a, b) => a.due_on.localeCompare(b.due_on));
     const agenda = [
       ...slotsOn(day).map(x => ({ at: x.start_time, el: h('li', h('time', x.start_time), h('div.ag-card.fixed.' + toneOf(x.node_id), h('button.link', { type: 'button', onclick: () => editSlot(x) }, x.title, h('small', range(x) + ' · cada semana')))) })),
+      ...planOn(day).map(x => ({ at: x.start_time, el: h('li', h('time', x.start_time), h('div.ag-card.fixed.plan-slot', h('small', range(x) + ' · cada día'), planLinks(x))) })),
       ...acts(day).map(a => {
         const row = activityRow(a);
         return { at: a.start_time || '', el: h('li', h('time', a.start_time || '—'), h('ul.ag-card.rows.' + toneOf(a.node_id), row)) };
@@ -2908,12 +2935,17 @@ window.M = window.M || {};
   /** Todo lo que tiene fecha. `done` incluye las actividades hechas, marcadas con ✓. */
   function calendarEvents(done, since) {
     const t = today(), db = store.db, events = [];
-    const push = (uid, title, day, time, minutes, weekly) => events.push({ uid, title, day, time: time || '', minutes: minutes || 60, weekly: !!weekly });
+    const push = (uid, title, day, time, minutes, weekly, count) => events.push({ uid, title, day, time: time || '', minutes: minutes || 60, weekly: !!weekly, count: count || 0 });
     for (const a of db.activities) if (a.status === 'pendiente' || (done && a.status !== 'omitida')) push(a.id, (a.status === 'pendiente' ? '' : '✓ ') + a.title, a.due_on, a.start_time, a.minutes);
     for (const x of db.timetable) {
       let first = since || t;
       while (weekday(first) !== x.weekday) first = addDays(first, 1);
       push(x.id, x.title, first, x.start_time, x.minutes, true);
+    }
+    for (const c of store.records('course')) {
+      if (c.status === 'completado' || !c.plan_time || !c.plan_from) continue;
+      const count = Math.round((Date.parse(c.plan_to || c.plan_from) - Date.parse(c.plan_from)) / 864e5) + 1;
+      push('plan-' + c.id, c.title, c.plan_from, c.plan_time, c.plan_minutes, false, count);
     }
     for (const n of [...store.records('course'), ...store.records('certification'), ...store.records('document')]) if (n.review_on) push('revisar-' + n.id, 'Actualizar: ' + n.title, n.review_on);
     for (const c of store.records('certification')) { const end = metrics.certState(db, c, t).expires; if (end && end >= t) push('vence-' + c.id, 'Vence: ' + c.title, end); }
@@ -2928,7 +2960,7 @@ window.M = window.M || {};
     const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
     const events = calendarEvents(done, since).map(e => ['BEGIN:VEVENT', 'UID:' + e.uid + '@mentis', 'DTSTAMP:' + stamp, 'SUMMARY:' + text(e.title),
       ...(e.time ? ['DTSTART:' + compact(wallTime(e.day, e.time)), 'DTEND:' + compact(wallTime(e.day, e.time, e.minutes))] : ['DTSTART;VALUE=DATE:' + compact(e.day), 'DTEND;VALUE=DATE:' + compact(addDays(e.day, 1))]),
-      ...(e.weekly ? ['RRULE:FREQ=WEEKLY'] : []), 'END:VEVENT']);
+      ...(e.weekly ? ['RRULE:FREQ=WEEKLY'] : e.count ? ['RRULE:FREQ=DAILY;COUNT=' + e.count] : []), 'END:VEVENT']);
     // Las líneas no pueden pasar de 75 bytes: las largas continúan en la siguiente, tras un espacio
     const bytes = new TextEncoder();
     const fold = line => { let out = '', size = 0; for (const ch of line) { const n = bytes.encode(ch).length; if (size + n > 74) { out += '\r\n '; size = 1; } out += ch; size += n; } return out; };
@@ -3017,12 +3049,12 @@ window.M = window.M || {};
         const old = sent[id];
         // Un horario semanal conserva su primer día, para no borrar las semanas pasadas
         if (e.weekly && old && weekday(old.day) === weekday(e.day)) e.day = old.day;
-        const hash = JSON.stringify([e.title, e.day, e.time, e.minutes, e.weekly]);
+        const hash = JSON.stringify([e.title, e.day, e.time, e.minutes, e.weekly, ...(e.count ? [e.count] : [])]);
         if (old?.hash === hash) continue;
         const body = { id, status: 'confirmed', summary: e.title,
           ...(e.time ? { start: { dateTime: wallTime(e.day, e.time), timeZone: zone }, end: { dateTime: wallTime(e.day, e.time, e.minutes), timeZone: zone } }
             : { start: { date: e.day }, end: { date: addDays(e.day, 1) } }),
-          ...(e.weekly && { recurrence: ['RRULE:FREQ=WEEKLY'] }) };
+          ...((e.weekly || e.count) && { recurrence: [e.weekly ? 'RRULE:FREQ=WEEKLY' : 'RRULE:FREQ=DAILY;COUNT=' + e.count] }) };
         let res = old ? await gApi('PUT', base + '/' + id, body) : await gApi('POST', base, body);
         if (res.status === 409) res = await gApi('PUT', base + '/' + id, body);
         else if (old && res.status === 404) res = await gApi('POST', base, body);
