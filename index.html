@@ -527,9 +527,9 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 /* Inicio: cartelera */
-.page.nf{gap:4px;overflow-x:hidden;padding-bottom:16px}
+.page.nf{gap:4px;overflow-x:hidden;padding-bottom:16px;width:100%;max-width:980px;margin-inline:auto}
 .page.nf>.flix-row{flex:none}
-.billboard{position:relative;flex:1 0 248px;max-height:460px;border-radius:22px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
+.billboard{position:relative;flex:0 0 280px;border-radius:22px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
 .bb-stage{position:absolute;inset:0;background:var(--p);animation:bb-in .6s ease}
 .bb-mark{position:absolute;right:120px;top:50%;transform:translateY(-58%) rotate(-8deg);color:var(--c);opacity:.22}
 .bb-cover{position:absolute;right:110px;top:22px;bottom:58px;aspect-ratio:2/3}
@@ -595,9 +595,10 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .has-next .shelf-row{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}
 .billboard{container-type:size}
 @container (min-height:340px){.bb-text{gap:14px;width:min(56%,760px)}.bb-text h2{font-size:58px}.bb-text>p{font-size:15px}.bb-mark svg{width:220px;height:220px}}
-@media (max-height:760px){.billboard{flex-basis:214px;min-height:214px}.bb-text{gap:6px}.bb-text h2{font-size:30px}.nf-card{gap:4px;padding:10px 14px}.shelf-row{padding-top:8px;padding-bottom:12px}.flix-row{margin-top:2px}}
+@media (max-height:760px){.billboard{flex-basis:264px}.bb-text{gap:6px}.bb-text h2{font-size:30px}.nf-card{gap:4px;padding:10px 14px}.shelf-row{padding-top:8px;padding-bottom:12px}.flix-row{margin-top:2px}}
 @media (max-height:860px){.bb-text h2{font-size:34px}}
-@media (max-width:1280px){.bb-text h2{font-size:32px}.bb-text{width:52%}.bb-mark,.bb-cover{right:50px}}
+@media (max-width:1280px){.bb-text h2{font-size:32px}.bb-mark,.bb-cover{right:50px}}
+.billboard .bb-text{width:66%}.billboard .bb-mark{right:60px}
 
 /* Cifras que filtran, grupos por estado y competencias */
 .tilebar{flex:none}
