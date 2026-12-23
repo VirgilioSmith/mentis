@@ -504,6 +504,7 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .billboard{container-type:size}
 @container (min-height:340px){.bb-text{gap:14px;width:min(56%,760px)}.bb-text h2{font-size:58px}.bb-text>p{font-size:15px}.bb-mark svg{width:220px;height:220px}}
 @media (max-height:760px){.billboard{flex-basis:214px;min-height:214px}.bb-text{gap:6px}.bb-text h2{font-size:30px}.nf-card{gap:4px;padding:10px 14px}.shelf-row{padding-top:8px;padding-bottom:12px}.flix-row{margin-top:2px}}
+@media (max-height:860px){.bb-text h2{font-size:34px}}
 @media (max-width:1280px){.bb-text h2{font-size:32px}.bb-text{width:52%}.bb-mark,.bb-cover{right:50px}}
 
 /* Cifras que filtran, grupos por estado y competencias */
@@ -2335,14 +2336,16 @@ window.M = window.M || {};
     const stage = h('div.bb-stage');
     const dots = h('div.bb-dots');
     const paint = () => {
-      const i = featured[slide], rec = i && i.rec;
+      const i = featured[slide], rec = i && i.rec, why = i && i.why;
       stage.className = 'bb-stage ' + (rec ? tone(rec.topic_id) : 'tn');
       stage.replaceChildren(...(rec ? [rec.cover_path ? h('div.bb-cover', M.cover(rec)) : h('div.bb-mark', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 130)), h('div.bb-text',
-        h('small', 'Continuar aprendiendo · ' + topic(rec)),
+        h('small', (why ? 'Recomendado para ti · ' : 'Continuar aprendiendo · ') + topic(rec)),
         h('h2', rec.title),
-        h('p', [byOf(rec), detail(i), idleText(i)].filter(Boolean).join(' · ')),
-        i.ratio == null ? null : h('div.bb-progress', watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
-        h('div.bb-actions', h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')))]
+        h('p', (why ? [byOf(rec) || KINDS[rec.kind].one, why] : [byOf(rec), detail(i), idleText(i)]).filter(Boolean).join(' · ')),
+        why || i.ratio == null ? null : h('div.bb-progress', watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
+        h('div.bb-actions', !why ? [h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')]
+          : startable(rec) ? [h('button.bb-main', { type: 'button', onclick: () => begin(rec) }, '▶  Empezar'), h('a.bb-alt', { href: link(rec) }, 'Ver')]
+          : h('a.bb-main', { href: link(rec) }, 'Ver')))]
         : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Añade un libro o un curso, o empieza uno pendiente, y aparecerá aquí.'), h('div.bb-actions',
           h('button.bb-main', { type: 'button', onclick: () => M.editRecord('book', null) }, '+  Libro'),
           h('button.bb-alt', { type: 'button', onclick: () => M.editRecord('course', null) }, '+  Curso')))]));
@@ -2367,11 +2370,12 @@ window.M = window.M || {};
     return box;
   }
 
+  const startable = rec => (rec.kind === 'book' || rec.kind === 'course') && rec.status === 'pendiente';
+  const begin = rec => M.ui.attempt(() => store.apply([{ t: KINDS[rec.kind].table, op: 'update',
+    row: { id: rec.id, status: rec.kind === 'book' ? 'leyendo' : 'en_curso', started_on: rec.started_on || today() } }]), 'En marcha');
+
   function starter(rec, note = 'Pendiente') {
-    const startable = (rec.kind === 'book' || rec.kind === 'course') && rec.status === 'pendiente';
-    const start = () => M.ui.attempt(() => store.apply([{ t: KINDS[rec.kind].table, op: 'update',
-      row: { id: rec.id, status: rec.kind === 'book' ? 'leyendo' : 'en_curso', started_on: rec.started_on || today() } }]), 'En marcha');
-    return card({ rec, note, button: startable ? h('button.nf-btn', { type: 'button', onclick: start }, 'Empezar') : null });
+    return card({ rec, note, button: startable(rec) ? h('button.nf-btn', { type: 'button', onclick: () => begin(rec) }, 'Empezar') : null });
   }
 
   /**
@@ -2410,12 +2414,18 @@ window.M = window.M || {};
       behind ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
       late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null];
 
+    const suggested = recommendations(active, new Set(active.map(i => i.rec.id)));
+    // La cartelera alterna lo que estás aprendiendo con lo recomendado
+    const toStart = suggested.find(x => startable(x.rec));
+    const picks = [...new Set([suggested[0], toStart, ...suggested].filter(Boolean))].slice(0, 3);
+    const slides = recent.slice(0, 5).flatMap((item, k) => picks[k] ? [item, picks[k]] : [item]);
+
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
-      billboard(recent.slice(0, 5), alerts),
+      billboard(slides, alerts),
       row('Seguir aprendiendo', recent.map(fromItem)),
       row('Novedades', M.newsList().map(n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n }))),
-      row(active.length ? 'Recomendado para ti' : 'Para empezar', recommendations(active, new Set(active.map(i => i.rec.id))).map(x => starter(x.rec, x.why))));
+      row(active.length ? 'Recomendado para ti' : 'Para empezar', suggested.map(x => starter(x.rec, x.why))));
   }
 
   M.views = { ...(M.views || {}), proceso };
