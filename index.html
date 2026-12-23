@@ -3170,19 +3170,19 @@ window.M = window.M || {};
   const IN_ROUTE = ['book', 'course', 'certification', 'research', 'document', 'case'];
   const isDone = x => x.status === 'terminado' || x.status === 'completado' || x.status === 'obtenida' || x.study_status === 'aprendido';
   const stages = () => store.records('route').sort((a, b) => (a.starts_on || '9999').localeCompare(b.starts_on || '9999') || a.title.localeCompare(b.title, 'es', { numeric: true }));
-  const pathOf = stage => stage.disambiguator || 'Mi ruta';
+  const pathOf = stage => stage.disambiguator || 'Mi programa';
   const paths = () => [...new Set(stages().map(pathOf))];
   let path = null;
   const newStage = (route, title, detail = {}) => { const id = M.uid(); store.apply([add('nodes', { id, kind: 'route', title, disambiguator: route }), add('routes', { id, ...detail })]); };
   function editPath(old) {
-    formModal(old ? 'Cambiar nombre de la ruta' : 'Nueva ruta de aprendizaje', [{ k: 'name', label: 'Nombre', req: true, wide: true }], old ? { name: old } : {}, v => {
+    formModal(old ? 'Cambiar nombre del programa' : 'Nuevo programa de aprendizaje', [{ k: 'name', label: 'Nombre', req: true, wide: true }], old ? { name: old } : {}, v => {
       const name = v.name.trim();
-      if (name !== old && paths().includes(name)) throw new M.StoreError('Ya tienes una ruta con ese nombre');
+      if (name !== old && paths().includes(name)) throw new M.StoreError('Ya tienes un programa con ese nombre');
       if (!old) { path = name; newStage(name, 'Etapa 1'); }
       else if (name !== old) { path = name; store.apply(stages().filter(x => pathOf(x) === old).map(x => upd('nodes', { id: x.id, disambiguator: name }))); }
     });
   }
-  const removePath = name => confirmBox('Eliminar ruta', '«' + name + '» y sus etapas se eliminarán. Su contenido sigue en la biblioteca.', 'Eliminar', () => attempt(() => store.apply(stages().filter(x => pathOf(x) === name).map(x => del('nodes', x.id))), 'Ruta eliminada'));
+  const removePath = name => confirmBox('Eliminar programa', '«' + name + '» y sus etapas se eliminarán. Su contenido sigue en la biblioteca.', 'Eliminar', () => attempt(() => store.apply(stages().filter(x => pathOf(x) === name).map(x => del('nodes', x.id))), 'Programa eliminado'));
   const stepsOf = id => store.db.links.filter(l => l.relation === STEP && l.source_id === id).sort((a, b) => (a.position || 0) - (b.position || 0))
     .map(link => ({ link, rec: store.record(link.target_id) })).filter(x => x.rec && IN_ROUTE.includes(x.rec.kind));
 
@@ -3195,7 +3195,7 @@ window.M = window.M || {};
     ], stage || { title: 'Etapa ' + (stages().filter(x => pathOf(x) === path).length + 1) }, v => {
       const detail = { starts_on: v.starts_on || null, ends_on: v.ends_on || null, description: v.description || null };
       if (stage) store.apply([upd('nodes', { id: stage.id, title: v.title }), upd('routes', { id: stage.id, ...detail })]);
-      else newStage(path || 'Mi ruta', v.title, detail);
+      else newStage(path || 'Mi programa', v.title, detail);
     });
   }
 
@@ -3215,7 +3215,7 @@ window.M = window.M || {};
 
   function roadmap() {
     const names = paths(), t = today();
-    if (!names.length) return h('section.card.fill', h('div.page-body', emptyState('Arma una ruta de aprendizaje con cursos, libros, documentación e investigaciones.', btn('Nueva ruta', () => editPath(null), { kind: 'primary', icon: 'plus' }))));
+    if (!names.length) return h('section.card.fill', h('div.page-body', emptyState('Arma un programa de aprendizaje con cursos, libros, documentación e investigaciones.', btn('Nuevo programa', () => editPath(null), { kind: 'primary', icon: 'plus' }))));
     if (!names.includes(path)) path = names[0];
     const all = stages().filter(x => pathOf(x) === path);
     const counted = all.flatMap(x => stepsOf(x.id)).filter(x => x.rec.kind !== 'research'), done = counted.filter(x => isDone(x.rec)).length;
@@ -3223,7 +3223,7 @@ window.M = window.M || {};
       h('div.path-bar',
         tabs(names.map(n => [n, n]), path, n => { path = n; M.render(); }),
         counted.length ? h('div.stage-progress', M.ui.progress(done / counted.length), h('small.muted', done + ' de ' + counted.length)) : null,
-        h('div.tools', iconBtn('edit', 'Cambiar nombre de la ruta', () => editPath(path)), iconBtn('trash', 'Eliminar ruta', () => removePath(path)), btn('Ruta', () => editPath(null), { icon: 'plus' }))),
+        h('div.tools', iconBtn('edit', 'Cambiar nombre del programa', () => editPath(path)), iconBtn('trash', 'Eliminar programa', () => removePath(path)), btn('Programa', () => editPath(null), { icon: 'plus' }))),
       h('div.stages', all.map(stage => {
       const steps = stepsOf(stage.id), counted = steps.filter(x => x.rec.kind !== 'research'), done = counted.filter(x => isDone(x.rec)).length;
       const now = stage.starts_on && stage.starts_on <= t && (!stage.ends_on || stage.ends_on >= t);
@@ -3242,8 +3242,8 @@ window.M = window.M || {};
   function schedule() {
     const body = { calendario: calendar, ruta: roadmap, objetivos: goals, horario: timetable }[view]();
     return h('div.page',
-      h('header.page-head', h('h1', icon('calendar', 20), view === 'ruta' ? 'Rutas de aprendizaje' : 'Cronograma'),
-        h('div.tools', tabs([['horario', 'Horario'], ['calendario', 'Calendario'], ['ruta', 'Rutas'], ['objetivos', 'Objetivos']], view, v => { view = v; M.render(); }),
+      h('header.page-head', h('h1', icon('calendar', 20), view === 'ruta' ? 'Programa de aprendizaje' : 'Cronograma'),
+        h('div.tools', tabs([['horario', 'Horario'], ['calendario', 'Calendario'], ['ruta', 'Programa'], ['objetivos', 'Objetivos']], view, v => { view = v; M.render(); }),
           btn('A mi calendario', calendarDialog),
           view === 'ruta' && btn('Etapa', () => editStage(null), { kind: 'primary', icon: 'plus' }),
           view !== 'objetivos' && view !== 'ruta' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
