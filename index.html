@@ -2407,17 +2407,15 @@ window.M = window.M || {};
     const stage = h('div.bb-stage');
     const dots = h('div.bb-dots');
     const paint = () => {
-      const i = featured[slide], rec = i && i.rec, why = i && i.why;
+      const i = featured[slide], rec = i && i.rec;
       stage.className = 'bb-stage ' + (rec ? tone(rec.topic_id) : 'tn');
       stage.replaceChildren(...(rec ? [rec.cover_path || rec.isbn ? h('div.bb-cover', M.cover(rec)) : h('div.bb-mark', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 130)), h('div.bb-text',
-        h('small', (why ? 'Recomendado para ti · ' : 'Continuar aprendiendo · ') + topic(rec)),
+        h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
-        h('p', (why ? [byOf(rec) || KINDS[rec.kind].one, why] : [byOf(rec), detail(i), idleText(i)]).filter(Boolean).join(' · ')),
-        why || i.ratio == null ? null : h('div.bb-progress', watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
-        h('div.bb-actions', !why ? [h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')]
-          : startable(rec) ? [h('button.bb-main', { type: 'button', onclick: () => begin(rec) }, '▶  Empezar'), h('a.bb-alt', { href: link(rec) }, 'Ver')]
-          : h('a.bb-main', { href: link(rec) }, 'Ver')))]
-        : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Añade un libro o un curso, o empieza uno pendiente, y aparecerá aquí.'), h('div.bb-actions',
+        h('p', [byOf(rec), detail(i), idleText(i)].filter(Boolean).join(' · ')),
+        i.ratio == null ? null : h('div.bb-progress', watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
+        h('div.bb-actions', h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')))]
+        : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Añade un libro o un curso, o cambia uno pendiente a en proceso, y aparecerá aquí.'), h('div.bb-actions',
           h('button.bb-main', { type: 'button', onclick: () => M.editRecord('book', null) }, '+  Libro'),
           h('button.bb-alt', { type: 'button', onclick: () => M.editRecord('course', null) }, '+  Curso')))]));
       dots.replaceChildren(...(featured.length > 1 ? featured.map((f, k) => h('button' + (k === slide ? '.on' : ''), { type: 'button', 'aria-label': 'Ver ' + f.rec.title, onclick: () => { slide = k; paint(); } })) : []));
@@ -2441,38 +2439,6 @@ window.M = window.M || {};
     return box;
   }
 
-  const startable = rec => (rec.kind === 'book' || rec.kind === 'course') && rec.status === 'pendiente';
-  const begin = rec => M.ui.attempt(() => store.apply([{ t: KINDS[rec.kind].table, op: 'update',
-    row: { id: rec.id, status: rec.kind === 'book' ? 'leyendo' : 'en_curso', started_on: rec.started_on || today() } }]), 'En marcha');
-
-  function starter(rec, note = 'Pendiente') {
-    return card({ rec, note, button: startable(rec) ? h('button.nf-btn', { type: 'button', onclick: () => begin(rec) }, 'Empezar') : null });
-  }
-
-  /**
-   * Qué conviene empezar ahora, solo con lo que ya está guardado. Puntúan: lo conectado (3), mismo tema (2) o
-   * misma disciplina (1) que lo que está en marcha; desarrollar una competencia bajo su meta (+2); y estar pendiente (+1).
-   */
-  function recommendations(current, busy) {
-    const waiting = r => r.status === 'pendiente' || r.study_status === 'pendiente';
-    const kinds = ['book', 'course', 'case', 'document', M.isOn('investigaciones') && 'research'].filter(Boolean);
-    const pool = kinds.flatMap(k => store.records(k)).filter(r => !busy.has(r.id) &&
-      (r.kind === 'research' || waiting(r)));
-    return pool.map(r => {
-      const links = store.linksOf(r.id).map(x => x.other);
-      const area = store.discipline(r.topic_id);
-      let score = 0, why = '';
-      for (const { rec } of current) {
-        const value = links.some(o => o.id === rec.id) ? 3 : r.topic_id && r.topic_id === rec.topic_id ? 2 : area && store.discipline(rec.topic_id)?.id === area.id ? 1 : 0;
-        if (value > score) { score = value; why = (value === 3 ? 'Conectado con «' : value === 2 ? 'Mismo tema que «' : 'Misma área que «') + rec.title + '»'; }
-      }
-      const gap = links.filter(o => o.kind === 'competency').map(o => store.record(o.id)).find(c => c && c.target_level > c.level);
-      if (gap) { score += 2; why = 'Desarrolla «' + gap.title + '», aún bajo tu meta'; }
-      if (waiting(r)) { score += 1; why = why || 'Lo tienes pendiente'; }
-      return { rec: r, score, why };
-    }).filter(x => x.score).sort((a, b) => b.score - a.score || a.rec.title.localeCompare(b.rec.title, 'es')).slice(0, 6);
-  }
-
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
     const goals = db.goals.filter(g => g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
@@ -2485,18 +2451,11 @@ window.M = window.M || {};
       behind ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
       late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null];
 
-    const suggested = recommendations(active, new Set(active.map(i => i.rec.id)));
-    // La cartelera alterna lo que estás aprendiendo con lo recomendado
-    const toStart = suggested.find(x => startable(x.rec));
-    const picks = [...new Set([suggested[0], toStart, ...suggested].filter(Boolean))].slice(0, 3);
-    const slides = recent.slice(0, 5).flatMap((item, k) => picks[k] ? [item, picks[k]] : [item]);
-
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
-      billboard(slides, alerts),
+      billboard(recent.slice(0, 5), alerts),
       row('Seguir aprendiendo', recent, fromItem),
-      row('Novedades', M.newsList(), n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n })),
-      row(active.length ? 'Recomendado para ti' : 'Para empezar', suggested, x => starter(x.rec, x.why)));
+      row('Novedades', M.newsList(), n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n })));
   }
 
   M.views = { ...(M.views || {}), proceso };
