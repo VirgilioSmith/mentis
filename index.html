@@ -453,7 +453,9 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .billboard{position:relative;flex:1 0 248px;max-height:460px;border-radius:22px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
 .bb-stage{position:absolute;inset:0;background:var(--p);animation:bb-in .6s ease}
 .bb-mark{position:absolute;right:120px;top:50%;transform:translateY(-58%) rotate(-8deg);color:var(--c);opacity:.22}
-.bb-cover{position:absolute;right:110px;top:28px;width:150px}
+.bb-cover{position:absolute;right:110px;top:22px;bottom:58px;aspect-ratio:2/3}
+.bb-cover .cover{width:100%;height:100%;aspect-ratio:auto}
+.bb-cover .cover-title{display:none}
 .bb-text{position:relative;z-index:1;height:100%;width:min(48%,560px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:9px;padding:0 0 30px 34px}
 .bb-text small{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .bb-text h2{font:400 40px/1.08 var(--serif);letter-spacing:-.015em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -493,6 +495,10 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .nf-foot{display:flex;align-items:center;gap:10px;min-height:32px}
 .nf-foot .watch{flex:1;height:6px;background:var(--surface)}
 .nf-foot em{font-style:normal;font-size:11px;font-weight:700;min-width:30px}
+.nf-card.pic{position:relative;overflow:hidden;padding-left:122px;flex-basis:340px;max-width:340px}
+.nf-pic{position:absolute;left:0;top:0;bottom:0;width:106px;overflow:hidden}
+.nf-pic .cover{width:100%;height:100%;aspect-ratio:auto;border-radius:0}
+.nf-pic .cover-title{display:none}
 .nf-add,.nf-btn{flex:none;height:32px;border:0;border-radius:11px;font-weight:700;font-size:12px}
 .nf-add{width:32px;display:grid;place-items:center;background:var(--solid);color:var(--on-solid)}
 .nf-btn{padding:0 14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
@@ -664,18 +670,18 @@ window.M = window.M || {};
     books: { status: { r: true, e: E.bookStatus }, total_pages: { n: [1, 100000] }, current_page: { n: [0, 100000] }, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, impact: { n: [1, 5] }, reflection: {}, cover_path: {} },
     book_reads: { book_id: nodeFk, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, notes: {} },
     quotes: { node_id: nodeFk, body: { r: true }, locator: {}, comment: {} },
-    courses: { institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, progress: { n: [0, 100] }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
+    courses: { cover_path: {}, institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, progress: { n: [0, 100] }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
     lessons: { course_id: nodeFk, module: {}, title: { r: true }, position: { n: [0, 100000] }, minutes: { n: [0, 100000] }, done_on: { d: 1 } },
     assessments: { course_id: nodeFk, title: { r: true }, on_date: { r: true, d: 1 }, score: { n: [0, 100000] }, max_score: { n: [0.01, 100000] }, notes: {} },
-    certifications: { issuer: {}, issued_on: { d: 1 }, expires_on: { d: 1 }, status: { r: true, e: E.certStatus }, verify_url: { url: 1 }, credential_code: {}, document_path: {} },
+    certifications: { cover_path: {}, issuer: {}, issued_on: { d: 1 }, expires_on: { d: 1 }, status: { r: true, e: E.certStatus }, verify_url: { url: 1 }, credential_code: {}, document_path: {} },
     renewals: { certification_id: nodeFk, issued_on: { r: true, d: 1 }, expires_on: { d: 1 }, notes: {} },
-    research: { source: {}, published_on: { d: 1 }, doi: {}, url: { url: 1 }, document_path: {}, summary: {}, findings: {}, evidence_level: { e: E.evidence }, limitations: {}, impact_reason: {}, reflection: {}, applications: {}, conserved_on: { r: true, d: 1 } },
+    research: { cover_path: {}, source: {}, published_on: { d: 1 }, doi: {}, url: { url: 1 }, document_path: {}, summary: {}, findings: {}, evidence_level: { e: E.evidence }, limitations: {}, impact_reason: {}, reflection: {}, applications: {}, conserved_on: { r: true, d: 1 } },
     insights: { origin_kind: { r: true, e: E.origin }, origin_detail: {}, learned: {}, why: {}, perspective: {}, application: {}, learned_on: { r: true, d: 1 } },
     competencies: { area: {}, level: { r: true, n: [1, 5] }, target_level: { n: [1, 5] }, description: {} },
     competency_levels: { competency_id: nodeFk, level: { r: true, n: [1, 5] }, on_date: { r: true, d: 1 }, evidence: {} },
     routes: { description: {} },
-    documents: { doc_type: { r: true, e: E.docType }, study_status: { e: E.studyStatus }, progress: { n: [0, 100] }, issuer: {}, dated_on: { d: 1 }, review_on: { d: 1 }, url: { url: 1 }, document_path: {}, notes: {} },
-    cases: { subject: { r: true, e: E.caseSubject }, outcome: { r: true, e: E.caseOutcome }, study_status: { e: E.studyStatus }, industry: {}, period: {}, story: {}, decisions: {}, causes: {}, lessons: {}, application: {}, url: { url: 1 } },
+    documents: { cover_path: {}, doc_type: { r: true, e: E.docType }, study_status: { e: E.studyStatus }, progress: { n: [0, 100] }, issuer: {}, dated_on: { d: 1 }, review_on: { d: 1 }, url: { url: 1 }, document_path: {}, notes: {} },
+    cases: { cover_path: {}, subject: { r: true, e: E.caseSubject }, outcome: { r: true, e: E.caseOutcome }, study_status: { e: E.studyStatus }, industry: {}, period: {}, story: {}, decisions: {}, causes: {}, lessons: {}, application: {}, url: { url: 1 } },
     doc_updates: { document_id: nodeFk, on_date: { r: true, d: 1 }, learned: { r: true } },
     links: { source_id: nodeFk, target_id: nodeFk, relation: { r: true, e: E.relation }, note: {}, position: { n: [0, 100000] } },
     sessions: { node_id: { fk: 'nodes' }, on_date: { r: true, d: 1 }, minutes: { r: true, n: [1, 1440] }, pages: { n: [0, 100000] }, note: {} },
@@ -944,7 +950,7 @@ window.M = window.M || {};
     clear: () => tx('readwrite', s => s.clear()),
     /** Rutas de archivo que alguna ficha usa. */
     referenced(db) {
-      return new Set([...db.books.map(b => b.cover_path), ...db.certifications.map(c => c.document_path), ...db.research.map(r => r.document_path), ...(db.documents || []).map(d => d.document_path)].filter(Boolean));
+      return new Set([...['books', 'courses', 'certifications', 'research', 'documents', 'cases'].flatMap(t => (db[t] || []).map(x => x.cover_path)), ...db.certifications.map(c => c.document_path), ...db.research.map(r => r.document_path), ...(db.documents || []).map(d => d.document_path)].filter(Boolean));
     },
     async sweep(db) {
       const used = this.referenced(db);
@@ -1472,21 +1478,23 @@ window.M = window.M || {};
     const spec = SPECS[kind];
     const rec = id ? store.record(id) : { ...preset };
     const table_ = KINDS[kind].table;
+    const specFields = () => [...spec.fields(rec), ...(['course', 'document', 'certification', 'research', 'case'].includes(kind)
+      ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path' }] : [])];
     const values = { ...rec, tags: (rec.tags || []).join(', '), authors: id ? authorNames(rec) : '' };
     const fields = [
       { k: 'title', label: kind === 'insight' ? 'Enseñanza en una frase' : kind === 'course' || kind === 'competency' || kind === 'route' || kind === 'author' || kind === 'case' ? 'Nombre' : 'Título', req: true, wide: true },
       ...(spec.authors ? [{ k: 'authors', label: 'Autores', hint: 'Separa varios con punto y coma', list: store.records('author').map(a => a.title) }] : []),
       ...(kind === 'author' ? [] : [{ k: 'topic_id', label: 'Clasificación', type: 'select', options: topicOptions() }]),
-      ...spec.fields(rec),
+      ...specFields(),
       { k: 'tags', label: 'Etiquetas', hint: 'Separadas por comas', wide: true }
     ];
     formModal((id ? 'Editar ' : 'Registrar ') + KINDS[kind].one.toLowerCase(), fields, values, async v => {
       const rid = id || uid();
       const detail = {};
-      for (const f of spec.fields(rec)) if (f.k && f.type !== 'file') detail[f.k] = v[f.k];
+      for (const f of specFields()) if (f.k && f.type !== 'file') detail[f.k] = v[f.k];
       spec.normalize?.(detail, rec);
       let uploaded = null, replaced = null;
-      for (const f of spec.fields(rec)) if (f.type === 'file' && v[f.k]) {
+      for (const f of specFields()) if (f.type === 'file' && v[f.k]) {
         uploaded = await M.files.put(v[f.k]);
         replaced = rec[f.store] || null;
         detail[f.store] = uploaded;
@@ -2123,7 +2131,7 @@ window.M = window.M || {};
     const path = store.topicPath(rec.topic_id).map(t => t.name).join(' › ');
     return h('aside.drawer.' + M.ui.tone(rec.topic_id), { 'aria-label': meta.one + ': ' + rec.title },
       h('header',
-        h('div.drawer-id', rec.kind === 'book' && cover(rec), h('div',
+        h('div.drawer-id', (rec.kind === 'book' || rec.cover_path) && cover(rec), h('div',
           h('small', icon(meta.icon, 14), meta.one + (path ? ' · ' + path : '')),
           h('h2', rec.title),
           rec.tags.length ? h('div.tags', rec.tags.map(t => h('a.tag', { href: '#/conocimiento', onclick: () => M.exploreTag(t) }, '#' + t))) : null)),
@@ -2295,7 +2303,8 @@ window.M = window.M || {};
   /** La tarjeta de siempre: color del tema, qué falta, avance y su acción. */
   function card({ rec, line, note, warn, ratio, button, flag }) {
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
-    return h('li.nf-card.' + tone(rec.topic_id),
+    return h('li.nf-card.' + tone(rec.topic_id) + (rec.cover_path ? '.pic' : ''),
+      rec.cover_path && h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)),
       h('a', { href: link(rec) },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
         h('b', rec.title),
@@ -2310,10 +2319,33 @@ window.M = window.M || {};
       : i.tracked && h('button.nf-add', { type: 'button', title: 'Registrar sesión', 'aria-label': 'Registrar sesión de ' + i.rec.title, onclick: () => M.logSession(i.rec.id) }, icon('plus', 16)) });
 
   /** Fila que se desplaza de lado, con flechas. */
-  function row(title, cards) {
-    if (!cards.length) return null;
-    const list = h('ul.shelf-row', cards);
-    const move = n => list.scrollBy({ left: n * list.clientWidth * .85, behavior: 'smooth' });
+  function row(title, items, make) {
+    if (!items.length) return null;
+    const list = h('ul.shelf-row', items.map(make));
+    const first = list.firstElementChild;
+    // Vuelta sin fin: si no caben todas, se repiten a cada lado y la posición salta una vuelta sin que se note
+    let lap = 0, idle = null;
+    const copies = () => items.map(item => {
+      const el = make(item);
+      el.classList.add('copy');
+      el.setAttribute('aria-hidden', 'true');
+      el.querySelectorAll('a,button').forEach(x => { x.tabIndex = -1; });
+      return el;
+    });
+    const loop = () => {
+      if (lap || !list.clientWidth || list.scrollWidth <= list.clientWidth + 4) return;
+      const before = copies();
+      list.prepend(...before);
+      list.append(...copies());
+      lap = first.offsetLeft - before[0].offsetLeft;
+      list.scrollLeft = lap;
+    };
+    const wrap = () => {
+      if (!lap) return;
+      if (list.scrollLeft < lap * .5) list.scrollLeft += lap;
+      else if (list.scrollLeft > lap * 1.5) list.scrollLeft -= lap;
+    };
+    const move = n => { wrap(); list.scrollBy({ left: n * list.clientWidth * .85, behavior: 'smooth' }); };
     const section = h('section.flix-row', { 'aria-label': title },
       h('header', h('h2', title)),
       h('div.rail',
@@ -2321,11 +2353,17 @@ window.M = window.M || {};
         list,
         h('button.arrow.next', { type: 'button', 'aria-label': 'Ver más en ' + title, onclick: () => move(1) }, icon('right', 24))));
     const edges = () => {
-      section.classList.toggle('has-prev', list.scrollLeft > 4);
-      section.classList.toggle('has-next', list.scrollLeft + list.clientWidth < list.scrollWidth - 4);
+      section.classList.toggle('has-prev', !!lap || list.scrollLeft > 4);
+      section.classList.toggle('has-next', !!lap || list.scrollLeft + list.clientWidth < list.scrollWidth - 4);
     };
-    list.addEventListener('scroll', edges, { passive: true });
-    new ResizeObserver(edges).observe(list);
+    list.addEventListener('scroll', () => {
+      edges();
+      clearTimeout(idle);
+      // Con un gesto rápido se puede llegar al borde antes de parar: se salta en el acto
+      if (lap && (list.scrollLeft < 4 || list.scrollLeft > list.scrollWidth - list.clientWidth - 4)) wrap();
+      else idle = setTimeout(wrap, 140);
+    }, { passive: true });
+    new ResizeObserver(() => { loop(); edges(); }).observe(list);
     return section;
   }
 
@@ -2423,9 +2461,9 @@ window.M = window.M || {};
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
       billboard(slides, alerts),
-      row('Seguir aprendiendo', recent.map(fromItem)),
-      row('Novedades', M.newsList().map(n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n }))),
-      row(active.length ? 'Recomendado para ti' : 'Para empezar', suggested.map(x => starter(x.rec, x.why))));
+      row('Seguir aprendiendo', recent, fromItem),
+      row('Novedades', M.newsList(), n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n })),
+      row(active.length ? 'Recomendado para ti' : 'Para empezar', suggested, x => starter(x.rec, x.why)));
   }
 
   M.views = { ...(M.views || {}), proceso };
