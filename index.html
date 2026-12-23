@@ -1940,10 +1940,15 @@ window.M = window.M || {};
     const cert = key => r => metrics.certState(db, r, t).key === key;
     const applied = r => db.practices.some(p => p.node_id === r.id);
     const kase = (subject, outcome) => r => r.subject === subject && r.outcome === outcome;
+    // Terminado este año: la fecha de finalización o, en libros, una lectura anterior de este año
+    const year = t.slice(0, 4), thisYear = d => !!d && d.startsWith(year);
+    const bookYear = r => (r.status === 'terminado' && thisYear(r.finished_on)) || db.book_reads.some(x => x.book_id === r.id && thisYear(x.finished_on));
+    const courseYear = r => r.status === 'completado' && thisYear(r.finished_on);
+    const certYear = r => r.status === 'obtenida' && thisYear(r.issued_on);
     return ({
-      book: [['Leyendo', is('status', 'leyendo')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'terminado')]],
-      course: [['En curso', is('status', 'en_curso')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'completado')]],
-      certification: [['En proceso', is('status', 'en_proceso')], ['Vencidas', cert('vencida')], ['Por vencer (90 días)', cert('por_vencer')], ['Vigentes', cert('vigente')]],
+      book: [['Leyendo', is('status', 'leyendo')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'terminado')], ['Terminados en ' + year, bookYear]],
+      course: [['En curso', is('status', 'en_curso')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'completado')], ['Terminados en ' + year, courseYear]],
+      certification: [['En proceso', is('status', 'en_proceso')], ['Vencidas', cert('vencida')], ['Por vencer (90 días)', cert('por_vencer')], ['Vigentes', cert('vigente')], ['Obtenidas en ' + year, certYear]],
       research: [['Todas', null], ['Con documento', r => !!r.document_path], ['Con reflexión propia', r => !!(r.reflection || r.impact_reason)], ['Sin evaluar', r => !r.evidence_level || r.evidence_level === 'sin_evaluar']],
       insight: [['Todas', null], ['Por aplicar', r => !applied(r)], ['Aplicadas', applied]],
       case: [['Personas de éxito', kase('persona', 'exito')], ['Personas de fracaso', kase('persona', 'fracaso')], ['Empresas exitosas', kase('empresa', 'exito')], ['Empresas fracasadas', kase('empresa', 'fracaso')]],
