@@ -2355,29 +2355,6 @@ window.M = window.M || {};
     return box;
   }
 
-  /** Lo que ya tienes guardado y se relaciona con lo que estás aprendiendo: conectado, mismo tema o misma disciplina. */
-  function recommendations(current, open) {
-    const busy = new Set(open.map(i => i.rec.id));
-    const kinds = ['book', 'course', 'certification', 'document', 'case', M.isOn('investigaciones') && 'research', M.isOn('ensenanzas') && 'insight'].filter(Boolean);
-    const pool = kinds.flatMap(k => store.records(k)).filter(r => !busy.has(r.id));
-    const used = new Set(), groups = new Map();
-    for (const { rec } of current) {
-      const linked = new Set(store.linksOf(rec.id).map(x => x.other.id));
-      const area = store.discipline(rec.topic_id);
-      const found = pool.map(r => {
-        const score = linked.has(r.id) ? 3 : rec.topic_id && r.topic_id === rec.topic_id ? 2 : area && store.discipline(r.topic_id)?.id === area.id ? 1 : 0;
-        return { r, score };
-      }).filter(x => x.score && !used.has(x.r.id)).sort((a, b) => b.score - a.score);
-      if (!found.length) continue;
-      const group = groups.get(rec.id) || groups.set(rec.id, { rec, list: [] }).get(rec.id);
-      for (const { r, score } of found) {
-        used.add(r.id);
-        group.list.push({ rec: r, why: (score === 3 ? 'Conectado con «' : score === 2 ? 'Mismo tema que «' : 'Misma área que «') + rec.title + '»' });
-      }
-    }
-    return [...groups.values()];
-  }
-
   function starter(rec) {
     const start = () => M.ui.attempt(() => store.apply([{ t: KINDS[rec.kind].table, op: 'update',
       row: { id: rec.id, status: rec.kind === 'book' ? 'leyendo' : 'en_curso', started_on: rec.started_on || today() } }]), 'En marcha');
@@ -2390,22 +2367,18 @@ window.M = window.M || {};
     const behind = goals.filter(g => g.state === 'atrasado').length;
     const late = db.activities.filter(a => a.status === 'pendiente' && a.due_on < t).length;
 
-    const review = items.filter(i => i.review);
     const active = items.filter(i => !i.review && i.rec.kind !== 'case');
     const recent = [...active].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
     const alerts = [
       behind ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
       late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null];
-    const suggested = recommendations(active.length ? active : items, items).flatMap(g => g.list);
 
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
       billboard(recent.slice(0, 5), alerts),
       row('Seguir aprendiendo', recent.map(fromItem)),
       active.length ? null : row('Para empezar', ['book', 'course'].flatMap(k => store.records(k)).filter(x => x.status === 'pendiente').map(starter)),
-      row('Novedades', M.newsList().map(n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n }))),
-      row('Recomendado por lo que estás aprendiendo', suggested.map(x => card({ rec: x.rec, note: x.why }))),
-      row('Por actualizar', review.map(fromItem)));
+      row('Novedades', M.newsList().map(n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n }))));
   }
 
   M.views = { ...(M.views || {}), proceso };
