@@ -116,6 +116,18 @@ textarea{height:auto;resize:vertical}
 .gate-tabs button[aria-pressed=true]{background:var(--card,#fff);color:var(--ink,#13151c);box-shadow:0 1px 4px rgb(0 0 0 / .12)}
 .gate-skip{border:0;background:none;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
 .gate-status{min-height:1.4em;font-weight:700}
+.stages{flex:1;min-height:0;overflow:auto;padding:2px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));grid-auto-rows:max-content;gap:10px;align-content:start}
+.stage{display:flex;flex-direction:column;gap:8px;padding:14px}
+.stage.now{outline:2px solid var(--ink)}
+.stage header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:0}
+.stage header .tools{display:flex;gap:4px}
+.stage h3,.stage p{margin:0}
+.stage-progress{display:flex;align-items:center;gap:8px}
+.stage ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.stage li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.stage li a{flex:1;min-width:0;color:inherit;text-decoration:none;font-size:13px;font-weight:600}
+.stage li a small{display:block;font-weight:400;font-size:11px}
+.stage li a.done{text-decoration:line-through;opacity:.6}
 .add-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .add-kinds .btn{justify-content:flex-start;gap:10px;height:44px}
 .stats-view{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
@@ -733,7 +745,7 @@ window.M = window.M || {};
     insights: { origin_kind: { r: true, e: E.origin }, origin_detail: {}, learned: {}, why: {}, perspective: {}, application: {}, learned_on: { r: true, d: 1 } },
     competencies: { area: {}, level: { r: true, n: [1, 5] }, target_level: { n: [1, 5] }, description: {} },
     competency_levels: { competency_id: nodeFk, level: { r: true, n: [1, 5] }, on_date: { r: true, d: 1 }, evidence: {} },
-    routes: { description: {} },
+    routes: { description: {}, starts_on: { d: 1 }, ends_on: { d: 1 } },
     documents: { cover_path: {}, doc_type: { r: true, e: E.docType }, study_status: { e: E.studyStatus }, progress: { n: [0, 100] }, issuer: {}, dated_on: { d: 1 }, review_on: { d: 1 }, url: { url: 1 }, document_path: {}, notes: {} },
     cases: { cover_path: {}, subject: { r: true, e: E.caseSubject }, outcome: { r: true, e: E.caseOutcome }, study_status: { e: E.studyStatus }, industry: {}, period: {}, story: {}, decisions: {}, causes: {}, lessons: {}, application: {}, url: { url: 1 } },
     doc_updates: { document_id: nodeFk, on_date: { r: true, d: 1 }, learned: { r: true } },
@@ -1732,6 +1744,7 @@ window.M = window.M || {};
       recordRows(notes, u => h('li', h('b', fdate(u.on_date)), h('span.grow', u.learned), removeRow('doc_updates', u, 'actualización'))));
   }
 
+  const stageName = id => { const l = M.store.db.links.find(x => x.relation === 'paso_de_ruta' && x.target_id === id); return l ? M.store.get('nodes', l.source_id)?.title : null; };
   const SPECS = {
     book: {
       authors: true,
@@ -1804,6 +1817,7 @@ window.M = window.M || {};
       filter: ['status', E.courseStatus],
       columns: () => [
         { label: 'Curso', get: r => h('b', r.title), sort: r => r.title },
+        { label: 'Etapa', width: '110px', get: r => stageName(r.id) || '—', sort: r => stageName(r.id) || 'zz' },
         { label: 'Institución', get: r => r.institution },
         { label: 'Disciplina', get: topicName },
         { label: 'Estado', width: '115px', get: r => badge(E.courseStatus[r.status], tone[r.status]), sort: r => r.status },
@@ -3148,13 +3162,67 @@ window.M = window.M || {};
       close => [btn('Cerrar', close)], { wide: true });
   }
 
+  /* ── Ruta: etapas con cualquier contenido de la biblioteca ── */
+  const STEP = 'paso_de_ruta';
+  const IN_ROUTE = ['book', 'course', 'certification', 'research', 'document', 'case'];
+  const isDone = x => x.status === 'terminado' || x.status === 'completado' || x.status === 'obtenida' || x.study_status === 'aprendido';
+  const stages = () => store.records('route').sort((a, b) => (a.starts_on || '9999').localeCompare(b.starts_on || '9999') || a.title.localeCompare(b.title, 'es', { numeric: true }));
+  const stepsOf = id => store.db.links.filter(l => l.relation === STEP && l.source_id === id).sort((a, b) => (a.position || 0) - (b.position || 0))
+    .map(link => ({ link, rec: store.record(link.target_id) })).filter(x => x.rec && IN_ROUTE.includes(x.rec.kind));
+
+  function editStage(stage) {
+    formModal(stage ? 'Editar etapa' : 'Nueva etapa', [
+      { k: 'title', label: 'Nombre', req: true, wide: true },
+      { k: 'starts_on', label: 'Desde', type: 'date' },
+      { k: 'ends_on', label: 'Hasta', type: 'date' },
+      { k: 'description', label: 'Qué quieres lograr', type: 'textarea', rows: 3 }
+    ], stage || { title: 'Etapa ' + (stages().length + 1) }, v => {
+      const detail = { starts_on: v.starts_on || null, ends_on: v.ends_on || null, description: v.description || null };
+      if (stage) store.apply([upd('nodes', stage.id, { title: v.title }), upd('routes', stage.id, detail)]);
+      else { const id = M.uid(); store.apply([add('nodes', { id, kind: 'route', title: v.title }), add('routes', { id, ...detail })]); }
+    });
+  }
+
+  const link = (stage, target) => store.apply([add('links', { source_id: stage.id, target_id: target, relation: STEP, position: stepsOf(stage.id).length + 1 })]);
+
+  function addStep(stage) {
+    const used = new Set(stepsOf(stage.id).map(x => x.rec.id));
+    const existing = store.all('nodes').filter(n => IN_ROUTE.includes(n.kind) && !used.has(n.id))
+      .sort((a, b) => IN_ROUTE.indexOf(a.kind) - IN_ROUTE.indexOf(b.kind) || a.title.localeCompare(b.title, 'es'))
+      .map(n => [n.id, KINDS[n.kind].one + ' · ' + n.title]);
+    formModal('Añadir a ' + stage.title, [{ k: 'target', label: 'Contenido', type: 'select', req: true, wide: true,
+      options: [...['book', 'document', 'research', 'course', 'certification', 'case'].map(k => ['new:' + k, '＋ Crear ' + KINDS[k].one.toLowerCase()]), ...existing] }], {}, v => {
+      if (!v.target.startsWith('new:')) return link(stage, v.target);
+      setTimeout(() => M.editRecord(v.target.slice(4), null, {}, id => attempt(() => link(stage, id))), 0);
+    });
+  }
+
+  function roadmap() {
+    const all = stages(), t = today();
+    if (!all.length) return h('section.card.fill', h('div.page-body', emptyState('Arma tu ruta por etapas: cursos, libros, documentación, investigaciones.', btn('Nueva etapa', () => editStage(null), { kind: 'primary', icon: 'plus' }))));
+    return h('div.stages', all.map(stage => {
+      const steps = stepsOf(stage.id), counted = steps.filter(x => x.rec.kind !== 'research'), done = counted.filter(x => isDone(x.rec)).length;
+      const now = stage.starts_on && stage.starts_on <= t && (!stage.ends_on || stage.ends_on >= t);
+      return h('section.card.stage' + (now ? '.now' : ''),
+        h('header', h('div', h('h3', stage.title), h('small.muted', [stage.starts_on && M.fdate(stage.starts_on), stage.ends_on && M.fdate(stage.ends_on)].filter(Boolean).join(' – ') || 'Sin fechas', now ? ' · Ahora' : '')),
+          h('div.tools', iconBtn('edit', 'Editar etapa', () => editStage(stage)), iconBtn('trash', 'Eliminar etapa', () => confirmBox('Eliminar etapa', '«' + stage.title + '» se eliminará. Su contenido sigue en la biblioteca.', 'Eliminar', () => attempt(() => store.apply([del('nodes', stage.id)]), 'Eliminada'))))),
+        stage.description ? h('p.muted', stage.description) : null,
+        counted.length ? h('div.stage-progress', M.ui.progress(done / counted.length), h('small.muted', done + ' de ' + counted.length)) : null,
+        h('ul', steps.map(x => h('li', icon(KINDS[x.rec.kind].icon, 14),
+          h('a' + (isDone(x.rec) ? '.done' : ''), { href: '#/' + KINDS[x.rec.kind].route + '/' + x.rec.id }, x.rec.title, h('small.muted', KINDS[x.rec.kind].one)),
+          iconBtn('x', 'Quitar de la etapa', () => attempt(() => store.apply([del('links', x.link.id)]), 'Quitado de la etapa'))))),
+        btn('Añadir', () => addStep(stage), { icon: 'plus' }));
+    }));
+  }
+
   function schedule() {
-    const body = { calendario: calendar, objetivos: goals, horario: timetable }[view]();
+    const body = { calendario: calendar, ruta: roadmap, objetivos: goals, horario: timetable }[view]();
     return h('div.page',
       h('header.page-head', h('h1', icon('calendar', 20), 'Cronograma'),
-        h('div.tools', tabs([['horario', 'Horario'], ['calendario', 'Calendario'], ['objetivos', 'Objetivos']], view, v => { view = v; M.render(); }),
+        h('div.tools', tabs([['horario', 'Horario'], ['calendario', 'Calendario'], ['ruta', 'Ruta'], ['objetivos', 'Objetivos']], view, v => { view = v; M.render(); }),
           btn('A mi calendario', calendarDialog),
-          view !== 'objetivos' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
+          view === 'ruta' && btn('Etapa', () => editStage(null), { kind: 'primary', icon: 'plus' }),
+          view !== 'objetivos' && view !== 'ruta' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
       body);
   }
 
