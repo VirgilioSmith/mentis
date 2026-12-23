@@ -2708,7 +2708,8 @@ window.M = window.M || {};
     const recent = [...active].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
     const alerts = [
       behind ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
-      late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null];
+      late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null,
+      ...M.planOn(t).map(x => h('a.bb-chip', { href: '#/cronograma', title: x.courses.map(c => c.title).join('\n') }, x.start_time + ' · ' + (x.courses[0].title.length > 24 ? x.courses[0].title.slice(0, 23).trim() + '…' : x.courses[0].title) + (x.courses.length > 1 ? ' +' + (x.courses.length - 1) : '')))];
 
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
@@ -2823,6 +2824,7 @@ window.M = window.M || {};
     }
     return [...slots.values()].sort((a, b) => a.start_time.localeCompare(b.start_time));
   }
+  M.planOn = planOn;
   const planLinks = x => x.courses.map(c => h('a.plan-course', { href: '#/cursos/' + c.id, title: c.title }, c.title));
   const planCard = x => h('li.plan-slot', h('small', range(x)), planLinks(x));
 
