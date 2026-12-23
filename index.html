@@ -145,14 +145,6 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 /* Inicio */
 
 /* Portadas */
-.volume-state{display:flex;align-items:center;gap:8px;margin-top:4px;min-height:20px}
-.volume-state>.badge{flex:none}
-.volume-state>.progress{flex:1;min-width:0}
-.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:16px;padding:14px}
-.volume{display:flex;flex-direction:column;gap:3px;min-width:0}
-.volume b,.volume small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.volume b{font-weight:600}
-.volume small{color:var(--mute)}
 .cover{display:flex;aspect-ratio:2/3;width:100%;border-radius:6px 10px 10px 6px;overflow:hidden;background:linear-gradient(100deg,#13151C 0 7%,#363A45 8%,#22252E);color:#F5F5F5;align-items:center;justify-content:center;box-shadow:var(--shadow)}
 .cover img{width:100%;height:100%;object-fit:cover}
 .cover-title{padding:10px 10px 10px 16px;text-align:center;font-weight:700;font-size:12px;overflow:hidden}
@@ -1988,16 +1980,13 @@ window.M = window.M || {};
 
   function listPage(kind) {
     const spec = SPECS[kind], meta = KINDS[kind];
-    const s = state[kind] || (state[kind] = { q: '', tile: null, view: kind === 'book' && localStorage.getItem('mentis.booksView') === 'portadas' ? 'portadas' : 'tabla' });
+    const s = state[kind] || (state[kind] = { q: '', tile: null });
     const all = store.records(kind);
     const tiles = tilesOf(kind, all);
     if (s.tile != null && !tiles[s.tile]) s.tile = null;
     const body = h('div.page-body');
     const bar = h('div.tilebar');
     const open = r => { location.hash = '#/' + meta.route + '/' + r.id; };
-    const shelf = rows => h('div.shelf', rows.map(r => h('a.volume', { href: '#/libros/' + r.id, title: r.title }, cover(r), r.cover_path && h('b', r.title), h('small', M.authorNames(r)),
-      h('span.volume-state', badge(E.bookStatus[r.status], { terminado: 'pos', leyendo: 'info' }[r.status] || 'mute'), r.status !== 'terminado' && r.total_pages && r.current_page ? progress(r.current_page / r.total_pages) : null))));
-    const show = (id, rows) => kind === 'book' && s.view === 'portadas' ? shelf(rows) : table(id, spec.columns(), rows, open, 'Sin coincidencias');
 
     const rank = rankOf(kind);
     const draw = () => {
@@ -2009,18 +1998,16 @@ window.M = window.M || {};
       if (!all.length) content = emptyState('Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
       else if (!rows.length) content = emptyState('Sin coincidencias');
       else if (kind === 'competency') content = competencyCards(rows);
-      else content = show(kind, rows);
+      else content = table(kind, spec.columns(), rows, open, 'Sin coincidencias');
       body.replaceChildren(content);
       bar.replaceChildren(statTiles(tiles.map(([label, fn]) => [label, fn ? all.filter(fn).length : all.length]), s.tile, i => { s.tile = i; draw(); }));
     };
     draw();
 
-    const views = kind === 'book' ? [['tabla', 'Tabla'], ['portadas', 'Portadas']] : null;
     return h('div.page',
       h('header.page-head', h('h1', icon(meta.icon, 20), meta.many),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar ' + meta.many, value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
-          views && tabs(views, s.view, v => { s.view = v; localStorage.setItem('mentis.booksView', v); M.render(); }),
           btn(meta.one, () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }))),
       bar,
       h('section.card.fill', body));
