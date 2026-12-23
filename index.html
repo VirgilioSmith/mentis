@@ -445,28 +445,20 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 
 /* Inicio: cartelera */
 .page.nf{gap:4px;overflow-x:hidden;padding-bottom:20px}
-.pal0{--a:#3a2fd0;--b:#9b5cff}.pal1{--a:#06695f;--b:#19c3a1}.pal2{--a:#b4470a;--b:#ffb020}.pal3{--a:#a3124f;--b:#ff6a7a}.pal4{--a:#0b4fa8;--b:#2fb6ff}.pal5{--a:#7a1fa2;--b:#e26bd0}
-.art{position:absolute;inset:0;display:block;background:linear-gradient(135deg,var(--a),var(--b))}
-.art>svg{width:100%;height:100%;display:block}
-.art>.cover{position:absolute;inset:0}
-.art>.cover:not(:has(img)){display:none}
-.art>.cover img{width:100%;height:100%;object-fit:cover}
-
 .billboard{position:relative;height:292px;flex:none;border-radius:22px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
-.bb-stage{position:absolute;inset:0;animation:bb-in .6s ease}
-.bb-stage>.art{left:34%}
-.bb-stage>.art::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--surface) 0,transparent 42%)}
-.bb-stage>.art>svg{position:relative}
+.bb-stage{position:absolute;inset:0;background:var(--p);animation:bb-in .6s ease}
+.bb-mark{position:absolute;right:400px;top:50%;transform:translateY(-58%) rotate(-8deg);color:var(--c);opacity:.22}
+.bb-cover{position:absolute;right:390px;top:28px;width:150px}
 .bb-text{position:relative;z-index:1;height:100%;width:min(48%,560px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:9px;padding:0 0 30px 34px}
 .bb-text small{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .bb-text h2{font:400 40px/1.08 var(--serif);letter-spacing:-.015em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .bb-text p{color:var(--ink-2)}
 .bb-progress{display:flex;align-items:center;gap:10px;width:min(100%,320px)}
-.bb-progress .watch{flex:1}
+.bb-progress .watch{flex:1;background:var(--surface)}
 .bb-actions{display:flex;gap:10px;margin-top:6px}
 .bb-main,.bb-alt{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 24px;border:0;border-radius:9px;font-weight:700;font-size:13px;white-space:pre}
 .bb-main{background:var(--solid);color:var(--on-solid)}
-.bb-alt{background:var(--surface-3);color:var(--ink)}
+.bb-alt{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .bb-main:hover,.bb-alt:hover{filter:brightness(.92)}
 .bb-foot{position:absolute;z-index:2;left:34px;right:348px;bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .bb-dots{display:flex;gap:6px}
@@ -488,33 +480,31 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .bb-news p{padding:0 14px}
 @keyframes bb-in{from{opacity:.25}to{opacity:1}}
 .watch{display:block;height:4px;border-radius:4px;background:var(--surface-3);overflow:hidden}
-.watch>i{display:block;height:100%;background:#e5383b}
+.watch>i{display:block;height:100%;border-radius:4px;background:var(--c)}
 
 .flix-row{margin-top:8px}
 .flix-row h2{font-size:16px;font-weight:700;padding:0 6px}
 .rail{position:relative}
-.shelf-row{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 6px;padding:14px 6px 16px;margin:-6px 0 -10px;scrollbar-width:none}
+.shelf-row{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 6px;padding:12px 6px 16px;margin:-4px 0 -8px;scrollbar-width:none}
 .shelf-row::-webkit-scrollbar{display:none}
-.nf-card{position:relative;flex:0 0 252px;height:142px;scroll-snap-align:start;border-radius:8px;transition:transform .22s ease .08s,box-shadow .22s ease .08s}
-.nf-card.tall{flex-basis:150px;height:200px}
-.nf-card:hover,.nf-card:focus-within{transform:scale(1.11);z-index:4;box-shadow:0 14px 30px rgba(19,21,28,.35)}
-.nf-card:first-child{transform-origin:left center}
-.nf-card>a{position:absolute;inset:0;border-radius:8px;overflow:hidden;color:#fff}
-.nf-info{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;padding:10px 11px;background:linear-gradient(to top,rgba(10,11,16,.88) 0,rgba(10,11,16,.45) 45%,transparent 75%)}
-.nf-info small{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:700;opacity:.9;white-space:nowrap;overflow:hidden}
-.nf-info b{font:400 16px/1.2 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.tall .nf-info b{font-size:16px;-webkit-line-clamp:3}
-.nf-more{display:flex;flex-direction:column;max-height:0;overflow:hidden;opacity:0;transition:max-height .22s ease .08s,opacity .22s ease .08s}
-.nf-more span,.nf-more em{font-size:10px;font-style:normal;line-height:1.4}
-.nf-more em{opacity:.75}
-.nf-card:hover .nf-more,.nf-card:focus-within .nf-more{max-height:60px;opacity:1}
-.nf-info .watch{margin-top:5px;background:rgba(255,255,255,.3);flex:none}
-.nf-act{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border:0;border-radius:999px;background:#fff;color:#13151C;font-size:11px;font-weight:700;opacity:0;transition:opacity .2s}
-.nf-card:hover .nf-act,.nf-act:focus-visible{opacity:1}
+.nf-card{flex:0 0 282px;min-width:0;max-width:282px;min-height:184px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:14px 16px;border-radius:20px;background:var(--p);scroll-snap-align:start;transition:transform .2s,box-shadow .2s}
+.nf-card:hover,.nf-card:focus-within{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
+.nf-card>a{display:flex;flex-direction:column;gap:3px;min-width:0}
+.nf-card small{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--c);white-space:nowrap;overflow:hidden}
+.nf-card b{font:400 18px/1.25 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nf-by{font-size:11px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nf-info{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:11px;color:var(--ink-2)}
+.nf-info>span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nf-foot{display:flex;align-items:center;gap:10px;min-height:32px}
+.nf-foot .watch{flex:1;height:6px;background:var(--surface)}
+.nf-foot em{font-style:normal;font-size:11px;font-weight:700;min-width:30px}
+.nf-add,.nf-btn{flex:none;height:32px;border:0;border-radius:11px;font-weight:700;font-size:12px}
+.nf-add{width:32px;display:grid;place-items:center;background:var(--solid);color:var(--on-solid)}
+.nf-btn{padding:0 14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .arrow{position:absolute;top:8px;bottom:6px;width:38px;z-index:5;display:grid;place-items:center;border:0;color:var(--ink);background:color-mix(in srgb,var(--bg) 88%,transparent);opacity:0;transition:opacity .15s}
 .arrow.prev{left:0}.arrow.next{right:0}
 .rail:hover .arrow,.arrow:focus-visible{opacity:1}
-@media (max-width:1280px){.bb-news{width:272px}.bb-foot{right:298px}.bb-text h2{font-size:32px}.bb-text{width:52%}.bb-stage>.art{left:40%}}
+@media (max-width:1280px){.bb-news{width:272px}.bb-foot{right:298px}.bb-text h2{font-size:32px}.bb-text{width:52%}.bb-mark,.bb-cover{display:none}}
 
 /* Cifras que filtran, grupos por estado y competencias */
 .tilebar{flex:none}
@@ -2271,40 +2261,22 @@ window.M = window.M || {};
   const action = (i, cls) => i.review ? h('button.' + cls, { type: 'button', onclick: () => M.logUpdate(i.rec.id) }, icon('clock', 15), 'Actualizar')
     : i.tracked && h('button.' + cls, { type: 'button', 'aria-label': 'Registrar sesión de ' + i.rec.title, onclick: () => M.logSession(i.rec.id) }, icon('plus', 15), 'Sesión');
   const watch = ratio => ratio == null ? null : h('i.watch', h('i', { style: 'width:' + Math.round(100 * Math.min(1, ratio)) + '%' }));
-  const hash = text => [...String(text)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-
-  /** Ilustración propia de cada registro: el color sale de su tema y la figura, de él mismo. Si hay portada, se usa. */
-  function art(rec) {
-    const { svg } = M.ui, seed = hash(rec.title);
-    const shape = (tag, attrs) => svg(tag, attrs);
-    const line = { fill: 'none', stroke: '#fff', 'stroke-linecap': 'round' };
-    const motifs = [
-      () => [0, 1, 2, 3, 4].map(i => shape('circle', { ...line, cx: 236, cy: 62, r: 26 + i * 30, 'stroke-width': 13, 'stroke-opacity': .34 - i * .055 })),
-      () => [0, 1, 2, 3, 4].map(i => shape('path', { ...line, d: 'M-20 ' + (58 + i * 30) + ' C70 ' + (-6 + i * 30) + ' 190 ' + (150 + i * 18) + ' 340 ' + (30 + i * 30), 'stroke-width': 9, 'stroke-opacity': .1 + i * .06 })),
-      () => [0, 1, 2, 3, 4, 5].map(i => shape('rect', { x: 118 + i * 34, y: 112 - ((seed >>> i) % 6) * 16, width: 24, height: 220, rx: 12, fill: '#fff', 'fill-opacity': .18 + i * .06 })),
-      () => [shape('circle', { cx: 232, cy: 70, r: 46, fill: '#fff', 'fill-opacity': .38 }), shape('path', { d: 'M-10 210 L96 92 L176 170 L232 118 L330 210 Z', fill: '#fff', 'fill-opacity': .18 }), shape('path', { d: 'M60 210 L190 104 L330 210 Z', fill: '#000', 'fill-opacity': .18 })],
-      () => [[190, 40, 22], [268, 96, 34], [176, 126, 14], [286, 30, 10], [236, 164, 18]].flatMap(([x, y, size], i, all) => [
-        shape('path', { ...line, d: 'M' + x + ' ' + y + ' L' + all[(i + 1) % all.length][0] + ' ' + all[(i + 1) % all.length][1], 'stroke-width': 2, 'stroke-opacity': .35 }),
-        shape('circle', { cx: x, cy: y, r: size, fill: '#fff', 'fill-opacity': .2 + i * .06 })])
-    ];
-    return h('span.art.pal' + (seed >>> 3) % 6, { 'aria-hidden': 'true' },
-      svg('svg', { viewBox: '0 0 320 200', preserveAspectRatio: 'xMidYMid slice' }, ...motifs[seed % motifs.length]()),
-      rec.cover_path ? M.cover(rec) : null);
+  /** La tarjeta de siempre: color del tema, qué falta, avance y su acción. */
+  function card({ rec, line, note, warn, ratio, button }) {
+    const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
+    return h('li.nf-card.' + tone(rec.topic_id),
+      h('a', { href: link(rec) },
+        h('small', icon(kind.icon, 13), topic(rec)),
+        h('b', rec.title),
+        h('span.nf-by', by || (rec.kind === 'case' ? rec.lessons : kind.one))),
+      h('div.nf-info', line && h('span', line), note && (warn ? badge(note, 'warn') : h('span', note))),
+      h('div.nf-foot',
+        ratio == null ? h('span.grow') : [watch(ratio), h('em', Math.round(100 * Math.min(1, ratio)) + '%')],
+        button));
   }
-
-  /** Portada de una fila: al pasar el cursor crece y muestra el detalle y la acción. */
-  function card({ rec, shape, line, note, ratio, button }) {
-    return h('li.nf-card.' + shape,
-      h('a', { href: link(rec), 'aria-label': rec.title },
-        art(rec),
-        h('span.nf-info',
-          h('small', icon(KINDS[rec.kind].icon, 12), topic(rec)),
-          h('b', rec.title),
-          h('span.nf-more', line && h('span', line), note && h('em', note)),
-          watch(ratio))),
-      button);
-  }
-  const fromItem = i => card({ rec: i.rec, shape: 'wide', line: detail(i), note: idleText(i), ratio: i.ratio, button: action(i, 'nf-act') });
+  const fromItem = i => card({ rec: i.rec, line: detail(i), note: idleText(i), warn: i.idle > STALE_DAYS, ratio: i.ratio,
+    button: i.review ? h('button.nf-btn', { type: 'button', onclick: () => M.logUpdate(i.rec.id) }, 'Actualizar')
+      : i.tracked && h('button.nf-add', { type: 'button', title: 'Registrar sesión', 'aria-label': 'Registrar sesión de ' + i.rec.title, onclick: () => M.logSession(i.rec.id) }, icon('plus', 16)) });
 
   /** Fila que se desplaza de lado, con flechas. */
   function row(title, cards) {
@@ -2327,7 +2299,8 @@ window.M = window.M || {};
     const dots = h('div.bb-dots');
     const paint = () => {
       const i = featured[slide], rec = i && i.rec;
-      stage.replaceChildren(...(rec ? [art(rec), h('div.bb-text',
+      stage.className = 'bb-stage ' + (rec ? tone(rec.topic_id) : 'tn');
+      stage.replaceChildren(...(rec ? [rec.cover_path ? h('div.bb-cover', M.cover(rec)) : h('div.bb-mark', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 130)), h('div.bb-text',
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
         h('p', [byOf(rec), detail(i), idleText(i)].filter(Boolean).join(' · ')),
@@ -2400,7 +2373,7 @@ window.M = window.M || {};
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
       billboard(recent.slice(0, 5), alerts),
       row('Seguir aprendiendo', recent.map(fromItem)),
-      row('Recomendado por lo que estás aprendiendo', suggested.map(x => card({ rec: x.rec, shape: 'tall', line: byOf(x.rec) || KINDS[x.rec.kind].one, note: x.why }))),
+      row('Recomendado por lo que estás aprendiendo', suggested.map(x => card({ rec: x.rec, note: x.why }))),
       row('Por actualizar', review.map(fromItem)));
   }
 
