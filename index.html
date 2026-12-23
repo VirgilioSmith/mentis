@@ -472,6 +472,11 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .bb-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .bb-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 11px;border:0;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);font-size:11px;font-weight:700;color:var(--ink)}
 .bb-chip.alert{color:var(--neg)}
+.bb-dots button.on{background:linear-gradient(var(--line-strong),var(--line-strong));position:relative;overflow:hidden}
+.bb-dots button.on::after{content:'';position:absolute;inset:0;background:var(--solid);transform-origin:left;animation:bb-fill 7s linear forwards}
+.billboard:hover .bb-dots button.on::after,.billboard:has(:focus-visible) .bb-dots button.on::after,body:has(dialog[open],.drawer) .bb-dots button.on::after{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.bb-dots button.on::after{animation:none}}
+@keyframes bb-fill{from{transform:scaleX(0)}}
 @keyframes bb-in{from{opacity:.25}to{opacity:1}}
 .watch{display:block;height:4px;border-radius:4px;background:var(--surface-3);overflow:hidden}
 .watch>i{display:block;height:100%;border-radius:4px;background:var(--c)}
@@ -2329,7 +2334,16 @@ window.M = window.M || {};
     return section;
   }
 
-  let slide = 0, timer = null;
+  let slide = 0, turn = null;
+
+  // ← y → pasan la cartelera cuando no se está escribiendo ni hay nada abierto encima
+  document.addEventListener('keydown', e => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step || e.metaKey || e.ctrlKey || e.altKey || document.activeElement !== document.body) return;
+    if (!document.querySelector('.billboard') || document.querySelector('dialog, .drawer')) return;
+    e.preventDefault();
+    turn(step);
+  });
 
   /** Cartelera: rota entre lo último en lo que avanzaste. */
   function billboard(featured, alerts) {
@@ -2358,15 +2372,9 @@ window.M = window.M || {};
       h('div.bb-foot', dots,
         h('div.bb-tools', alerts,
           M.isOn('ensenanzas') && h('button.bb-chip', { type: 'button', onclick: () => M.editRecord('insight', null) }, icon('plus', 13), 'Enseñanza'))));
-    clearInterval(timer);
-    if (featured.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      timer = setInterval(() => {
-        if (!box.isConnected) return clearInterval(timer);
-        if (box.matches(':hover') || box.contains(document.activeElement) || document.querySelector('dialog')) return;
-        slide = (slide + 1) % featured.length;
-        paint();
-      }, 7000);
-    }
+    turn = step => { if (featured.length > 1) { slide = (slide + step + featured.length) % featured.length; paint(); } };
+    // La rayita activa marca el tiempo: cuando se llena, pasa a la siguiente. En pausa, se detiene donde iba.
+    box.addEventListener('animationend', e => { if (e.animationName === 'bb-fill') turn(1); });
     return box;
   }
 
