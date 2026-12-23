@@ -104,6 +104,14 @@ textarea{height:auto;resize:vertical}
 .gcal-block{display:flex;flex-direction:column;gap:10px}
 .feed-status:empty{display:none}
 .gcal-warn{color:#b45309;font-weight:700}
+#gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:var(--bg,#f4f4f7);overflow:auto}
+.gate-card{width:min(340px,100%);display:flex;flex-direction:column;gap:10px;text-align:center}
+.gate-card h1{margin:0;font-size:40px;font-weight:400}
+.gate-card p{margin:0;font-size:13px}
+.gate-card input{width:100%;text-align:center}
+.gate-card .btn{justify-content:center}
+.gate-skip{border:0;background:none;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
+.gate-status{min-height:1.4em;font-weight:700}
 .add-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .add-kinds .btn{justify-content:flex-start;gap:10px;height:44px}
 .stats-view{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
@@ -3021,7 +3029,7 @@ window.M = window.M || {};
 
   // Cada cambio guardado se envía, juntando los que llegan seguidos
   store.listeners.push(() => {
-    if (!gLive()) return;
+    if (!gLive() || M.leaving) return;
     clearTimeout(google_.timer);
     google_.timer = setTimeout(() => syncGoogle(), 1200);
   });
@@ -3068,7 +3076,7 @@ window.M = window.M || {};
   }
 
   async function createFeed() {
-    if (!fRead()) localStorage.setItem(FKEY, JSON.stringify({ write: randomKey(), read: randomKey(), since: today() }));
+    if (!fRead()) { localStorage.setItem(FKEY, JSON.stringify({ write: randomKey(), read: randomKey(), since: today() })); M.cloud?.touch(); }
     await pushFeed();
   }
 
@@ -3079,6 +3087,7 @@ window.M = window.M || {};
     try {
       await fCall('DELETE', { write: f.write });
       localStorage.removeItem(FKEY);
+      M.cloud?.touch();
       fSay('URL eliminada: ya no muestra nada.');
     } catch (e) { fSay(e.message); }
   }
@@ -3528,14 +3537,15 @@ window.M = window.M || {};
     return h('div.page',
       h('header.page-head', h('h1', icon('settings', 20), 'Ajustes')),
       h('div.settings',
+        M.cloud ? M.cloud.card() : null,
         h('section.card', h('header', h('h3', 'Apariencia')), h('div.pad', h('div.tabs', ['light', 'dark'].map(t => h('button' + (theme === t ? '.on' : ''), { type: 'button', onclick: () => M.setTheme(t) }, t === 'light' ? 'Claro' : 'Oscuro'))))),
         h('section.card', h('header', h('h3', 'Copias de seguridad')), h('div.pad',
           h('dl.facts', h('div', h('dt', 'Última copia'), h('dd', last ? fdate(last) : 'Nunca')), h('div', h('dt', 'Registros'), h('dd', num(records))), h('div', h('dt', 'Datos en este navegador'), h('dd', num(size / 1024) + ' KB'))),
           h('div.actions', btn('Exportar copia', exportNow, { kind: 'primary' }), btn('Restaurar copia…', () => picker.click()), picker),
-          h('p.muted', 'Los datos viven solo en este navegador. Exporta una copia con regularidad: incluye documentos y portadas.'))),
+          h('p.muted', (M.cloud?.signedIn() ? 'Tus datos están en este navegador y en tu cuenta.' : 'Los datos viven solo en este navegador.') + ' Exporta una copia con regularidad: incluye documentos y portadas.'))),
         h('section.card', h('header', h('h3', 'Datos')), h('div.pad', h('div.actions',
           btn('Restaurar datos de prueba', () => replaceWith('Datos de prueba', 'Se reemplazará todo lo actual por los datos de prueba.', 'Reemplazar', () => M.demoData(), 'Datos de prueba restaurados')),
-          btn('Empezar vacío', () => replaceWith('Empezar vacío', 'Se eliminarán todos los registros, documentos e histórico. Exporta una copia antes si quieres conservarlos.', 'Eliminar todo', () => M.emptyDb(), 'mentis está vacío'), { kind: 'danger' }),
+          btn('Borrar todo', () => replaceWith('Borrar todo', 'Se eliminarán todos los registros, documentos e histórico' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos' : '') + '. No se puede deshacer: exporta una copia antes si quieres conservarlos.', 'Eliminar todo', () => M.emptyDb(), 'mentis está vacío'), { kind: 'danger' }),
           btn('Clasificación y mapa', () => { location.hash = '#/conocimiento'; })))),
         h('section.card.span', h('header', h('h3', 'Actividad reciente')), h('div.page-body', M.historyList(() => true, 80)))));
   }
@@ -3631,6 +3641,7 @@ window.M = window.M || {};
       render();
     });
     window.addEventListener('keydown', e => {
+      if (document.getElementById('gate')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); M.palette(); }
       else if (e.key === 'Escape' && route().id && !document.querySelector('dialog')) location.hash = '#/' + route().path;
     });
@@ -3641,6 +3652,267 @@ window.M = window.M || {};
 
   Object.assign(M, { render, renderDrawer, setTheme, isOn });
   start();
+})(window.M);
+</script>
+<script>
+/* mentis · cuenta en la nube: entrar, y tener los mismos datos en todos los equipos.
+   La clave de abajo es la pública del proyecto; lo que protege los datos son las reglas del servidor. */
+window.M = window.M || {};
+(function (M) {
+  'use strict';
+  const { h, store, files } = M;
+  const { btn, modal, confirmBox, toast } = M.ui;
+  const URL_ = 'https://sxzpfkhqmovtebvbeldi.supabase.co';
+  const APIKEY = 'sb_publishable_wIrRFESN9sJttjLVHGjPCw_n5vromxC';
+  const KEY = 'mentis.cloud', GUEST = 'mentis.guest', FEED = 'mentis.feed';
+
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+  const write = s => localStorage.setItem(KEY, JSON.stringify(s));
+  const patch = v => { const s = read(); if (s) write({ ...s, ...v }); };
+  const state = { note: '', timer: null, queue: Promise.resolve(), applying: false, asking: false, asked: false };
+  const say = note => { state.note = note; const el = document.querySelector('.cloud-status'); if (el) el.textContent = note; };
+
+  const MESSAGES = { invalid_credentials: 'El correo o la contraseña no coinciden.', email_not_confirmed: 'Falta confirmar tu correo: abre el enlace que te llegó.',
+    weak_password: 'La contraseña es muy débil: usa al menos 8 caracteres.', over_email_send_rate_limit: 'Se enviaron demasiados correos. Espera un rato e inténtalo otra vez.',
+    signup_disabled: 'Las cuentas nuevas están desactivadas.', validation_failed: 'Revisa el correo y la contraseña.', email_address_invalid: 'Ese correo no es válido.' };
+
+  async function call(path, { method = 'GET', body, headers = {}, token, raw } = {}) {
+    let res;
+    try {
+      res = await fetch(URL_ + path, { method, headers: { apikey: APIKEY, ...(token && { Authorization: 'Bearer ' + token }), ...(body && !raw && { 'Content-Type': 'application/json' }), ...headers }, body: body && (raw ? body : JSON.stringify(body)) });
+    } catch (e) { throw Object.assign(new Error('Sin conexión con el servidor.'), { offline: true }); }
+    if (!res.ok) {
+      let info = {};
+      try { info = await res.json(); } catch (e) { /* sin detalle */ }
+      throw Object.assign(new Error(MESSAGES[info.error_code || info.code] || 'El servidor respondió ' + res.status + '.'), { status: res.status });
+    }
+    return res;
+  }
+
+  const keep = (s, data) => ({ ...s, email: data.user?.email || s.email, uid: data.user?.id || s.uid, access: data.access_token, refresh: data.refresh_token, until: Date.now() + (data.expires_in - 60) * 1000 });
+
+  /** Llamada con la sesión; la renueva si hace falta. */
+  async function authed(path, opts = {}) {
+    let s = read();
+    if (!s) throw new Error('No has entrado.');
+    if (Date.now() > s.until) {
+      try {
+        const data = await (await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh } })).json();
+        s = keep(read(), data); write(s);
+      } catch (e) {
+        if (e.status === 400 || e.status === 401 || e.status === 403) { localStorage.removeItem(KEY); showGate('La sesión caducó. Entra otra vez.'); }
+        throw e;
+      }
+    }
+    return call(path, { ...opts, token: s.access });
+  }
+
+  const feedKeys = () => { try { const f = JSON.parse(localStorage.getItem(FEED)); return f && { write: f.write, read: f.read, since: f.since }; } catch (e) { return null; } };
+  const isEmpty = db => { const blank = M.emptyDb(); return Object.keys(M.TABLES).every(t => (db[t] || []).length <= (blank[t] || []).length); };
+
+  async function cloudFiles(uid) {
+    const names = [];
+    for (let offset = 0; ; offset += 1000) {
+      const page = await (await authed('/storage/v1/object/list/mentis', { method: 'POST', body: { prefix: uid, limit: 1000, offset } })).json();
+      names.push(...page.map(x => x.name));
+      if (page.length < 1000) return new Set(names);
+    }
+  }
+
+  /** Sube este equipo a la cuenta. Devuelve false si otro equipo guardó antes. */
+  async function push() {
+    const s = read(), db = store.db, changes = s.changes || 0;
+    say('Guardando en tu cuenta…');
+    const used = [...files.referenced(db)], there = await cloudFiles(s.uid), names = {};
+    for (const path of used) {
+      const f = await files.get(path);
+      if (!f) continue;
+      names[path] = f.name;
+      if (!there.has(path)) await authed('/storage/v1/object/mentis/' + s.uid + '/' + encodeURIComponent(path), { method: 'POST', body: f.blob, raw: true, headers: { 'Content-Type': f.blob.type, 'x-upsert': 'true' } });
+    }
+    const version = (s.version || 0) + 1;
+    const row = { user_id: s.uid, data: { db, names, feed: feedKeys() }, version, updated_at: new Date().toISOString() };
+    const headers = { Prefer: 'return=representation' };
+    let saved;
+    try {
+      saved = await (await authed(s.version ? '/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&version=eq.' + s.version + '&select=version' : '/rest/v1/mentis_datos?select=version',
+        { method: s.version ? 'PATCH' : 'POST', body: row, headers })).json();
+    } catch (e) { if (e.status === 409) return false; throw e; }
+    if (!saved.length) return false;
+    const now = read();
+    if (!now) return true;
+    const pending = (now.changes || 0) !== changes;
+    write({ ...now, version, dirty: pending });
+    // Lo que ya nadie usa se borra también de la cuenta, después de guardar
+    const gone = [...there].filter(p => !used.includes(p));
+    if (gone.length) await authed('/storage/v1/object/mentis', { method: 'DELETE', body: { prefixes: gone.map(p => s.uid + '/' + p) } });
+    if (pending) later();
+    return true;
+  }
+
+  /** Trae la cuenta a este equipo. */
+  async function pull() {
+    const s = read(), changes = s.changes || 0;
+    say('Trayendo tus datos…');
+    const [row] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=data,version')).json();
+    const db = M.validateAll(row.data.db);
+    db.demo = !!row.data.db.demo;
+    for (const path of files.referenced(db)) {
+      if (await files.get(path)) continue;
+      try {
+        const blob = await (await authed('/storage/v1/object/authenticated/mentis/' + s.uid + '/' + encodeURIComponent(path))).blob();
+        await files.set(path, { blob, name: row.data.names?.[path] || path });
+      } catch (e) { if (!e.status) throw e; }
+    }
+    if ((read().changes || 0) !== changes) return; // se editó mientras llegaba: lo verá la próxima vuelta
+    state.applying = true;
+    try {
+      if (row.data.feed) localStorage.setItem(FEED, JSON.stringify(row.data.feed)); else localStorage.removeItem(FEED);
+      store.replace(db);
+    } finally { state.applying = false; }
+    patch({ version: row.version, dirty: false });
+    await files.sweep(db);
+  }
+
+  /** Cuando no se puede saber cuál vale, decide la persona: nunca se pisa nada en silencio. */
+  function choose(title, text, options) {
+    if (state.asked || document.querySelector('dialog')) return say('Falta decidir qué datos usar: pulsa Sincronizar ahora.');
+    state.asked = true;
+    say('Falta decidir qué datos usar.');
+    modal(title, h('p', text), close => [
+      btn('Exportar copia', async () => {
+        const blob = new Blob([JSON.stringify(await M.backup.buildBackup())], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        h('a', { href: url, download: 'mentis-copia-' + M.today() + '.json' }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }),
+      ...options.map(([label, run, primary]) => btn(label, () => { close(); enqueue(run); }, primary ? { kind: 'primary' } : {}))
+    ]);
+  }
+
+  async function step() {
+    const s = read();
+    if (!s) return;
+    const [row] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=version')).json();
+    const useCloud = async () => { await pull(); done(); };
+    const useLocal = async () => { patch({ version: row ? row.version : 0 }); if (await push()) done(); else say('Otro equipo acaba de guardar: pulsa Sincronizar ahora.'); };
+    if (!s.version) { // primera vez en este navegador
+      if (row) {
+        if (store.db.demo || isEmpty(store.db)) return useCloud();
+        return choose('¿Qué datos usamos?', 'Tu cuenta ya tiene datos y este equipo también. El que no elijas se reemplaza.', [['Subir los de este equipo', useLocal], ['Usar los de mi cuenta', useCloud, true]]);
+      }
+      if (!store.db.demo) return useLocal();
+      return choose('Tu cuenta está nueva', 'Lo que ves ahora son datos de prueba. ¿Empiezas con mentis vacío?', [['Subir lo que veo', useLocal], ['Empezar vacío', async () => {
+        store.replace(M.emptyDb());
+        await files.sweep(store.db);
+        await useLocal();
+      }, true]]);
+    }
+    if (!row) { patch({ version: 0 }); if (await push()) done(); return; }
+    if (row.version > s.version) {
+      if (!s.dirty) { if (!document.querySelector('dialog')) await useCloud(); return; }
+      return choose('Se cambió en dos sitios', 'Hay cambios en este equipo y otros más nuevos en tu cuenta. ¿Con cuáles te quedas?', [['Quedarme con este equipo', useLocal], ['Usar los de mi cuenta', useCloud, true]]);
+    }
+    if (s.dirty && !(await push())) return say('Otro equipo acaba de guardar: pulsa Sincronizar ahora.');
+    done();
+  }
+  const done = () => { state.asked = false; say(read()?.dirty ? 'Hay cambios por guardar.' : 'Guardado en tu cuenta.'); };
+  // Las operaciones van en fila, nunca a la vez
+  function enqueue(run) {
+    state.queue = state.queue.then(run).catch(e => say(e.offline ? 'Sin conexión: se guardará cuando vuelva.' : e.message));
+    return state.queue;
+  }
+  const sync = () => enqueue(step);
+  function later() { clearTimeout(state.timer); state.timer = setTimeout(sync, 1500); }
+
+  function touch() {
+    const s = read();
+    if (!s || state.applying) return;
+    write({ ...s, dirty: true, changes: (s.changes || 0) + 1 });
+    later();
+  }
+
+  async function signIn(email, password) {
+    const data = await (await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })).json();
+    write(keep({ version: 0, dirty: false, changes: 0 }, data));
+    localStorage.removeItem(GUEST);
+    state.asked = false;
+    hideGate();
+    M.render();
+    await sync();
+  }
+
+  async function signOut() {
+    await sync();
+    const s = read();
+    const leave = async () => {
+      try { await authed('/auth/v1/logout?scope=local', { method: 'POST' }); } catch (e) { /* se cierra igual en este equipo */ }
+      // Primero se quita todo lo que envía datos fuera, y solo entonces se vacía este equipo
+      localStorage.removeItem(FEED);
+      localStorage.removeItem(KEY);
+      M.leaving = true;
+      store.replace(M.emptyDb());
+      await files.clear();
+      location.reload();
+    };
+    if (!s) return;
+    const safe = s.version && !s.dirty && state.note === 'Guardado en tu cuenta.';
+    confirmBox('Cerrar sesión', safe ? 'Tus datos quedan en tu cuenta y se quitan de este navegador.'
+      : 'Atención: hay cambios que no llegaron a tu cuenta y se perderán. Exporta antes una copia en «Copias de seguridad».', 'Cerrar sesión', leave);
+  }
+
+  function hideGate() {
+    document.getElementById('gate')?.remove();
+    for (const id of ['bar', 'main']) document.getElementById(id)?.removeAttribute('inert');
+  }
+
+  function showGate(note) {
+    if (document.getElementById('gate')) return;
+    const email = h('input', { id: 'gate-email', type: 'email', autocomplete: 'email', required: true, placeholder: 'Correo', 'aria-label': 'Correo' });
+    const password = h('input', { id: 'gate-pass', type: 'password', autocomplete: 'current-password', required: true, minLength: 8, placeholder: 'Contraseña (8 o más)', 'aria-label': 'Contraseña' });
+    const status = h('p.gate-status', { role: 'status' }, note || '');
+    const run = async work => {
+      if (!email.reportValidity() || !password.reportValidity()) return;
+      status.textContent = 'Un momento…';
+      try { await work(email.value.trim(), password.value); }
+      catch (e) { status.textContent = e.message; }
+    };
+    const form = h('form.gate-card', { onsubmit: e => { e.preventDefault(); run(signIn); } },
+      h('h1', 'mentis'), h('p', 'Entra para tener tus datos en todos tus equipos.'), email, password,
+      h('button.btn.primary', { type: 'submit' }, 'Entrar'),
+      btn('Crear cuenta', () => run(async (mail, pass) => {
+        const data = await (await call('/auth/v1/signup', { method: 'POST', body: { email: mail, password: pass } })).json();
+        if (data.access_token) return signIn(mail, pass);
+        status.textContent = 'Te enviamos un correo para confirmar. Ábrelo, vuelve aquí y pulsa Entrar. Si ya tenías cuenta, usa esa contraseña.';
+      })),
+      h('button.gate-skip', { type: 'button', onclick: () => { localStorage.setItem(GUEST, '1'); hideGate(); } }, 'Usar sin cuenta, solo en este navegador'),
+      status);
+    for (const id of ['bar', 'main']) document.getElementById(id)?.setAttribute('inert', '');
+    document.body.append(h('div', { id: 'gate' }, form));
+    email.focus();
+  }
+
+  function card() {
+    const s = read();
+    return h('section.card', h('header', h('h3', 'Cuenta')), h('div.pad', s ? [
+      h('p', 'Has entrado como ', h('strong', s.email), '.'),
+      h('p.cloud-status', { role: 'status' }, state.note),
+      h('div.actions', btn('Sincronizar ahora', () => { state.asked = false; sync(); }), btn('Cerrar sesión', signOut))
+    ] : [
+      h('p.muted', 'Entra para tener tus datos en todos tus equipos.'),
+      h('div.actions', btn('Iniciar sesión', () => showGate(), { kind: 'primary' }))
+    ]));
+  }
+
+  M.cloud = { card, touch, signedIn: () => !!read() };
+  store.listeners.push(touch);
+  window.addEventListener('focus', sync);
+  window.addEventListener('online', sync);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  setInterval(() => { if (!document.hidden) sync(); }, 60000);
+  if (read()) sync();
+  else if (location.protocol !== 'file:' && !localStorage.getItem(GUEST)) showGate();
+  if (location.hash.startsWith('#/ajustes')) M.render();
 })(window.M);
 </script>
 </body>
