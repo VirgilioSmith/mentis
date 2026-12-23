@@ -218,6 +218,10 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .palette li{cursor:pointer}
 .palette li.on,.palette li:hover{background:var(--surface-3)}
 .palette li.none{color:var(--mute);justify-content:center;cursor:default}
+.palette li.head{font-size:11px;font-weight:700;color:var(--mute);cursor:default;background:none}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick>button{padding:4px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:600}
+.quick>button:hover{background:var(--surface-3)}
 #toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:100;align-items:center}
 .toast{background:var(--obsidian);color:#F5F5F5;padding:8px 14px;border-radius:10px;font-weight:600;box-shadow:var(--shadow-lg)}
 .toast.neg{background:#9f1239}
@@ -1513,11 +1517,13 @@ window.M = window.M || {};
   function logSession(nodeId, preset = {}) {
     const rec = nodeId ? store.record(nodeId) : null;
     const studyable = store.all('nodes').filter(n => ['book', 'course', 'research', 'certification', 'document', 'case'].includes(n.kind)).map(n => [n.id, n.title]);
+    const manual = rec?.kind === 'course' && !store.all('lessons').some(l => l.course_id === rec.id);
     formModal('Registrar sesión de estudio', [
       ...(nodeId ? [] : [{ k: 'node_id', label: 'Sobre', type: 'select', options: studyable, wide: true }]),
       { k: 'on_date', label: 'Fecha', type: 'date', req: true, def: today(), max: today() },
       { k: 'minutes', label: 'Minutos', type: 'number', req: true, min: 1, max: 1440 },
       ...(rec?.kind === 'book' ? [{ k: 'page', label: 'Voy por la página', type: 'number', min: 0, max: rec.total_pages, def: rec.current_page }] : []),
+      ...(manual ? [{ k: 'progress', label: 'Voy por el % del curso', type: 'number', min: 0, max: 100, def: rec.progress }] : []),
       { k: 'note', label: 'Nota', type: 'textarea' }
     ], preset, v => {
       if (v.on_date > today()) throw new M.StoreError('Una sesión no puede tener fecha futura');
@@ -1526,6 +1532,7 @@ window.M = window.M || {};
       const pages = v.page != null ? Math.max(0, v.page - (rec.current_page || 0)) : null;
       ops.push(add('sessions', { node_id: node, on_date: v.on_date, minutes: v.minutes, pages, note: v.note }));
       if (v.page != null && v.page !== rec.current_page) ops.push(upd('books', { id: node, current_page: v.page }));
+      if (manual && v.progress != null && v.progress !== rec.progress) ops.push(upd('courses', { id: node, progress: v.progress }));
       const n = node && store.record(node);
       if (n?.kind === 'book' && n.status === 'pendiente') ops.push(upd('books', { id: node, status: 'leyendo', started_on: n.started_on || v.on_date }));
       if (n?.kind === 'course' && n.status === 'pendiente') ops.push(upd('courses', { id: node, status: 'en_curso', started_on: n.started_on || v.on_date }));
@@ -1533,6 +1540,9 @@ window.M = window.M || {};
       if (n?.kind === 'document' && n.study_status === 'pendiente') ops.push(upd('documents', { id: node, study_status: 'aprendiendo' }));
       store.apply(ops);
     });
+    const minutes = document.getElementById('f-minutes');
+    minutes.after(h('span.quick', [15, 30, 45, 60].map(m => h('button', { type: 'button', onclick: () => { minutes.value = m; } }, m + ' min'))));
+    minutes.focus();
   }
 
   /** Qué cambió en un documento y cuándo toca volver a revisarlo. */
@@ -2285,7 +2295,7 @@ window.M = window.M || {};
       h('a', { href: link(rec) },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
         h('b', rec.title),
-        h('span.nf-by', by || (rec.kind === 'case' ? rec.lessons : kind.one))),
+        (by || rec.kind === 'case' || topic(rec) !== kind.one) && h('span.nf-by', by || (rec.kind === 'case' ? rec.lessons : kind.one))),
       h('div.nf-info', line && h('span', line), note && (warn ? badge(note, 'warn') : h('span', note))),
       (ratio != null || button) && h('div.nf-foot',
         ratio == null ? h('span.grow') : [watch(ratio), h('em', Math.round(100 * Math.min(1, ratio)) + '%')],
@@ -2330,7 +2340,9 @@ window.M = window.M || {};
         h('p', [byOf(rec), detail(i), idleText(i)].filter(Boolean).join(' · ')),
         i.ratio == null ? null : h('div.bb-progress', watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
         h('div.bb-actions', h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')))]
-        : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Empieza un libro o un curso y aparecerá aquí.'), h('div.bb-actions', h('a.bb-main', { href: '#/libros' }, 'Ir a la biblioteca')))]));
+        : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Añade un libro o un curso, o empieza uno pendiente, y aparecerá aquí.'), h('div.bb-actions',
+          h('button.bb-main', { type: 'button', onclick: () => M.editRecord('book', null) }, '+  Libro'),
+          h('button.bb-alt', { type: 'button', onclick: () => M.editRecord('course', null) }, '+  Curso')))]));
       dots.replaceChildren(...(featured.length > 1 ? featured.map((f, k) => h('button' + (k === slide ? '.on' : ''), { type: 'button', 'aria-label': 'Ver ' + f.rec.title, onclick: () => { slide = k; paint(); } })) : []));
     };
     if (slide >= featured.length) slide = 0;
@@ -2375,6 +2387,12 @@ window.M = window.M || {};
     return [...groups.values()];
   }
 
+  function starter(rec) {
+    const start = () => M.ui.attempt(() => store.apply([{ t: KINDS[rec.kind].table, op: 'update',
+      row: { id: rec.id, status: rec.kind === 'book' ? 'leyendo' : 'en_curso', started_on: rec.started_on || today() } }]), 'En marcha');
+    return card({ rec, note: 'Pendiente', button: h('button.nf-btn', { type: 'button', onclick: start }, 'Empezar') });
+  }
+
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
     const goals = db.goals.filter(g => g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
@@ -2393,6 +2411,7 @@ window.M = window.M || {};
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
       billboard(recent.slice(0, 5), alerts),
       row('Seguir aprendiendo', recent.map(fromItem)),
+      active.length ? null : row('Para empezar', ['book', 'course'].flatMap(k => store.records(k)).filter(x => x.status === 'pendiente').map(starter)),
       row('Novedades', M.newsList().map(n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n }))),
       row('Recomendado por lo que estás aprendiendo', suggested.map(x => card({ rec: x.rec, note: x.why }))),
       row('Por actualizar', review.map(fromItem)));
@@ -2653,13 +2672,18 @@ window.M = window.M || {};
     const dlg = h('dialog.modal.palette', h('div.palette-input', icon('search'), input), list);
     const close = () => { dlg.close(); dlg.remove(); };
     const go = n => { close(); open(n.id); };
+    const recent = () => {
+      const ids = [...store.all('sessions')].sort((a, b) => b.on_date.localeCompare(a.on_date)).map(x => x.node_id);
+      const nodes = [...store.all('nodes')].filter(n => n.kind !== 'author' && n.kind !== 'route').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+      return [...new Set([...ids, ...nodes.map(n => n.id)])].map(id => id && store.get('nodes', id)).filter(Boolean).slice(0, 6);
+    };
     const draw = () => {
-      list.replaceChildren(...results.map((n, i) => h('li' + (i === at ? '.on' : ''), { role: 'option', 'aria-selected': String(i === at), onclick: () => go(n) },
+      list.replaceChildren(...(!input.value && results.length ? [h('li.head', { role: 'presentation' }, 'Recientes')] : []), ...results.map((n, i) => h('li' + (i === at ? '.on' : ''), { role: 'option', 'aria-selected': String(i === at), onclick: () => go(n) },
         icon(KINDS[n.kind].icon, 16), h('span.grow', n.title), h('small.muted', KINDS[n.kind].one))),
         ...(!results.length ? [h('li.none', input.value ? 'Sin resultados' : 'Escribe para buscar en todo tu conocimiento')] : []));
       list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
     };
-    input.addEventListener('input', () => { results = search(input.value); at = 0; draw(); });
+    input.addEventListener('input', () => { results = input.value.trim() ? search(input.value) : recent(); at = 0; draw(); });
     input.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(0, Math.min(results.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))); draw(); }
       if (e.key === 'Enter' && results[at]) go(results[at]);
@@ -2668,6 +2692,7 @@ window.M = window.M || {};
     dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
     document.body.append(dlg);
     dlg.showModal();
+    results = recent();
     draw();
     input.focus();
   }
