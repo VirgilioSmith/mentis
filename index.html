@@ -495,10 +495,11 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .nf-foot{display:flex;align-items:center;gap:10px;min-height:32px}
 .nf-foot .watch{flex:1;height:6px;background:var(--surface)}
 .nf-foot em{font-style:normal;font-size:11px;font-weight:700;min-width:30px}
-.nf-card.pic{position:relative;overflow:hidden;padding-left:122px;flex-basis:340px;max-width:340px}
-.nf-pic{position:absolute;left:0;top:0;bottom:0;width:106px;overflow:hidden}
+.nf-card.pic{position:relative;overflow:hidden;padding-left:144px;flex-basis:360px;max-width:360px}
+.nf-pic{position:absolute;left:0;top:0;bottom:0;width:128px;overflow:hidden}
 .nf-pic .cover{width:100%;height:100%;aspect-ratio:auto;border-radius:0}
 .nf-pic .cover-title{display:none}
+.nf-pic .cover>svg,.bb-cover .cover>svg{display:block;color:var(--c)}
 .nf-add,.nf-btn{flex:none;height:32px;border:0;border-radius:11px;font-weight:700;font-size:12px}
 .nf-add{width:32px;display:grid;place-items:center;background:var(--solid);color:var(--on-solid)}
 .nf-btn{padding:0 14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
@@ -667,7 +668,7 @@ window.M = window.M || {};
   const TABLES = {
     taxonomy: { name: { r: true, max: 120 }, level: { r: true, n: [1, 4] }, parent_id: { fk: 'taxonomy' } },
     nodes: { kind: { r: true, e: KINDS }, title: { r: true, max: 400 }, disambiguator: {}, topic_id: { fk: 'taxonomy' }, tags: {} },
-    books: { status: { r: true, e: E.bookStatus }, total_pages: { n: [1, 100000] }, current_page: { n: [0, 100000] }, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, impact: { n: [1, 5] }, reflection: {}, cover_path: {} },
+    books: { isbn: { max: 13 }, status: { r: true, e: E.bookStatus }, total_pages: { n: [1, 100000] }, current_page: { n: [0, 100000] }, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, impact: { n: [1, 5] }, reflection: {}, cover_path: {} },
     book_reads: { book_id: nodeFk, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, notes: {} },
     quotes: { node_id: nodeFk, body: { r: true }, locator: {}, comment: {} },
     courses: { cover_path: {}, institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, progress: { n: [0, 100] }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
@@ -1621,6 +1622,7 @@ window.M = window.M || {};
       authors: true,
       fields: () => [
         { k: 'status', label: 'Estado', type: 'select', options: E.bookStatus, req: true },
+        { k: 'isbn', label: 'ISBN', hint: 'Está junto al código de barras; con él aparece la portada (se pide a Google Books)' },
         { k: 'total_pages', label: 'Páginas', type: 'number', min: 1 },
         { k: 'current_page', label: 'Página actual', type: 'number', min: 0 },
         { k: 'started_on', label: 'Inicio', type: 'date' },
@@ -1632,6 +1634,10 @@ window.M = window.M || {};
       ],
       normalize(d) {
         d.current_page = d.current_page || 0;
+        if (d.isbn) {
+          d.isbn = String(d.isbn).replace(/[\s-]/g, '').toUpperCase();
+          if (!/^(\d{13}|\d{9}[\dX])$/.test(d.isbn)) throw new M.StoreError('El ISBN tiene 10 o 13 cifras');
+        }
         if (d.status === 'leyendo' && !d.started_on) d.started_on = today();
         if (d.status === 'terminado') { d.finished_on = d.finished_on || today(); if (d.total_pages) d.current_page = d.total_pages; }
         else d.finished_on = null;
@@ -1937,6 +1943,14 @@ window.M = window.M || {};
 
   function cover(rec) {
     const box = h('span.cover.' + M.ui.tone(rec.topic_id), icon(KINDS[rec.kind].icon, 26), h('span.cover-title', rec.title));
+    if (!rec.cover_path && rec.isbn) {
+      // Portada de Google Books por ISBN. Si no la tiene, responde una imagen de relleno de 128 × 170: se ignora
+      const img = h('img', { alt: rec.title, referrerpolicy: 'no-referrer' });
+      const none = () => { box.closest('.nf-card')?.classList.remove('pic'); box.closest('.nf-pic')?.remove(); };
+      img.addEventListener('load', () => { if (img.naturalWidth === 128 && img.naturalHeight === 170) none(); else box.replaceChildren(img); });
+      img.addEventListener('error', none);
+      img.src = 'https://books.google.com/books/content?vid=ISBN:' + encodeURIComponent(rec.isbn) + '&printsec=frontcover&img=1&zoom=1';
+    }
     if (rec.cover_path) {
       const show = url => box.replaceChildren(h('img', { src: url, alt: rec.title }));
       if (coverCache.has(rec.cover_path)) show(coverCache.get(rec.cover_path));
@@ -2303,8 +2317,8 @@ window.M = window.M || {};
   /** La tarjeta de siempre: color del tema, qué falta, avance y su acción. */
   function card({ rec, line, note, warn, ratio, button, flag }) {
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
-    return h('li.nf-card.' + tone(rec.topic_id) + (rec.cover_path ? '.pic' : ''),
-      rec.cover_path && h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)),
+    return h('li.nf-card.' + tone(rec.topic_id) + (rec.cover_path || rec.isbn ? '.pic' : ''),
+      (rec.cover_path || rec.isbn) && h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)),
       h('a', { href: link(rec) },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
         h('b', rec.title),
@@ -2376,7 +2390,7 @@ window.M = window.M || {};
     const paint = () => {
       const i = featured[slide], rec = i && i.rec, why = i && i.why;
       stage.className = 'bb-stage ' + (rec ? tone(rec.topic_id) : 'tn');
-      stage.replaceChildren(...(rec ? [rec.cover_path ? h('div.bb-cover', M.cover(rec)) : h('div.bb-mark', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 130)), h('div.bb-text',
+      stage.replaceChildren(...(rec ? [rec.cover_path || rec.isbn ? h('div.bb-cover', M.cover(rec)) : h('div.bb-mark', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 130)), h('div.bb-text',
         h('small', (why ? 'Recomendado para ti · ' : 'Continuar aprendiendo · ') + topic(rec)),
         h('h2', rec.title),
         h('p', (why ? [byOf(rec) || KINDS[rec.kind].one, why] : [byOf(rec), detail(i), idleText(i)]).filter(Boolean).join(' · ')),
