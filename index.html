@@ -140,9 +140,6 @@ li.plan-slot{padding:8px 10px;border-radius:12px;background:var(--bg)}
 .field input.switch:checked{background:var(--ink)}
 .field input.switch:checked::after{transform:translateX(18px)}
 .field input.switch:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.today-row>header{display:flex;align-items:baseline;gap:12px}
-ul.today-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,320px));gap:10px;margin:0;padding:0 6px;list-style:none}
-.today-slots li.plan-slot{background:var(--surface);box-shadow:var(--shadow);padding:12px 14px;gap:6px}
 .plan-row{display:flex;gap:7px;align-items:flex-start;min-width:0}
 .plan-row>input{margin:1px 0 0;width:15px;height:15px;flex:none;cursor:pointer}
 .plan-row>input:disabled{opacity:.35;cursor:default}
@@ -2747,16 +2744,6 @@ window.M = window.M || {};
     return box;
   }
 
-  /** Lo de hoy, por hora, con su check. */
-  function todayRow(t) {
-    const slots = M.planOn(t);
-    if (!slots.length) return null;
-    const all = slots.flatMap(x => x.courses), made = all.filter(c => store.all('sessions').some(s => s.node_id === c.id && s.on_date === t)).length;
-    return h('section.flix-row.today-row', { 'aria-label': 'Hoy' },
-      h('header', h('h2', 'Hoy'), h('span.muted', made + ' de ' + all.length + ' hechos'), h('a.muted', { href: '#/cronograma' }, 'Ver la semana')),
-      h('ul.today-slots', slots.map(x => M.planCard(x, t))));
-  }
-
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
     const goals = db.goals.filter(g => g.metric !== 'ensenanzas' && g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
@@ -2767,12 +2754,12 @@ window.M = window.M || {};
     const recent = [...active].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
     const alerts = [
       behind ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
-      late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null];
+      late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null,
+      ...M.planOn(t).map(x => h('a.bb-chip', { href: '#/cronograma', title: x.courses.map(c => c.title).join('\n') }, x.start_time + ' · ' + (x.courses[0].title.length > 24 ? x.courses[0].title.slice(0, 23).trim() + '…' : x.courses[0].title) + (x.courses.length > 1 ? ' +' + (x.courses.length - 1) : '')))];
 
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
       billboard(recent.slice(0, 5), alerts),
-      todayRow(t),
       row('Seguir aprendiendo', recent, fromItem),
       row('Novedades', M.newsList(), n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n })));
   }
@@ -2884,7 +2871,6 @@ window.M = window.M || {};
     return [...slots.values()].sort((a, b) => a.start_time.localeCompare(b.start_time));
   }
   M.planOn = planOn;
-  M.planCard = (x, date) => planCard(x, date);
   const studiedOn = (id, date) => store.all('sessions').filter(s => s.node_id === id && s.on_date === date);
   /** Marcar guarda el tiempo como sesión (la franja se reparte entre sus cursos); desmarcar la quita. */
   function toggleStudied(c, date, minutes) {
