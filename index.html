@@ -89,6 +89,8 @@ textarea{height:auto;resize:vertical}
 .pick-chips{display:flex;flex-wrap:wrap;gap:6px}
 .pick-chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:12px;cursor:pointer}
 .tools select{width:auto;max-width:220px;min-width:120px;flex:none}
+.add-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.add-kinds .btn{justify-content:flex-start;gap:10px;height:44px}
 .stats-view{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .stats-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 .stats-table th,.stats-table td{padding:9px 4px;text-align:center;border-bottom:1px solid var(--line)}
@@ -1735,10 +1737,10 @@ window.M = window.M || {};
 
     course: {
       distinct: 'institution',
-      fields: () => [
+      fields: rec => [
         { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true },
         { k: 'institution', label: 'Institución' },
-        { k: 'progress', label: 'Progreso %', type: 'number', min: 0, max: 100, hint: 'Se calcula solo si hay lecciones' },
+        ...(store.all('lessons').some(l => l.course_id === rec.id) ? [] : [{ k: 'progress', label: 'Progreso %', type: 'number', min: 0, max: 100 }]),
         { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
         { k: 'platform', label: 'Plataforma', more: true },
         { k: 'instructor', label: 'Instructor', more: true },
@@ -1748,7 +1750,7 @@ window.M = window.M || {};
         { k: 'notes', label: 'Apuntes', type: 'textarea', rows: 5, more: true }
       ],
       normalize(d) {
-        d.progress = d.progress || 0;
+        if ('progress' in d) d.progress = d.progress || 0;
         if (d.status === 'en_curso' && !d.started_on) d.started_on = today();
         if (d.status === 'completado') { d.finished_on = d.finished_on || today(); d.progress = 100; }
         else d.finished_on = null;
@@ -2158,7 +2160,13 @@ window.M = window.M || {};
     const v = r.kind === 'case' || r.kind === 'document' ? r.study_status : r.status;
     return { leyendo: 'curso', en_curso: 'curso', aprendiendo: 'curso', pendiente: 'pendiente', terminado: 'hecho', completado: 'hecho', aprendido: 'hecho' }[v] || '';
   }
-  const byWho = r => M.authorNames(r) || r.institution || r.issuer || r.source || r.industry || '';
+  const byWho = r => M.authorNames(r) || r.institution || r.issuer || r.source || E.caseSubject[r.subject] || '';
+
+  /** Primero se elige qué es; después, su formulario de siempre. */
+  function addAny() {
+    const close = M.ui.modal('¿Qué vas a añadir?', h('div.add-kinds', ALL_KINDS.map(k => h('button.btn', { type: 'button',
+      onclick: () => { close(); M.editRecord(k, null, {}, id => { location.hash = '#/todo/' + id; }); } }, icon(KINDS[k].icon, 18), KINDS[k].one))));
+  }
 
   function allPage() {
     const s = allState;
@@ -2198,7 +2206,8 @@ window.M = window.M || {};
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar toda la biblioteca', value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
           pick('status', 'Estado', Object.entries(STATES).map(([k, v]) => [k, v[0]])),
           pick('area', 'Clasificación', areas.map(a => [a.id, a.name])),
-          btn('Estadísticas', () => statsDialog('all')))),
+          btn('Estadísticas', () => statsDialog('all')),
+          btn('Añadir', addAny, { kind: 'primary', icon: 'plus' }))),
       bar,
       h('section.card.fill', body));
   }
@@ -2831,7 +2840,7 @@ window.M = window.M || {};
     return h('div.page',
       h('header.page-head', h('h1', icon('calendar', 20), 'Cronograma'),
         h('div.tools', tabs([['horario', 'Horario'], ['calendario', 'Calendario'], ['objetivos', 'Objetivos']], view, v => { view = v; M.render(); }),
-          btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
+          view !== 'objetivos' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
       body);
   }
 
