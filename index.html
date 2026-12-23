@@ -169,6 +169,11 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .drawer-id h2{font-size:18px;line-height:1.3;margin:2px 0 6px}
 .drawer-actions{display:flex;gap:6px;align-items:center;flex:none}
 .drawer>.tabs{margin:0 16px;align-self:flex-start}
+.drawer-state{display:flex;align-items:center;gap:10px;margin:0 16px 10px}
+.drawer-state>span{font-size:11px;font-weight:700;color:var(--mute)}
+.cover>svg{display:none}
+.drawer-id .cover>svg{display:block;color:var(--c)}
+.stats.pick .stat.zero:not(.on){opacity:.5}
 .drawer-body{flex:1;overflow:auto;padding:12px 16px 18px;display:flex;flex-direction:column;gap:12px}
 .drawer-body>*{flex:none}
 .block{border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -1626,7 +1631,7 @@ window.M = window.M || {};
           upd('books', { id: rec.id, status: 'leyendo', current_page: 0, started_on: today(), finished_on: null })]), 'Relectura iniciada'));
         return rec.status === 'terminado' ? [btn('Releer', reread)] : [];
       },
-      summary: rec => [facts([['Autor', authorNames(rec)], ['Estado', E.bookStatus[rec.status]], ['Progreso', rec.total_pages ? progress(rec.current_page / rec.total_pages) : null], ['Páginas', rec.total_pages && rec.current_page + ' de ' + rec.total_pages], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Valoración', rec.rating && stars(rec.rating)], ['Impacto', rec.impact && stars(rec.impact)]]), prose('Reflexión personal', rec.reflection)],
+      summary: rec => [facts([['Autor', authorNames(rec)], ['Progreso', rec.total_pages ? progress(rec.current_page / rec.total_pages) : null], ['Páginas', rec.total_pages && rec.current_page + ' de ' + rec.total_pages], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Valoración', rec.rating && stars(rec.rating)], ['Impacto', rec.impact && stars(rec.impact)]]), prose('Reflexión personal', rec.reflection)],
       work: rec => {
         const reads = store.all('book_reads').filter(r => r.book_id === rec.id).sort((a, b) => String(b.finished_on).localeCompare(String(a.finished_on)));
         return [sessionList(rec.id), quoteList(rec.id), reads.length && h('section.block', h('header', h('h3', 'Lecturas anteriores')), recordRows(reads, r => h('li', h('b', fdate(r.started_on) + ' – ' + fdate(r.finished_on)), stars(r.rating), h('span.grow.muted', r.notes || ''), removeRow('book_reads', r, 'lectura'))))];
@@ -1663,7 +1668,7 @@ window.M = window.M || {};
         { label: 'Duración', width: '90px', num: true, get: r => r.duration_hours != null ? num(r.duration_hours) + ' h' : '—', sort: r => r.duration_hours || 0 },
         { label: 'Finalizado', width: '115px', get: r => fdate(r.finished_on), sort: r => r.finished_on || '' }
       ],
-      summary: rec => [facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Estado', E.courseStatus[rec.status]], ['Progreso', progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes)],
+      summary: rec => [facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes)],
       work: rec => {
         const lessons = store.all('lessons').filter(l => l.course_id === rec.id).sort((a, b) => a.position - b.position);
         const modules = [...new Set(lessons.map(l => l.module || 'Sin módulo'))];
@@ -1910,7 +1915,7 @@ window.M = window.M || {};
   const coverCache = new Map();
 
   function cover(rec) {
-    const box = h('span.cover.' + M.ui.tone(rec.topic_id), h('span.cover-title', rec.title));
+    const box = h('span.cover.' + M.ui.tone(rec.topic_id), icon(KINDS[rec.kind].icon, 26), h('span.cover-title', rec.title));
     if (rec.cover_path) {
       const show = url => box.replaceChildren(h('img', { src: url, alt: rec.title }));
       if (coverCache.has(rec.cover_path)) show(coverCache.get(rec.cover_path));
@@ -1950,7 +1955,7 @@ window.M = window.M || {};
 
   M.statTiles = statTiles;
   function statTiles(items, selected, pick) {
-    return h('div.stats.pick', items.map(([label, value], i) => h('button.stat.t' + (i % 4) + (selected === i ? '.on' : ''),
+    return h('div.stats.pick', items.map(([label, value], i) => h('button.stat.t' + (i % 4) + (selected === i ? '.on' : '') + (value === 0 ? '.zero' : ''),
       { type: 'button', 'aria-pressed': String(selected === i), title: selected === i ? 'Quitar filtro' : 'Ver solo: ' + label, onclick: () => pick(selected === i ? null : i) },
       h('span', label), h('b', String(value)))));
   }
@@ -2072,6 +2077,25 @@ window.M = window.M || {};
     return h('section.block', h('header', h('h3', 'Histórico de cambios')), historyList(e => ids.has(e.row_id)));
   }
 
+  /** Cambia el estado desde la ficha. Entrar o salir de «terminado» pide confirmación porque toca avance y fecha. */
+  function stateSwitch(rec) {
+    const options = { book: E.bookStatus, course: E.courseStatus }[rec.kind];
+    if (!options) return null;
+    const table_ = KINDS[rec.kind].table, end = rec.kind === 'book' ? 'terminado' : 'completado';
+    const set = status => {
+      if (status === rec.status) return;
+      const d = { ...rec, status };
+      SPECS[rec.kind].normalize(d);
+      const row = { id: rec.id, status, started_on: d.started_on || null, finished_on: d.finished_on || null,
+        ...(rec.kind === 'book' ? { current_page: d.current_page } : { progress: d.progress }) };
+      const apply = () => attempt(() => store.apply([{ t: table_, op: 'update', row }]), 'Estado: ' + options[status]);
+      if (status === end) M.ui.confirmBox('Marcar como ' + options[end].toLowerCase(), 'El avance pasa al 100% y se guarda la fecha de hoy.', 'Marcar', apply);
+      else if (rec.status === end) M.ui.confirmBox('Cambiar a ' + options[status].toLowerCase(), 'Se quitará la fecha de finalización. El avance se conserva.', 'Cambiar', apply);
+      else apply();
+    };
+    return h('div.drawer-state', h('span', 'Estado'), tabs(Object.entries(options), rec.status, set));
+  }
+
   /* ── Ficha lateral ── */
   let tab = 'ficha', tabFor = null;
   function drawer(id, close) {
@@ -2091,6 +2115,7 @@ window.M = window.M || {};
           rec.tags.length ? h('div.tags', rec.tags.map(t => h('a.tag', { href: '#/conocimiento', onclick: () => M.exploreTag(t) }, '#' + t))) : null)),
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
           iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), iconBtn('x', 'Cerrar', close))),
+      stateSwitch(rec),
       tabs([['ficha', 'Ficha'], ...(work.length ? [['seguimiento', 'Seguimiento']] : []), ['conexiones', 'Conexiones · ' + store.linksOf(id).length], ['historico', 'Histórico']], tab, t => { tab = t; M.renderDrawer(); }),
       h('div.drawer-body', content));
   }
