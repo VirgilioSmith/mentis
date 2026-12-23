@@ -1153,8 +1153,10 @@ window.M = window.M || {};
   function modal(title, body, actions, opts = {}) {
     const dlg = h('dialog.modal' + (opts.wide ? '.wide' : ''));
     const close = () => { dlg.close(); dlg.remove(); };
-    dlg.append(h('header', h('h2', title), iconBtn('x', 'Cerrar', close)), h('div.modal-body', body), actions ? h('footer', actions(close)) : '');
-    dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+    // Cerrar sin guardar: si hay algo escrito, pregunta antes de perderlo
+    const dismiss = () => opts.guard?.() ? confirmBox('Descartar lo escrito', 'Lo que escribiste no se ha guardado.', 'Descartar', close) : close();
+    dlg.append(h('header', h('h2', title), iconBtn('x', 'Cerrar', dismiss)), h('div.modal-body', body), actions ? h('footer', actions(dismiss)) : '');
+    dlg.addEventListener('cancel', e => { e.preventDefault(); dismiss(); });
     document.body.append(dlg);
     dlg.showModal();
     return close;
@@ -1200,7 +1202,8 @@ window.M = window.M || {};
   /** Diálogo con formulario. onsave puede ser async; si lanza, el diálogo permanece abierto. */
   function formModal(title, fields, values, onsave, opts = {}) {
     const f = form(fields, values);
-    let busy = false, close;
+    let busy = false, dirty = false, close;
+    for (const type of ['input', 'change']) f.el.addEventListener(type, () => { dirty = true; });
     const submit = async () => {
       if (busy) return;
       busy = true;
@@ -1210,7 +1213,7 @@ window.M = window.M || {};
     };
     f.el.addEventListener('submit', e => { e.preventDefault(); submit(); });
     f.el.append(h('button', { type: 'submit', hidden: true }));
-    close = modal(title, f.el, c => [btn('Cancelar', c), btn(opts.save || 'Guardar', submit, { kind: 'primary' })], { wide: fields.length > 6 });
+    close = modal(title, f.el, c => [btn('Cancelar', c), btn(opts.save || 'Guardar', submit, { kind: 'primary' })], { wide: fields.length > 6, guard: () => dirty });
     f.el.querySelector('input,select,textarea')?.focus();
   }
 
@@ -1540,7 +1543,7 @@ window.M = window.M || {};
       store.apply(ops);
     });
     const minutes = document.getElementById('f-minutes');
-    minutes.after(h('span.quick', [15, 30, 45, 60].map(m => h('button', { type: 'button', onclick: () => { minutes.value = m; } }, m + ' min'))));
+    minutes.after(h('span.quick', [15, 30, 45, 60].map(m => h('button', { type: 'button', onclick: () => { minutes.value = m; minutes.dispatchEvent(new Event('input', { bubbles: true })); } }, m + ' min'))));
     minutes.focus();
   }
 
