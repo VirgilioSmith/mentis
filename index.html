@@ -1838,7 +1838,7 @@ window.M = window.M || {};
       columns: () => [
         { label: 'Curso', get: r => h('b', r.title), sort: r => r.title },
         { label: 'Etapa', width: '110px', get: r => stageName(r.id) || '—', sort: r => stageName(r.id) || 'zz' },
-        { label: 'Institución', get: r => r.institution },
+        { label: 'Institución o plataforma', get: r => r.institution || r.platform },
         { label: 'Disciplina', get: topicName },
         { label: 'Estado', width: '115px', get: r => badge(E.courseStatus[r.status], tone[r.status]), sort: r => r.status },
         { label: 'Progreso', width: '150px', get: r => progress(metrics.courseProgress(store.db, r) / 100), sort: r => metrics.courseProgress(store.db, r) },
@@ -2242,13 +2242,22 @@ window.M = window.M || {};
     const v = r.kind === 'case' || r.kind === 'document' ? r.study_status : r.status;
     return { leyendo: 'curso', en_curso: 'curso', aprendiendo: 'curso', pendiente: 'pendiente', terminado: 'hecho', completado: 'hecho', aprendido: 'hecho' }[v] || '';
   }
-  const byWho = r => M.authorNames(r) || r.institution || r.issuer || r.source || E.caseSubject[r.subject] || '';
+  const byWho = r => M.authorNames(r) || r.institution || r.platform || r.issuer || r.source || E.caseSubject[r.subject] || '';
 
   /** Primero se elige qué es; después, su formulario de siempre. */
   function addAny() {
     const close = M.ui.modal('¿Qué vas a añadir?', h('div.add-kinds', ALL_KINDS.map(k => h('button.btn', { type: 'button',
       onclick: () => { close(); M.editRecord(k, null, {}, id => { location.hash = '#/todo/' + id; }); } }, icon(KINDS[k].icon, 18), KINDS[k].one))));
   }
+
+  /** Un clic abre la ficha con el formulario encima: se cambia y se guarda; al cerrar queda la ficha. */
+  M.openEdit = (path, r) => {
+    const hash = '#/' + path + '/' + r.id, edit = () => M.editRecord(r.kind, r.id);
+    if (location.hash === hash) return edit();
+    // Después del cambio de página, que cierra los formularios abiertos
+    window.addEventListener('hashchange', edit, { once: true });
+    location.hash = hash;
+  };
 
   function allPage() {
     const s = allState;
@@ -2272,7 +2281,7 @@ window.M = window.M || {};
         { label: 'Autor o entidad', get: r => byWho(r) || '—', sort: byWho },
         { label: 'Disciplina', get: r => M.topicName(r), sort: r => M.topicName(r) },
         { label: 'Estado', width: '120px', get: r => STATES[stateOf(r)] ? badge(...STATES[stateOf(r)]) : '—', sort: r => order[stateOf(r)] }
-      ], rows, r => { location.hash = '#/todo/' + r.id; }, 'Sin coincidencias'));
+      ], rows, r => M.openEdit('todo', r), 'Sin coincidencias'));
     };
     draw();
 
@@ -2302,7 +2311,8 @@ window.M = window.M || {};
     if (s.tile != null && !tiles[s.tile]) s.tile = null;
     const body = h('div.page-body');
     const bar = h('div.tilebar');
-    const open = r => { location.hash = '#/' + meta.route + '/' + r.id; };
+    // Recién creado (sin tipo): solo la ficha. Al hacer clic en la lista: la ficha con el formulario
+    const open = r => r.kind ? M.openEdit(meta.route, r) : (location.hash = '#/' + meta.route + '/' + r.id);
 
     const rank = rankOf(kind);
     const draw = () => {
@@ -2845,7 +2855,7 @@ window.M = window.M || {};
     const done = studiedOn(c.id, date).length > 0, share = Math.max(1, Math.round(x.minutes / x.courses.length));
     return h('div.plan-row' + (done ? '.done' : ''),
       h('input', { type: 'checkbox', checked: done, disabled: date > today(), title: date > today() ? 'Se marca cuando llegue el día' : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
-      h('div', h('a.plan-course', { href: '#/cursos/' + c.id, title: c.title }, c.title),
+      h('div', h('a.plan-course', { href: '#/cursos/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit('cursos', { kind: 'course', id: c.id }); } }, c.title),
         c.url ? h('a.plan-where', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, (c.platform || c.institution || 'Abrir curso') + ' ↗')
           : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null));
   });
