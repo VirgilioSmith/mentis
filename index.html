@@ -88,28 +88,14 @@ textarea{height:auto;resize:vertical}
 .pick-stars button.on{color:#e0a100}
 .pick-chips{display:flex;flex-wrap:wrap;gap:6px}
 .pick-chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:12px;cursor:pointer}
-.modal.wide.full{width:calc(100vw - 32px);max-width:none;height:calc(100vh - 32px);max-height:none}
-.full .modal-body{flex:1;display:flex;flex-direction:column;padding:18px 22px}
-.stats-view{--now:#2a78d6;flex:1;min-height:0;display:flex;flex-direction:column;gap:16px}
-html[data-theme=dark] .stats-view{--now:#3987e5}
-.stats-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.stats-note{font-size:12px;color:var(--mute)}
-.stats-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.stats-kpis div{border:1px solid var(--line);border-radius:14px;padding:12px 16px}
-.stats-kpis span,.stats-kpis small{display:block;font-size:12px;color:var(--mute)}
-.stats-kpis b{display:block;font-size:32px;line-height:1.2}
-.stats-chart{position:relative;flex:1;min-height:240px}
-.stats-chart svg{position:absolute;inset:0;touch-action:none}
-.stats-chart text{font-size:11px;fill:var(--mute)}
-.stats-chart text.val{font-weight:700;fill:var(--ink)}
-.stats-chart .grid{stroke:var(--line);stroke-width:1}
-.stats-chart .trace{fill:none;stroke:var(--now);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.stats-chart .area{fill:var(--now);opacity:.1}
-.stats-chart .mark,.stats-chart .hot{fill:var(--now);stroke:var(--surface);stroke-width:2}
-.stats-chart .cross{stroke:var(--mute);stroke-width:1}
-.stats-tip{position:absolute;transform:translateX(-50%);pointer-events:none;background:var(--solid);color:var(--on-solid);border-radius:10px;padding:6px 11px;font-size:12px;text-align:center;white-space:nowrap}
-.stats-tip b,.stats-tip span{display:block}
-.stats-tip[hidden]{display:none}
+.stats-view{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.stats-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.stats-table th,.stats-table td{padding:9px 4px;text-align:center;border-bottom:1px solid var(--line)}
+.stats-table thead th{font-size:11px;font-weight:700;color:var(--mute)}
+.stats-table th:first-child{text-align:left}
+.stats-table td.none{color:var(--mute);opacity:.5}
+.stats-table .total{font-weight:700;background:var(--surface-2)}
+.stats-note{margin:0;font-size:12px;color:var(--mute)}
 input[type=checkbox]{width:15px;height:15px;accent-color:var(--solid);flex:none}
 .tools input,.tools select,.card>header input,.card>header select{width:200px}
 .tools select,.card>header select{width:160px}
@@ -2117,90 +2103,36 @@ window.M = window.M || {};
       : db.courses.filter(c => c.status === 'completado').map(c => ({ on: c.finished_on, hours: c.duration_hours || 0 }));
     const dated = done.filter(x => x.on);
     const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-    const VIEWS = { mes: [1, (i, y) => MONTHS[i] + ' ' + y], tri: [3, (i, y) => 'T' + (i + 1) + ' ' + y], sem: [6, (i, y) => 'S' + (i + 1) + ' ' + y], ano: [12, (i, y) => String(y)] };
+    const VIEWS = { mes: [1, MONTHS.map(m => m[0].toUpperCase() + m.slice(1))], tri: [3, ['T1', 'T2', 'T3', 'T4']], sem: [6, ['1.er semestre', '2.º semestre']], ano: [12, []] };
     const view = h('div.stats-view');
-    const chart = h('div.stats-chart'), tip = h('div.stats-tip', { hidden: true });
-    const unit = n => n + ' ' + (n === 1 ? KINDS[kind].one.toLowerCase() : many);
-    let mode = 'mes', points = [];
-
-    /** Todo el histórico, del primer terminado a hoy, con los periodos vacíos en cero. */
-    function series() {
-      const [size, name] = VIEWS[mode], per = 12 / size;
-      const slot = on => Number(on.slice(0, 4)) * per + Math.floor((Number(on.slice(5, 7)) - 1) / size);
-      const first = Math.min((year - 1) * per, ...dated.map(x => slot(x.on)));
-      const totals = new Map();
-      for (const x of dated) totals.set(slot(x.on), (totals.get(slot(x.on)) || 0) + 1);
-      return Array.from({ length: slot(now) - first + 1 }, (_, k) => {
-        const at = first + k;
-        return { label: name(at % per, Math.floor(at / per)), value: totals.get(at) || 0 };
-      });
-    }
-
-    function draw() {
-      const W = chart.clientWidth, H = chart.clientHeight;
-      if (!W || !H) return;
-      const left = 34, right = 20, top = 24, bottom = 28;
-      const max = Math.max(1, ...points.map(p => p.value));
-      const step = Math.max(1, Math.ceil(max / 4)), high = step * Math.ceil(max / step);
-      const x = i => points.length > 1 ? left + i * (W - left - right) / (points.length - 1) : (left + W - right) / 2;
-      const y = v => top + (1 - v / high) * (H - top - bottom);
-      const every = Math.max(1, Math.ceil(points.length / Math.max(1, Math.floor((W - left - right) / 74))));
-      const line = points.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.value).toFixed(1)).join('');
-      const cross = M.ui.svg('line', { class: 'cross', y1: top, y2: H - bottom, visibility: 'hidden' });
-      const dot = M.ui.svg('circle', { class: 'hot', r: 6, visibility: 'hidden' });
-      const show = e => {
-        const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
-        const i = Math.max(0, Math.min(points.length - 1, Math.round((px - left) / ((W - left - right) / Math.max(1, points.length - 1)))));
-        cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
-        dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(points[i].value)); dot.setAttribute('visibility', 'visible');
-        tip.replaceChildren(h('b', unit(points[i].value)), h('span', points[i].label));
-        tip.hidden = false;
-        tip.style.left = Math.max(60, Math.min(W - 60, x(i))) + 'px';
-        tip.style.top = Math.max(0, y(points[i].value) - 58) + 'px';
-      };
-      const hide = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); };
-      const picture = M.ui.svg('svg', { width: W, height: H, 'aria-hidden': 'true' },
-        Array.from({ length: high / step + 1 }, (_, k) => k * step).map(v => [
-          M.ui.svg('line', { class: 'grid', x1: left, x2: W - right, y1: y(v), y2: y(v) }),
-          M.ui.svg('text', { x: left - 10, y: y(v) + 4, 'text-anchor': 'end' }, String(v))]).flat(),
-        points.map((p, i) => (points.length - 1 - i) % every ? null
-          : M.ui.svg('text', { x: x(i), y: H - 8, 'text-anchor': i === points.length - 1 ? 'end' : 'middle' }, p.label)),
-        M.ui.svg('path', { class: 'area', d: line + 'L' + x(points.length - 1) + ' ' + y(0) + 'L' + x(0) + ' ' + y(0) + 'Z' }),
-        M.ui.svg('path', { class: 'trace', d: line }),
-        points.map((p, i) => p.value ? [M.ui.svg('circle', { class: 'mark', cx: x(i), cy: y(p.value), r: 4 }),
-          points.length <= 30 ? M.ui.svg('text', { class: 'val', x: x(i), y: y(p.value) - 10, 'text-anchor': 'middle' }, String(p.value)) : null] : null).flat(),
-        cross, dot);
-      picture.addEventListener('pointermove', show);
-      picture.addEventListener('pointerleave', hide);
-      tip.hidden = true;
-      chart.replaceChildren(picture, tip);
-    }
-
+    let mode = 'mes';
     const paint = () => {
-      points = series();
-      const inYear = v => dated.filter(x => x.on.startsWith(String(v)));
+      const [size, names] = VIEWS[mode];
+      const inYear = y => dated.filter(x => x.on.startsWith(String(y)));
+      const extra = list => kind === 'book' ? num(list.reduce((t, x) => t + x.pages, 0)) : num(list.reduce((t, x) => t + x.hours, 0));
+      const measure = kind === 'book' ? 'Páginas' : 'Horas';
       const mine = inYear(year), past = inYear(year - 1), sameDate = past.filter(x => x.on.slice(5) <= now.slice(5));
-      const extra = list => kind === 'book' ? num(list.reduce((t, x) => t + x.pages, 0)) + ' páginas' : num(list.reduce((t, x) => t + x.hours, 0)) + ' horas';
       const diff = mine.length - sameDate.length;
-      const kpi = (title, list, note) => h('div', h('span', title), h('b', String(list.length)), h('small', note || extra(list)));
+      // Un año por fila, el más reciente arriba: todo el histórico cabe en una tabla
+      const first = Math.min(year - 1, ...dated.map(x => Number(x.on.slice(0, 4))));
+      const years = Array.from({ length: year - first + 1 }, (_, i) => year - i);
+      const current = Math.floor((Number(now.slice(5, 7)) - 1) / size);
+      const cell = (y, i) => {
+        if (y === year && i > current) return h('td.none', '');
+        const n = inYear(y).filter(x => Math.floor((Number(x.on.slice(5, 7)) - 1) / size) === i).length;
+        return h(n ? 'td' : 'td.none', n ? String(n) : '·');
+      };
       view.replaceChildren(
-        h('div.stats-head',
-          tabs([['mes', 'Mensual'], ['tri', 'Trimestral'], ['sem', 'Semestral'], ['ano', 'Anual']], mode, v => { mode = v; paint(); }),
-          h('span.stats-note', 'Todo el histórico · ' + unit(dated.length) + ' en total')),
-        h('div.stats-kpis',
-          kpi(year + ' hasta hoy', mine, extra(mine) + ' · ' + (diff ? (diff > 0 ? '+' : '−') + Math.abs(diff) + ' que' : 'igual que') + ' a esta fecha en ' + (year - 1)),
-          kpi((year - 1) + ' a esta fecha', sameDate),
-          kpi((year - 1) + ' completo', past),
-          kpi('Todo el histórico', dated)),
-        chart,
-        h('table.sr-only', h('caption', KINDS[kind].many + ' terminados'), h('tr', h('th', 'Periodo'), h('th', 'Terminados')),
-          points.map(p => h('tr', h('th', p.label), h('td', String(p.value))))));
-      draw();
+        tabs([['mes', 'Mensual'], ['tri', 'Trimestral'], ['sem', 'Semestral'], ['ano', 'Anual']], mode, v => { mode = v; paint(); }),
+        h('table.stats-table',
+          h('caption.sr-only', KINDS[kind].many + ' terminados por año'),
+          h('thead', h('tr', h('th', 'Año'), names.map(n => h('th', n)), h('th.total', KINDS[kind].many), h('th', measure))),
+          h('tbody', years.map(y => h('tr', h('th', String(y)), names.map((_, i) => cell(y, i)), h('td.total', String(inYear(y).length)), h('td', extra(inYear(y))))))),
+        h('p.stats-note', year + ' hasta hoy: ' + mine.length + '. A esta misma fecha en ' + (year - 1) + ': ' + sameDate.length +
+          (diff ? ' (' + (diff > 0 ? '+' : '−') + Math.abs(diff) + ').' : ' (igual).')));
     };
     paint();
     M.ui.modal('Estadísticas de ' + many, view, c => [btn('Cerrar', c)], { wide: true });
-    view.closest('dialog').classList.add('full');
-    new ResizeObserver(draw).observe(chart);
   }
 
   function listPage(kind) {
