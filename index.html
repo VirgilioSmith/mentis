@@ -2863,11 +2863,52 @@ window.M = window.M || {};
         h('button.goal-new', { type: 'button', onclick: () => edit(null) }, icon('plus', 20), 'Nuevo objetivo')));
   }
 
+  /* Archivo .ics para Google Calendar, Apple Calendar y compañía: una foto de lo que hay hoy */
+  function calendarFile() {
+    const t = today(), db = store.db, events = [];
+    const compact = d => d.replace(/-/g, '');
+    const clock = (day, time, plus = 0) => { const d = new Date(day + 'T' + time + ':00Z'); d.setUTCMinutes(d.getUTCMinutes() + plus); return d.toISOString().slice(0, 19).replace(/[-:]/g, ''); };
+    const text = v => String(v).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([;,])/g, '\\$1');
+    const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+    const push = (uid, title, day, time, minutes, extra = []) => events.push(['BEGIN:VEVENT', 'UID:' + uid + '@mentis', 'DTSTAMP:' + stamp, 'SUMMARY:' + text(title),
+      ...(time ? ['DTSTART:' + clock(day, time), 'DTEND:' + clock(day, time, minutes || 60)] : ['DTSTART;VALUE=DATE:' + compact(day), 'DTEND;VALUE=DATE:' + compact(addDays(day, 1))]),
+      ...extra, 'END:VEVENT']);
+    for (const a of db.activities) if (a.status === 'pendiente') push(a.id, a.title, a.due_on, a.start_time, a.minutes);
+    for (const x of db.timetable) {
+      let first = t;
+      while (weekday(first) !== x.weekday) first = addDays(first, 1);
+      push(x.id, x.title, first, x.start_time, x.minutes, ['RRULE:FREQ=WEEKLY']);
+    }
+    for (const n of [...store.records('course'), ...store.records('certification'), ...store.records('document')]) if (n.review_on) push('revisar-' + n.id, 'Actualizar: ' + n.title, n.review_on);
+    for (const c of store.records('certification')) { const end = metrics.certState(db, c, t).expires; if (end && end >= t) push('vence-' + c.id, 'Vence: ' + c.title, end); }
+    for (const g of db.goals) if (g.metric !== 'ensenanzas' && g.ends_on >= t) push('objetivo-' + g.id, 'Objetivo: ' + g.title, g.ends_on);
+    // Las líneas no pueden pasar de 75 bytes: las largas continúan en la siguiente, tras un espacio
+    const bytes = new TextEncoder();
+    const fold = line => { let out = '', size = 0; for (const ch of line) { const n = bytes.encode(ch).length; if (size + n > 74) { out += '\r\n '; size = 1; } out += ch; size += n; } return out; };
+    return { count: events.length, text: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mentis//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:mentis', ...events.flat(), 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n' };
+  }
+
+  function exportCalendar() {
+    const file = calendarFile();
+    if (!file.count) return M.ui.toast('Todavía no hay nada con fecha que llevar al calendario', 'neg');
+    const url = URL.createObjectURL(new Blob([file.text], { type: 'text/calendar' }));
+    h('a', { href: url, download: 'mentis.ics' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    M.ui.modal('Llevar a tu calendario', h('div',
+      h('p', 'Se descargó mentis.ics con ' + M.plural(file.count, 'evento', 'eventos') + '.'),
+      h('p', h('b', 'Google Calendar (en la computadora): '), 'Configuración → Importar y exportar → Importar.'),
+      h('p', h('b', 'Apple Calendar (Mac): '), 'Archivo → Importar.'),
+      h('p', h('b', 'TickTick: '), 'conecta en TickTick el calendario de Google o de iCloud donde lo importaste.'),
+      h('p.muted', 'Es una copia de hoy: los cambios no se sincronizan solos. Impórtalo en un calendario aparte llamado «mentis», así puedes borrarlo y volver a importar.')),
+      close => [btn('Entendido', close)]);
+  }
+
   function schedule() {
     const body = { calendario: calendar, objetivos: goals, horario: timetable }[view]();
     return h('div.page',
       h('header.page-head', h('h1', icon('calendar', 20), 'Cronograma'),
         h('div.tools', tabs([['horario', 'Horario'], ['calendario', 'Calendario'], ['objetivos', 'Objetivos']], view, v => { view = v; M.render(); }),
+          btn('A mi calendario', exportCalendar),
           view !== 'objetivos' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
       body);
   }
