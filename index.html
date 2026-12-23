@@ -135,7 +135,13 @@ textarea{height:auto;resize:vertical}
 li.plan-slot{padding:8px 10px;border-radius:12px;background:var(--bg)}
 .plan-slot small{font-size:11px;font-weight:700;color:var(--mute)}
 .plan-course{font-size:12px;font-weight:600;color:inherit;text-decoration:none;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.plan-course+.plan-course{border-top:1px solid var(--line);padding-top:3px}
+.plan-row{display:flex;gap:7px;align-items:flex-start;min-width:0}
+.plan-row>input{margin:1px 0 0;width:15px;height:15px;flex:none;cursor:pointer}
+.plan-row>input:disabled{opacity:.35;cursor:default}
+.plan-row>div{min-width:0}
+.plan-row+.plan-row{border-top:1px solid var(--line);padding-top:4px}
+.plan-row.done .plan-course{text-decoration:line-through;color:var(--mute)}
+.plan-where{display:block;font-size:10.5px;color:var(--mute);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .add-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .add-kinds .btn{justify-content:flex-start;gap:10px;height:44px}
 .stats-view{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
@@ -887,7 +893,8 @@ window.M = window.M || {};
   /** El estado «abandonado» ya no existe: lo guardado con él pasa a pendiente, sin perder el avance. */
   function migrate(data) {
     const fix = rows => Array.isArray(rows) ? rows.map(x => x && x.status === 'abandonado' ? { ...x, status: 'pendiente' } : x) : rows;
-    return { ...data, ...(data.books ? { books: fix(data.books) } : {}), ...(data.courses ? { courses: fix(data.courses) } : {}) };
+    const tagged = rows => Array.isArray(rows) ? rows.map(x => x && !Array.isArray(x.tags) ? { ...x, tags: [] } : x) : rows;
+    return { ...data, ...(data.nodes ? { nodes: tagged(data.nodes) } : {}), ...(data.books ? { books: fix(data.books) } : {}), ...(data.courses ? { courses: fix(data.courses) } : {}) };
   }
 
   /** Valida una base completa (importación). Devuelve una base limpia o lanza sin tocar nada. */
@@ -1805,11 +1812,12 @@ window.M = window.M || {};
       distinct: 'institution',
       fields: rec => [
         { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true },
-        { k: 'institution', label: 'Institución' },
+        { k: 'institution', label: 'Institución', list: [...new Set(store.records('course').map(c => c.institution).filter(Boolean))] },
+        { k: 'platform', label: 'Plataforma o lugar', list: [...new Set(store.records('course').map(c => c.platform).filter(Boolean))] },
+        { k: 'url', label: 'Página del curso', type: 'url', wide: true, placeholder: 'https://…' },
         ...(store.all('lessons').some(l => l.course_id === rec.id) ? [] : [{ k: 'progress', label: 'Progreso %', type: 'number', min: 0, max: 100 }]),
         { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
         reviewField,
-        { k: 'platform', label: 'Plataforma', more: true },
         { k: 'instructor', label: 'Instructor', more: true },
         { k: 'duration_hours', label: 'Duración (horas)', type: 'number', min: 0, more: true },
         { k: 'started_on', label: 'Inicio', type: 'date', more: true },
@@ -1817,7 +1825,6 @@ window.M = window.M || {};
         { k: 'plan_minutes', label: 'Minutos al día', type: 'number', min: 1, max: 1440, more: true },
         { k: 'plan_from', label: 'En horario desde', type: 'date', more: true },
         { k: 'plan_to', label: 'Hasta', type: 'date', more: true },
-        { k: 'url', label: 'Enlace', type: 'url', wide: true, more: true },
         { k: 'notes', label: 'Apuntes', type: 'textarea', rows: 5, more: true }
       ],
       normalize(d, rec) {
@@ -2825,8 +2832,24 @@ window.M = window.M || {};
     return [...slots.values()].sort((a, b) => a.start_time.localeCompare(b.start_time));
   }
   M.planOn = planOn;
-  const planLinks = x => x.courses.map(c => h('a.plan-course', { href: '#/cursos/' + c.id, title: c.title }, c.title));
-  const planCard = x => h('li.plan-slot', h('small', range(x)), planLinks(x));
+  const studiedOn = (id, date) => store.all('sessions').filter(s => s.node_id === id && s.on_date === date);
+  /** Marcar guarda el tiempo como sesión (la franja se reparte entre sus cursos); desmarcar la quita. */
+  function toggleStudied(c, date, minutes) {
+    const list = studiedOn(c.id, date), mine = list.filter(s => s.note === 'Horario');
+    if (list.length && !mine.length) { M.ui.toast('Ese día tiene una sesión registrada a mano: bórrala desde la ficha del curso'); return M.render(); }
+    const ops = mine.length ? mine.map(s => del('sessions', s.id)) : [add('sessions', { node_id: c.id, on_date: date, minutes, note: 'Horario' })];
+    if (!mine.length && c.status === 'pendiente') ops.push(upd('courses', { id: c.id, status: 'en_curso', started_on: c.started_on || date }));
+    attempt(() => store.apply(ops), mine.length ? 'Marca quitada' : 'Hecho');
+  }
+  const planLinks = (x, date) => x.courses.map(c => {
+    const done = studiedOn(c.id, date).length > 0, share = Math.max(1, Math.round(x.minutes / x.courses.length));
+    return h('div.plan-row' + (done ? '.done' : ''),
+      h('input', { type: 'checkbox', checked: done, disabled: date > today(), title: date > today() ? 'Se marca cuando llegue el día' : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
+      h('div', h('a.plan-course', { href: '#/cursos/' + c.id, title: c.title }, c.title),
+        c.url ? h('a.plan-where', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, (c.platform || c.institution || 'Abrir curso') + ' ↗')
+          : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null));
+  });
+  const planCard = (x, date) => h('li.plan-slot', h('small', range(x)), planLinks(x, date));
 
   function timetable() {
     const t = today();
@@ -2844,9 +2867,10 @@ window.M = window.M || {};
         ...planOn(date).map(x => [x, null])
       ].sort((a, b) => (a[0].start_time || '').localeCompare(b[0].start_time || ''));
       const minutes = items.reduce((s, [x]) => s + (x.minutes || 0), 0);
+      const planned = planOn(date).flatMap(x => x.courses), made = planned.filter(c => studiedOn(c.id, date).length).length;
       return h('section.wk-day' + (date === t ? '.today' : ''), { 'aria-label': DAYS_LONG[i] + ' ' + short(date) },
-        h('header', h('span', DAYS_LONG[i]), h('b', String(parse(date).getDate())), h('small', minutes ? hours(minutes) : 'Libre')),
-        h('ul', items.map(([x, isFixed]) => isFixed === null ? planCard(x) : weekCard(x, isFixed))),
+        h('header', h('span', DAYS_LONG[i]), h('b', String(parse(date).getDate())), h('small', minutes ? hours(minutes) + (planned.length && date <= t ? ' · ' + made + '/' + planned.length + ' ✓' : '') : 'Libre')),
+        h('ul', items.map(([x, isFixed]) => isFixed === null ? planCard(x, date) : weekCard(x, isFixed))),
         h('button.wk-add', { type: 'button', 'aria-label': 'Añadir actividad el ' + DAYS_LONG[i] + ' ' + short(date), onclick: () => editActivity(null, { due_on: date }) }, icon('plus', 14), 'Añadir'));
     };
 
@@ -2872,7 +2896,7 @@ window.M = window.M || {};
       const entries = [
         ...acts(d).map(a => ({ at: a.start_time || '', el: h('span.chip.' + (a.status === 'hecha' ? 'ok' : isLate(a) ? 'late' : 'todo.' + toneOf(a.node_id)), (a.start_time ? a.start_time + ' ' : '') + a.title) })),
         ...slotsOn(d).map(x => ({ at: x.start_time, el: h('span.chip.fixed.' + toneOf(x.node_id), x.start_time + ' ' + x.title) })),
-        ...planOn(d).map(x => ({ at: x.start_time, el: h('span.chip.fixed', x.start_time + ' ' + x.courses[0].title + (x.courses.length > 1 ? ' +' + (x.courses.length - 1) : '')) }))
+        ...planOn(d).map(x => ({ at: x.start_time, el: h('span.chip.' + (x.courses.every(c => studiedOn(c.id, d).length) ? 'ok' : 'fixed'), (x.courses.every(c => studiedOn(c.id, d).length) ? '✓ ' : '') + x.start_time + ' ' + x.courses[0].title + (x.courses.length > 1 ? ' +' + (x.courses.length - 1) : '')) }))
       ].sort((a, b) => a.at.localeCompare(b.at));
       cells.push(h('button.day' + (d.slice(0, 7) !== month ? '.out' : '') + (d === t ? '.today' : '') + (d === day ? '.sel' : ''),
         { type: 'button', 'aria-label': fdate(d), 'aria-pressed': String(d === day), onclick: () => { day = d; M.render(); } },
@@ -2883,7 +2907,7 @@ window.M = window.M || {};
     const overdue = store.all('activities').filter(isLate).sort((a, b) => a.due_on.localeCompare(b.due_on));
     const agenda = [
       ...slotsOn(day).map(x => ({ at: x.start_time, el: h('li', h('time', x.start_time), h('div.ag-card.fixed.' + toneOf(x.node_id), h('button.link', { type: 'button', onclick: () => editSlot(x) }, x.title, h('small', range(x) + ' · cada semana')))) })),
-      ...planOn(day).map(x => ({ at: x.start_time, el: h('li', h('time', x.start_time), h('div.ag-card.fixed.plan-slot', h('small', range(x) + ' · cada día'), planLinks(x))) })),
+      ...planOn(day).map(x => ({ at: x.start_time, el: h('li', h('time', x.start_time), h('div.ag-card.fixed.plan-slot', h('small', range(x) + ' · cada día'), planLinks(x, day))) })),
       ...acts(day).map(a => {
         const row = activityRow(a);
         return { at: a.start_time || '', el: h('li', h('time', a.start_time || '—'), h('ul.ag-card.rows.' + toneOf(a.node_id), row)) };
