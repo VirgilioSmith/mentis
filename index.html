@@ -79,6 +79,31 @@ button{cursor:pointer}
 .link:hover{text-decoration:underline}
 input:not([type=checkbox]),select,textarea{width:100%;height:32px;padding:4px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2)}
 textarea{height:auto;resize:vertical}
+.field[hidden]{display:none}
+.more{grid-column:1/-1}
+.more summary{cursor:pointer;font-weight:700;font-size:12px;color:var(--mute);padding:4px 0}
+.more>.form{margin-top:10px}
+.pick-stars{display:flex;gap:2px}
+.pick-stars button{border:0;background:none;padding:0 3px;font-size:24px;line-height:32px;color:var(--line);cursor:pointer}
+.pick-stars button.on{color:#e0a100}
+.pick-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pick-chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:12px;cursor:pointer}
+.stats-view{--now:#2a78d6;--prev:#a6a9b2;display:flex;flex-direction:column;gap:14px}
+html[data-theme=dark] .stats-view{--now:#3987e5;--prev:#6b6e78}
+.stats-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.stats-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stats-kpis div{border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.stats-kpis span,.stats-kpis small{display:block;font-size:12px;color:var(--mute)}
+.stats-kpis b{display:block;font-size:28px;line-height:1.2}
+.stats-legend{display:flex;gap:16px;font-size:12px;color:var(--mute)}
+.stats-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.stats-plot{display:flex;align-items:flex-end;gap:6px;height:200px;border-bottom:1px solid var(--line)}
+.stats-group{flex:1;display:flex;justify-content:center;align-items:flex-end;gap:2px;height:100%}
+.stats-bar{width:44%;max-width:28px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;font-weight:700}
+.stats-bar i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--now)}
+.stats-bar.prev i{background:var(--prev)}
+.stats-axis{display:flex;gap:6px;margin-top:-8px}
+.stats-axis span{flex:1;text-align:center;font-size:11px;color:var(--mute)}
 input[type=checkbox]{width:15px;height:15px;accent-color:var(--solid);flex:none}
 .tools input,.tools select,.card>header input,.card>header select{width:200px}
 .tools select,.card>header select{width:160px}
@@ -1184,6 +1209,8 @@ window.M = window.M || {};
   function form(fields, values = {}) {
     const readers = {};
     const el = h('form.form', { novalidate: true });
+    let more = null;
+    const conditional = [];
     for (const f of fields) {
       if (f.section) { el.append(h('h3.form-section', f.section)); continue; }
       const v = values[f.k] ?? f.def ?? '';
@@ -1193,6 +1220,8 @@ window.M = window.M || {};
         const opts = Array.isArray(f.options) ? f.options : Object.entries(f.options);
         input = h('select', !f.req && h('option', { value: '' }, '—'), opts.map(([value, label]) => h('option', { value }, label)));
         input.value = v === '' && f.req ? opts[0]?.[0] : v;
+      } else if (f.type === 'stars') {
+        input = h('input', { type: 'hidden', value: v });
       } else if (f.type === 'file') {
         input = h('input', { type: 'file', accept: f.accept });
       } else input = h('input', { type: f.type || 'text', value: v, min: f.min, max: f.max, step: f.type === 'number' ? (f.step || 'any') : null, placeholder: f.placeholder, list: f.list ? 'dl-' + f.k : null });
@@ -1203,13 +1232,29 @@ window.M = window.M || {};
         if (f.type === 'file') return input.files[0] || null;
         const raw = input.value.trim();
         if (raw === '') return null;
-        return f.type === 'number' ? Number(raw) : raw;
+        return f.type === 'number' || f.type === 'stars' ? Number(raw) : raw;
       };
-      el.append(h('label.field' + (f.wide || f.type === 'textarea' ? '.wide' : ''), { for: input.id },
-        h('span', f.label, f.req && h('b', ' *')), input,
+      const set = value => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); };
+      let extra = null;
+      if (f.type === 'stars') {
+        const stars = [1, 2, 3, 4, 5].map(n => h('button', { type: 'button', 'aria-label': n + ' de 5', onclick: () => { set(Number(input.value) === n ? '' : n); paint(); } }, '★'));
+        const paint = () => stars.forEach((b, i) => { b.classList.toggle('on', i < Number(input.value)); b.setAttribute('aria-pressed', String(i + 1 === Number(input.value))); });
+        paint();
+        extra = h('span.pick-stars', stars);
+      } else if (f.chips?.length) extra = h('span.pick-chips', f.chips.map(x => h('button', { type: 'button', onclick: () => set(x) }, x)));
+      const label = h(f.type === 'stars' || f.chips ? 'div.field' : 'label.field' + (f.wide || f.type === 'textarea' ? '.wide' : ''), f.type === 'stars' || f.chips ? {} : { for: input.id },
+        h('span', f.label, f.req && h('b', ' *')), input, extra,
         f.list && h('datalist', { id: 'dl-' + f.k }, f.list.map(x => h('option', { value: x }))),
-        f.hint && h('small', f.hint)));
+        f.hint && h('small', f.hint));
+      if (f.wide && (f.type === 'stars' || f.chips)) label.classList.add('wide');
+      if (f.when) conditional.push([label, f.when]);
+      if (f.more && !more) el.append(more = h('details.more.wide', h('summary', 'Más detalles'), h('div.form')));
+      (f.more ? more.lastElementChild : el).append(label);
     }
+    // Campos que solo aplican según lo elegido (la fecha de fin, solo si está terminado)
+    const refresh = () => { const now = Object.fromEntries(Object.entries(readers).map(([k, r]) => [k, r()])); conditional.forEach(([node, when]) => { node.hidden = !when(now); }); };
+    el.addEventListener('change', refresh);
+    refresh();
     return { el, read: () => Object.fromEntries(Object.entries(readers).map(([k, r]) => [k, r()])) };
   }
 
@@ -1480,6 +1525,27 @@ window.M = window.M || {};
     return ops;
   }
 
+  /** De lo escrito en «Clasificación» a un tema: usa el que exista y crea lo que falte. */
+  function topicFrom(text) {
+    const parts = String(text || '').split(/[›>]/).map(x => x.trim()).filter(Boolean);
+    if (parts.length > 4) throw new M.StoreError('La clasificación admite hasta cuatro niveles');
+    const all = store.all('taxonomy'), ops = [];
+    if (parts.length === 1) {
+      const same = all.filter(t => norm(t.name) === norm(parts[0]));
+      const hit = same.find(t => t.level === 1) || (same.length === 1 && same[0]);
+      if (hit) return { id: hit.id, ops };
+    }
+    let parent = null;
+    parts.forEach((name, i) => {
+      const have = all.find(t => (t.parent_id || null) === parent && norm(t.name) === norm(name));
+      if (have) { parent = have.id; return; }
+      const row = { id: uid(), name, level: i + 1, parent_id: parent };
+      ops.push(add('taxonomy', row));
+      parent = row.id;
+    });
+    return { id: parent, ops };
+  }
+
   /** Alta y edición de cualquier registro. */
   function editRecord(kind, id, preset = {}, done) {
     const spec = SPECS[kind];
@@ -1487,13 +1553,17 @@ window.M = window.M || {};
     const table_ = KINDS[kind].table;
     const specFields = () => [...spec.fields(rec), ...(['course', 'document', 'certification', 'research', 'case'].includes(kind)
       ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path' }] : [])];
-    const values = { ...rec, tags: (rec.tags || []).join(', '), authors: id ? authorNames(rec) : '' };
+    const pathOf = tid => store.topicPath(tid).map(x => x.name).join(' › ');
+    const values = { ...rec, tags: (rec.tags || []).join(', '), authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
     const fields = [
       { k: 'title', label: kind === 'insight' ? 'Enseñanza en una frase' : kind === 'course' || kind === 'competency' || kind === 'route' || kind === 'author' || kind === 'case' ? 'Nombre' : 'Título', req: true, wide: true },
       ...(spec.authors ? [{ k: 'authors', label: 'Autores', hint: 'Separa varios con punto y coma', list: store.records('author').map(a => a.title) }] : []),
-      ...(kind === 'author' ? [] : [{ k: 'topic_id', label: 'Clasificación', type: 'select', options: topicOptions() }]),
-      ...specFields(),
-      { k: 'tags', label: 'Etiquetas', hint: 'Separadas por comas', wide: true }
+      ...(kind === 'author' ? [] : [{ k: 'topic', label: 'Clasificación', wide: true, placeholder: 'Ej. Salud, o Salud › Sueño',
+        list: topicOptions().map(o => o[1]), chips: store.all('taxonomy').filter(t => t.level === 1).map(t => t.name).sort((a, b) => a.localeCompare(b, 'es')),
+        hint: 'Elige una o escribe una nueva: se crea al guardar. Con › creas una subárea' }]),
+      ...specFields().filter(f => !f.more),
+      { k: 'tags', label: 'Etiquetas', hint: 'Separadas por comas', wide: true },
+      ...specFields().filter(f => f.more)
     ];
     formModal((id ? 'Editar ' : 'Registrar ') + KINDS[kind].one.toLowerCase(), fields, values, async v => {
       const rid = id || uid();
@@ -1506,11 +1576,12 @@ window.M = window.M || {};
         replaced = rec[f.store] || null;
         detail[f.store] = uploaded;
       }
+      const topic = kind === 'author' ? { id: rec.topic_id ?? null, ops: [] } : topicFrom(v.topic);
       const node = {
-        id: rid, kind, title: v.title, topic_id: v.topic_id ?? rec.topic_id ?? null, tags: tagList(v.tags),
+        id: rid, kind, title: v.title, topic_id: topic.id, tags: tagList(v.tags),
         disambiguator: spec.authors ? String(v.authors || '').split(';')[0].trim() : (spec.distinct ? detail[spec.distinct] || '' : '')
       };
-      const ops = [id ? upd('nodes', node) : add('nodes', node)];
+      const ops = [...topic.ops, id ? upd('nodes', node) : add('nodes', node)];
       if (table_) ops.push(id ? upd(table_, { id: rid, ...detail }) : add(table_, { id: rid, ...detail }));
       if (spec.authors) ops.push(...authorOps(rid, v.authors));
       spec.after?.(ops, { id: rid, rec, detail, isNew: !id });
@@ -1628,15 +1699,14 @@ window.M = window.M || {};
       authors: true,
       fields: () => [
         { k: 'status', label: 'Estado', type: 'select', options: E.bookStatus, req: true },
-        { k: 'isbn', label: 'ISBN', hint: 'Está junto al código de barras; con él aparece la portada (se pide a Google Books)' },
         { k: 'total_pages', label: 'Páginas', type: 'number', min: 1 },
-        { k: 'current_page', label: 'Página actual', type: 'number', min: 0 },
-        { k: 'started_on', label: 'Inicio', type: 'date' },
-        { k: 'finished_on', label: 'Finalización', type: 'date' },
-        { k: 'rating', label: 'Valoración (1–5)', type: 'number', min: 1, max: 5, step: 1 },
-        { k: 'impact', label: 'Impacto intelectual (1–5)', type: 'number', min: 1, max: 5, step: 1 },
-        { k: 'cover', label: 'Portada', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path' },
-        { k: 'reflection', label: 'Reflexión personal', type: 'textarea' }
+        { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'terminado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
+        { k: 'rating', label: 'Valoración', type: 'stars' },
+        { k: 'current_page', label: 'Página actual', type: 'number', min: 0, more: true },
+        { k: 'started_on', label: 'Inicio', type: 'date', more: true },
+        { k: 'isbn', label: 'ISBN', hint: 'Está junto al código de barras; con él aparece la portada (se pide a Google Books)', more: true },
+        { k: 'cover', label: 'Portada', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path', more: true },
+        { k: 'reflection', label: 'Reflexión personal', type: 'textarea', more: true }
       ],
       normalize(d) {
         d.current_page = d.current_page || 0;
@@ -1656,7 +1726,7 @@ window.M = window.M || {};
         { label: 'Estado', width: '110px', get: r => badge(E.bookStatus[r.status], tone[r.status]), sort: r => r.status },
         { label: 'Progreso', width: '150px', get: r => r.total_pages ? progress(r.current_page / r.total_pages) : '—', sort: r => r.total_pages ? r.current_page / r.total_pages : 0 },
         { label: 'Terminado', width: '115px', get: r => fdate(r.finished_on), sort: r => r.finished_on || '' },
-        { label: 'Impacto', width: '100px', get: r => stars(r.impact), sort: r => r.impact || 0 }
+        { label: 'Valoración', width: '100px', get: r => stars(r.rating), sort: r => r.rating || 0 }
       ],
       actions(rec) {
         const reread = () => confirmBox('Iniciar relectura', 'La lectura terminada se guarda en el historial y el progreso vuelve a cero.', 'Iniciar', () => attempt(() => store.apply([
@@ -1664,7 +1734,7 @@ window.M = window.M || {};
           upd('books', { id: rec.id, status: 'leyendo', current_page: 0, started_on: today(), finished_on: null })]), 'Relectura iniciada'));
         return rec.status === 'terminado' ? [btn('Releer', reread)] : [];
       },
-      summary: rec => [facts([['Autor', authorNames(rec)], ['Progreso', rec.total_pages ? progress(rec.current_page / rec.total_pages) : null], ['Páginas', rec.total_pages && rec.current_page + ' de ' + rec.total_pages], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Valoración', rec.rating && stars(rec.rating)], ['Impacto', rec.impact && stars(rec.impact)]]), prose('Reflexión personal', rec.reflection)],
+      summary: rec => [facts([['Autor', authorNames(rec)], ['Progreso', rec.total_pages ? progress(rec.current_page / rec.total_pages) : null], ['Páginas', rec.total_pages && rec.current_page + ' de ' + rec.total_pages], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Valoración', rec.rating && stars(rec.rating)]]), prose('Reflexión personal', rec.reflection)],
       work: rec => {
         const reads = store.all('book_reads').filter(r => r.book_id === rec.id).sort((a, b) => String(b.finished_on).localeCompare(String(a.finished_on)));
         return [sessionList(rec.id), quoteList(rec.id), reads.length && h('section.block', h('header', h('h3', 'Lecturas anteriores')), recordRows(reads, r => h('li', h('b', fdate(r.started_on) + ' – ' + fdate(r.finished_on)), stars(r.rating), h('span.grow.muted', r.notes || ''), removeRow('book_reads', r, 'lectura'))))];
@@ -1676,14 +1746,14 @@ window.M = window.M || {};
       fields: () => [
         { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true },
         { k: 'institution', label: 'Institución' },
-        { k: 'platform', label: 'Plataforma' },
-        { k: 'instructor', label: 'Instructor' },
-        { k: 'duration_hours', label: 'Duración (horas)', type: 'number', min: 0 },
         { k: 'progress', label: 'Progreso %', type: 'number', min: 0, max: 100, hint: 'Se calcula solo si hay lecciones' },
-        { k: 'started_on', label: 'Inicio', type: 'date' },
-        { k: 'finished_on', label: 'Finalización', type: 'date' },
-        { k: 'url', label: 'Enlace', type: 'url', wide: true },
-        { k: 'notes', label: 'Apuntes', type: 'textarea', rows: 5 }
+        { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
+        { k: 'platform', label: 'Plataforma', more: true },
+        { k: 'instructor', label: 'Instructor', more: true },
+        { k: 'duration_hours', label: 'Duración (horas)', type: 'number', min: 0, more: true },
+        { k: 'started_on', label: 'Inicio', type: 'date', more: true },
+        { k: 'url', label: 'Enlace', type: 'url', wide: true, more: true },
+        { k: 'notes', label: 'Apuntes', type: 'textarea', rows: 5, more: true }
       ],
       normalize(d) {
         d.progress = d.progress || 0;
@@ -2032,6 +2102,59 @@ window.M = window.M || {};
     }));
   }
 
+  /** Terminados por periodo, este año frente al anterior. Cada relectura cuenta. */
+  function statsDialog(kind) {
+    const db = store.db, now = today(), year = Number(now.slice(0, 4)), many = KINDS[kind].many.toLowerCase();
+    const done = kind === 'book'
+      ? [...db.books.filter(b => b.status === 'terminado').map(b => ({ on: b.finished_on, pages: b.total_pages || 0 })),
+        ...db.book_reads.filter(x => x.finished_on).map(x => ({ on: x.finished_on, pages: db.books.find(b => b.id === x.book_id)?.total_pages || 0 }))]
+      : db.courses.filter(c => c.status === 'completado').map(c => ({ on: c.finished_on, hours: c.duration_hours || 0 }));
+    const dated = done.filter(x => x.on);
+    const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const VIEWS = { mes: [1, MONTHS], tri: [3, ['T1', 'T2', 'T3', 'T4']], sem: [6, ['1.er semestre', '2.º semestre']], ano: [12, null] };
+    const view = h('div.stats-view');
+    let mode = 'mes';
+    const paint = () => {
+      const [size, names] = VIEWS[mode];
+      const inYear = y => dated.filter(x => x.on.startsWith(String(y)));
+      const count = (y, i) => inYear(y).filter(x => Math.floor((Number(x.on.slice(5, 7)) - 1) / size) === i).length;
+      const current = Math.floor((Number(now.slice(5, 7)) - 1) / size);
+      let labels, series;
+      if (names) {
+        labels = names;
+        series = [{ name: String(year - 1), cls: '.prev', values: names.map((_, i) => count(year - 1, i)) },
+          { name: String(year), cls: '', values: names.map((_, i) => i > current ? null : count(year, i)) }];
+      } else {
+        const first = Math.min(year - 1, ...dated.map(x => Number(x.on.slice(0, 4))));
+        labels = Array.from({ length: year - first + 1 }, (_, i) => String(first + i));
+        series = [{ name: many, cls: '', values: labels.map(y => inYear(y).length) }];
+      }
+      const max = Math.max(1, ...series.flatMap(x => x.values.map(v => v || 0)));
+      const mine = inYear(year), past = inYear(year - 1), sameDate = past.filter(x => x.on.slice(5) <= now.slice(5));
+      const extra = list => kind === 'book' ? num(list.reduce((t, x) => t + x.pages, 0)) + ' páginas' : num(list.reduce((t, x) => t + x.hours, 0)) + ' horas';
+      const diff = mine.length - sameDate.length;
+      const kpi = (title, list, note) => h('div', h('span', title), h('b', String(list.length)), h('small', note || extra(list)));
+      view.replaceChildren(
+        h('div.stats-head',
+          tabs([['mes', 'Mensual'], ['tri', 'Trimestral'], ['sem', 'Semestral'], ['ano', 'Anual']], mode, v => { mode = v; paint(); }),
+          names && h('div.stats-legend', series.map(x => h('span', h('i', { style: 'background:var(--' + (x.cls ? 'prev' : 'now') + ')' }), x.name)))),
+        h('div.stats-kpis',
+          kpi(year + ' hasta hoy', mine, extra(mine) + ' · ' + (diff ? (diff > 0 ? '+' : '−') + Math.abs(diff) + ' que' : 'igual que') + ' a esta fecha en ' + (year - 1)),
+          kpi((year - 1) + ' a esta fecha', sameDate),
+          kpi((year - 1) + ' completo', past)),
+        h('div.stats-plot', { 'aria-hidden': 'true' }, labels.map((label, i) => h('div.stats-group', series.map(x => {
+          const v = x.values[i];
+          return h('div.stats-bar' + x.cls, { title: label + ' ' + x.name + ': ' + (v ?? 'aún no llega') },
+            v ? h('span', String(v)) : null, v ? h('i', { style: 'height:' + Math.round(v / max * 160) + 'px' }) : null);
+        })))),
+        h('div.stats-axis', { 'aria-hidden': 'true' }, labels.map(x => h('span', x))),
+        h('table.sr-only', h('caption', KINDS[kind].many + ' terminados'), h('tr', h('th', 'Periodo'), series.map(x => h('th', x.name))),
+          labels.map((label, i) => h('tr', h('th', label), series.map(x => h('td', String(x.values[i] ?? '—')))))));
+    };
+    paint();
+    M.ui.modal('Estadísticas de ' + many, view, c => [btn('Cerrar', c)], { wide: true });
+  }
+
   function listPage(kind) {
     const spec = SPECS[kind], meta = KINDS[kind];
     const s = state[kind] || (state[kind] = { q: '', tile: null });
@@ -2062,6 +2185,7 @@ window.M = window.M || {};
       h('header.page-head', h('h1', icon(meta.icon, 20), meta.many),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar ' + meta.many, value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
+          (kind === 'book' || kind === 'course') && btn('Estadísticas', () => statsDialog(kind)),
           btn(meta.one, () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }))),
       bar,
       h('section.card.fill', body));
