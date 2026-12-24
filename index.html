@@ -342,6 +342,7 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .wk-card .icon-btn{width:24px;height:24px;margin:4px 3px 0 0}
 .wk-add{display:flex;align-items:center;justify-content:center;gap:5px;margin:6px;padding:6px;flex:none;background:none;border:1px dashed var(--line-strong);border-radius:11px;font-size:11px;font-weight:600;color:var(--mute)}
 .wk-add:hover{color:var(--ink);background:var(--surface-2)}
+.day-strip{display:none}
 /* «Añadir» aparece al pasar por el día; en hoy se ve siempre */
 @media (hover:hover){.wk-day:not(.today) .wk-add{opacity:0}.wk-day:hover .wk-add,.wk-day .wk-add:focus-visible{opacity:1}}
 
@@ -713,10 +714,13 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .billboard .bb-main,.billboard .bb-alt{height:40px}
   .billboard .bb-foot{position:static;display:block;padding:0 0 14px;background:var(--surface)}
   .billboard .bb-dots{position:absolute;top:12px;right:14px}
-  .billboard .bb-tools{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin:0;padding:12px 14px 0;scrollbar-width:none}
-  .billboard .bb-chip{flex:none;display:block}
+  .billboard .bb-tools{flex-direction:column;align-items:stretch;margin:0;padding:12px 14px 0;gap:8px}
+  .billboard .bb-chip{display:block;height:42px;line-height:42px;text-align:left;font-size:13px;background:var(--bg);box-shadow:none}
   /* Biblioteca: cada fila de la tabla pasa a ser una ficha apilada */
-  .page .stats,.page .stats.pick{grid-template-columns:1fr 1fr;grid-auto-flow:row}
+  .page .stats,.page .stats.pick{display:flex;overflow-x:auto;gap:8px;scrollbar-width:none}
+  .page .stat{flex:none;gap:10px;padding:8px 14px;border-radius:999px;align-items:center}
+  .page .stat b{font-size:17px}
+  .table-wrap td.nil{display:none}
   .table-wrap{max-height:none;overflow:visible}
   .table-wrap table,.table-wrap tbody{display:block}
   .table-wrap colgroup,.table-wrap thead{display:none}
@@ -727,17 +731,31 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .card.fill,.page .card{overflow:visible}
   /* Horario: un día debajo de otro, empezando por hoy */
   .page .plan,.page .paths{flex:none}
-  .plan-bar{flex-wrap:wrap}
-  .plan-bar h3{min-width:0;flex:1;font-size:17px}
+  .plan-bar{gap:6px;padding:0}
+  .plan-bar h3{min-width:0;flex:1;font-size:16px;white-space:nowrap}
+  .plan-bar>.btn:last-child{display:none}
   .plan-bar .grow{display:none}
+  .plan{padding-bottom:56px}
   .page .wk{display:flex;flex-direction:column;flex:none}
   .wk-day{min-height:0}
-  .wk-day.today,.wk-day.today~.wk-day{order:-1}
+  .wk-day:not(.picked){display:none}
+  .day-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:5;background:var(--bg);padding:4px 0}
+  .day-strip button{position:relative;display:grid;justify-items:center;gap:1px;min-height:52px;padding:6px 0 9px;border:0;border-radius:14px;background:var(--surface);color:var(--mute)}
+  .day-strip span{font-size:10px;font-weight:700;text-transform:capitalize}
+  .day-strip b{font:400 18px var(--serif);color:var(--ink)}
+  .day-strip .today{box-shadow:inset 0 0 0 1.5px var(--ink)}
+  .day-strip .on,.day-strip .on b{background:var(--solid);color:var(--on-solid)}
+  .day-strip .on b{background:none}
+  .day-strip .busy::after{content:'';position:absolute;bottom:4px;width:4px;height:4px;border-radius:4px;background:currentColor}
   .wk-day>header{display:flex;align-items:baseline;gap:8px;padding:12px 14px 4px}
   .wk-day>header b{font-size:22px}
   .wk-day>header small{margin-left:auto;font-size:11px}
   .wk-day>ul{overflow:visible;padding:4px 10px}
   .wk-add{padding:10px}
+  .plan-head h1{display:none}
+  .plan-head .tools .tabs{flex:1}
+  .plan-head .tools .tabs button{flex:1;padding-block:9px}
+  .plan-head .tools>.btn{position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;height:46px;padding:0 18px;border-radius:999px;box-shadow:var(--shadow-lg)}
   .plan-course,.wk-open b{font-size:14px}
   .plan-where{font-size:12px}
   .plan-row>input{width:20px;height:20px}
@@ -1466,7 +1484,7 @@ window.M = window.M || {};
       h('thead', h('tr', cols.map((c, i) => h('th', { class: c.num ? 'num' : '', 'aria-sort': st?.i === i ? (st.dir > 0 ? 'ascending' : 'descending') : null },
         c.label && h('button', { type: 'button', onclick: () => { sortState[id] = { i, dir: st?.i === i ? -st.dir : 1 }; draw(); } }, c.label, st?.i === i ? (st.dir > 0 ? ' ↑' : ' ↓') : ''))))),
       h('tbody', rows.map(r => h('tr', onRow && { tabindex: 0, class: 'click', onclick: e => { if (!e.target.closest('button,a,input')) onRow(r); }, onkeydown: e => { if (e.key === 'Enter' && e.target.tagName === 'TR') onRow(r); } },
-        cols.map(c => h('td', { class: c.num ? 'num' : '' }, c.get(r) ?? '—')))))));
+        cols.map(c => { const v = c.get(r) ?? '—'; return h('td', { class: (c.num ? 'num' : '') + (v === '—' ? ' nil' : '') }, v); }))))));
     return wrap;
   }
 
@@ -2892,7 +2910,7 @@ window.M = window.M || {};
   const { icon, btn, iconBtn, badge, bar, progress, tabs, table, formModal, confirmBox, attempt, emptyState } = M.ui;
   const { add, upd, del } = M.ops;
 
-  let view = 'horario', weekStart = null;
+  let view = 'horario', weekStart = null, picked = null;
   const DAYS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
   const weekday = s => (parse(s).getDay() + 6) % 7 + 1;
   const nodeOptions = () => store.all('nodes').filter(n => !['author'].includes(n.kind)).map(n => [n.id, KINDS[n.kind].one + ' · ' + n.title]);
@@ -3022,16 +3040,36 @@ window.M = window.M || {};
       ].sort((a, b) => (a[0].start_time || '').localeCompare(b[0].start_time || ''));
       const minutes = items.reduce((s, [x]) => s + (x.minutes || 0), 0);
       const planned = planOn(date).flatMap(x => x.courses), made = planned.filter(c => studiedOn(c.id, date).length).length;
-      return h('section.wk-day' + (date === t ? '.today' : ''), { 'aria-label': DAYS_LONG[i] + ' ' + short(date) },
+      return h('section.wk-day' + (date === t ? '.today' : '') + (date === picked ? '.picked' : ''), { 'aria-label': DAYS_LONG[i] + ' ' + short(date) },
         h('header', h('span', DAYS_LONG[i]), h('b', String(parse(date).getDate())), h('small', minutes ? hours(minutes) + (planned.length && date <= t ? ' · ' + made + '/' + planned.length + ' ✓' : '') : 'Libre')),
         h('ul', items.map(([x, isFixed]) => isFixed === null ? planCard(x, date) : weekCard(x, isFixed))),
         h('button.wk-add', { type: 'button', 'aria-label': 'Añadir actividad el ' + DAYS_LONG[i] + ' ' + short(date), onclick: () => editActivity(null, { due_on: date }) }, icon('plus', 14), 'Añadir'));
     };
 
+    if (!dates.includes(picked)) picked = dates.includes(t) ? t : dates[0];
+    const pick = d => { picked = d; M.render(); };
+    const busy = d => planOn(d).length + slotsOn(d).length + acts.filter(a => a.due_on === d).length;
+    const strip = h('div.day-strip', dates.map((d, i) => h('button' + (d === picked ? '.on' : '') + (d === t ? '.today' : '') + (busy(d) ? '.busy' : ''),
+      { type: 'button', 'aria-label': 'Ver ' + DAYS_LONG[i] + ' ' + short(d), 'aria-pressed': String(d === picked), onclick: () => pick(d) },
+      h('span', DAYS[i]), h('b', String(parse(d).getDate())))));
+    // Deslizar el dedo pasa de un día a otro
+    const swipe = el => {
+      let x = null, y = null;
+      el.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+      el.addEventListener('touchend', e => {
+        if (x === null) return;
+        const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y, next = dates[dates.indexOf(picked) + (dx < 0 ? 1 : -1)];
+        x = null;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && next) pick(next);
+      }, { passive: true });
+      return el;
+    };
+
     return h('div.plan',
       h('div.plan-bar', iconBtn('left', 'Semana anterior', () => shift(-1)), h('h3', short(dates[0]) + ' – ' + short(dates[6]) + ' ' + dates[6].slice(0, 4)), iconBtn('right', 'Semana siguiente', () => shift(1)),
-        btn('Hoy', () => { weekStart = null; M.render(); }), h('span.grow'), btn('Horario', () => editSlot(null), { icon: 'plus' })),
-      markedWeek(h('div.wk', { style: 'grid-template-columns:' + dates.map(d => 'minmax(0,' + (d === t ? '1.6' : '1') + 'fr)').join(' ') }, dates.map(column))));
+        btn('Hoy', () => { weekStart = null; picked = null; M.render(); }), h('span.grow'), btn('Horario', () => editSlot(null), { icon: 'plus' })),
+      strip,
+      swipe(markedWeek(h('div.wk', { style: 'grid-template-columns:' + dates.map(d => 'minmax(0,' + (d === t ? '1.6' : '1') + 'fr)').join(' ') }, dates.map(column)))));
   }
 
   function goals() {
@@ -3284,7 +3322,7 @@ window.M = window.M || {};
   function schedule() {
     const body = { ruta: roadmap, objetivos: goals, horario: timetable }[view]();
     return h('div.page',
-      h('header.page-head', h('h1', icon('calendar', 20), 'Plan'),
+      h('header.page-head.plan-head', h('h1', icon('calendar', 20), 'Plan'),
         h('div.tools', tabs([['horario', 'Horario'], ['ruta', 'Programa'], ['objetivos', 'Objetivos']], view, v => { view = v; inside = false; M.render(); }),
           view === 'ruta' && inside && btn('Etapa', () => editStage(null), { kind: 'primary', icon: 'plus' }),
           view !== 'objetivos' && view !== 'ruta' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
