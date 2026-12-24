@@ -894,6 +894,8 @@ window.M = window.M || {};
     evidence: { metaanalisis: 'Metaanálisis', ensayo_controlado: 'Ensayo controlado', observacional: 'Estudio observacional', estudio_de_caso: 'Estudio de caso', opinion_experta: 'Opinión experta', divulgacion: 'Divulgación', sin_evaluar: 'Sin evaluar' },
     origin: { libro: 'Libro', curso: 'Curso', investigacion: 'Investigación', conversacion: 'Conversación', experiencia: 'Experiencia', pelicula: 'Película', anime: 'Anime', reflexion: 'Reflexión filosófica' },
     level: { 1: 'Inicial', 2: 'Básico', 3: 'Competente', 4: 'Avanzado', 5: 'Experto' },
+    bookFormat: { fisico: 'Físico', digital: 'Digital' },
+    holding: { en_casa: 'En mi biblioteca', prestado: 'Lo presté', me_prestaron: 'Me lo prestaron' },
     studyStatus: { pendiente: 'Pendiente', aprendiendo: 'Aprendiendo', aprendido: 'Aprendido' },
     caseSubject: { persona: 'Persona', empresa: 'Empresa' },
     caseOutcome: { exito: 'Éxito', fracaso: 'Fracaso' },
@@ -908,7 +910,7 @@ window.M = window.M || {};
   const TABLES = {
     taxonomy: { name: { r: true, max: 120 }, level: { r: true, n: [1, 4] }, parent_id: { fk: 'taxonomy' } },
     nodes: { kind: { r: true, e: KINDS }, title: { r: true, max: 400 }, disambiguator: {}, topic_id: { fk: 'taxonomy' }, tags: {} },
-    books: { isbn: { max: 13 }, status: { r: true, e: E.bookStatus }, total_pages: { n: [1, 100000] }, current_page: { n: [0, 100000] }, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, impact: { n: [1, 5] }, reflection: {}, cover_path: {} },
+    books: { isbn: { max: 13 }, status: { r: true, e: E.bookStatus }, total_pages: { n: [1, 100000] }, current_page: { n: [0, 100000] }, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, impact: { n: [1, 5] }, reflection: {}, cover_path: {}, format: { e: E.bookFormat }, holding: { e: E.holding }, holder: { max: 120 }, cover_url: { url: 1 } },
     book_reads: { book_id: nodeFk, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, notes: {} },
     quotes: { node_id: nodeFk, body: { r: true }, locator: {}, comment: {} },
     courses: { review_every: {}, review_on: { d: 1 }, cover_path: {}, institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, plan_from: { d: 1 }, plan_to: { d: 1 }, plan_time: {}, plan_minutes: { n: [1, 1440] }, progress: { n: [0, 100] }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
@@ -1940,6 +1942,18 @@ window.M = window.M || {};
       recordRows(notes, u => h('li', h('b', fdate(u.on_date)), h('span.grow', u.learned), removeRow('doc_updates', u, 'actualización'))));
   }
 
+  /** Días reales: de la fecha de inicio a la de fin; si sigue en marcha, hasta hoy. */
+  M.daysOf = r => {
+    const going = r.status === 'leyendo' || r.status === 'en_curso';
+    const done = r.status === 'terminado' || r.status === 'completado';
+    const end = done ? r.finished_on : going ? today() : null;
+    if (!r.started_on || !end || end < r.started_on) return null;
+    return { n: Math.round((M.parse(end) - M.parse(r.started_on)) / 864e5), going };
+  };
+  M.daysCell = r => { const d = M.daysOf(r); return d ? M.plural(d.n, 'día', 'días') + (d.going ? ' y contando' : '') : '—'; };
+  M.daysSort = r => M.daysOf(r)?.n ?? -1;
+  M.whereCell = r => r.holding === 'prestado' ? badge('Lo presté' + (r.holder ? ' · ' + r.holder : ''), 'warn')
+    : r.holding === 'me_prestaron' ? badge('Me lo prestaron' + (r.holder ? ' · ' + r.holder : ''), 'info') : r.holding === 'en_casa' ? 'En casa' : '—';
   M.startCell = r => {
     const day = r.plan_from || r.started_on;
     return day ? fdate(day) + (r.plan_time ? ' · ' + r.plan_time : '') : '—';
@@ -1967,10 +1981,14 @@ window.M = window.M || {};
       fields: () => [
         { k: 'status', label: 'Estado', type: 'select', options: E.bookStatus, req: true },
         { k: 'total_pages', label: 'Páginas', type: 'number', min: 1 },
+        { k: 'started_on', label: 'Empecé el', type: 'date' },
         { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'terminado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
+        { k: 'format', label: 'Formato', type: 'select', options: E.bookFormat },
+        { k: 'holding', label: '¿Dónde está?', type: 'select', options: E.holding },
+        { k: 'holder', label: '¿Quién?', when: v => v.holding === 'prestado' || v.holding === 'me_prestaron', hint: 'A quién se lo presté, o quién me lo prestó' },
         { k: 'rating', label: 'Valoración', type: 'stars' },
-        { k: 'started_on', label: 'Inicio', type: 'date', more: true },
         { k: 'isbn', label: 'ISBN', hint: 'Está junto al código de barras; con él aparece la portada (se pide a Google Books)', more: true },
+        { k: 'cover_url', label: 'Enlace de la portada', type: 'url', more: true },
         { k: 'cover', label: 'Portada', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path', more: true }
       ],
       normalize(d, rec) {
@@ -1990,8 +2008,12 @@ window.M = window.M || {};
         { label: 'Autor', get: authorNames },
         { label: 'Disciplina', get: topicName },
         { label: 'Estado', width: '110px', get: r => badge(E.bookStatus[r.status], tone[r.status]), sort: r => r.status },
-        { label: 'Páginas', width: '110px', get: r => r.total_pages || '—', sort: r => r.total_pages || 0 },
-        { label: 'Terminado', width: '115px', get: r => fdate(r.finished_on), sort: r => r.finished_on || '' },
+        { label: '¿Dónde está?', width: '250px', get: M.whereCell, sort: r => (r.holding || 'z') + (r.holder || '') },
+        { label: 'Formato', width: '90px', get: r => E.bookFormat[r.format] || '—', sort: r => r.format || '' },
+        { label: 'Páginas', width: '90px', get: r => r.total_pages || '—', sort: r => r.total_pages || 0 },
+        { label: 'Empezado', width: '110px', get: r => r.started_on ? fdate(r.started_on) : '—', sort: r => r.started_on || '' },
+        { label: 'Terminado', width: '110px', get: r => r.finished_on ? fdate(r.finished_on) : '—', sort: r => r.finished_on || '' },
+        { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort },
         { label: 'Valoración', width: '100px', get: r => stars(r.rating), sort: r => r.rating || 0 }
       ],
       actions(rec) {
@@ -2000,7 +2022,7 @@ window.M = window.M || {};
           upd('books', { id: rec.id, status: 'leyendo', current_page: 0, started_on: today(), finished_on: null })]), 'Relectura iniciada'));
         return rec.status === 'terminado' ? [btn('Releer', reread)] : [];
       },
-      summary: rec => [facts([['Autor', authorNames(rec)], ['Páginas', rec.total_pages], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Valoración', rec.rating && stars(rec.rating)]])],
+      summary: rec => [facts([['Autor', authorNames(rec)], ['¿Dónde está?', M.whereCell(rec)], ['Formato', E.bookFormat[rec.format]], ['Tiempo de lectura', M.daysCell(rec)], ['Páginas', rec.total_pages], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Valoración', rec.rating && stars(rec.rating)]])],
       work: rec => {
         const reads = store.all('book_reads').filter(r => r.book_id === rec.id).sort((a, b) => String(b.finished_on).localeCompare(String(a.finished_on)));
         return [sessionList(rec.id), quoteList(rec.id), reads.length && h('section.block', h('header', h('h3', 'Lecturas anteriores')), recordRows(reads, r => h('li', h('b', fdate(r.started_on) + ' – ' + fdate(r.finished_on)), stars(r.rating), h('span.grow.muted', r.notes || ''), removeRow('book_reads', r, 'lectura'))))];
@@ -2060,9 +2082,10 @@ window.M = window.M || {};
         { label: 'Estado', width: '115px', get: r => badge(E.courseStatus[r.status], tone[r.status]), sort: r => r.status },
         { label: 'Progreso', width: '150px', get: r => progress(metrics.courseProgress(store.db, r) / 100), sort: r => metrics.courseProgress(store.db, r) },
         { label: 'Duración', width: '90px', num: true, get: r => r.duration_hours != null ? num(r.duration_hours) + ' h' : '—', sort: r => r.duration_hours || 0 },
-        { label: 'Finalizado', width: '115px', get: r => fdate(r.finished_on), sort: r => r.finished_on || '' }
+        { label: 'Finalizado', width: '115px', get: r => r.finished_on ? fdate(r.finished_on) : '—', sort: r => r.finished_on || '' },
+        { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort }
       ],
-      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes), refresher(rec)],
+      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes), refresher(rec)],
       work: rec => {
         const tests = store.all('assessments').filter(a => a.course_id === rec.id);
         const openTest = () => formModal('Añadir evaluación', [
@@ -2309,13 +2332,15 @@ window.M = window.M || {};
 
   function cover(rec) {
     const box = h('span.cover.' + M.ui.tone(rec.topic_id), icon(KINDS[rec.kind].icon, 26), h('span.cover-title', rec.title));
-    if (!rec.cover_path && rec.isbn) {
-      // Portada de Google Books por ISBN. Si no la tiene, responde una imagen de relleno de 128 × 170: se ignora
+    if (!rec.cover_path && (rec.cover_url || rec.isbn)) {
+      // Primero tu enlace; si falla, la portada de Google Books por ISBN. Sin portada, Google responde un relleno de 128 × 170
       const img = h('img', { alt: rec.title, referrerpolicy: 'no-referrer' });
       const none = () => { box.closest('.nf-card')?.classList.remove('pic'); box.closest('.nf-pic')?.remove(); };
-      img.addEventListener('load', () => { if (img.naturalWidth === 128 && img.naturalHeight === 170) none(); else { box.replaceChildren(img); wash(img); } });
-      img.addEventListener('error', none);
-      img.src = 'https://books.google.com/books/content?vid=ISBN:' + encodeURIComponent(rec.isbn) + '&printsec=frontcover&img=1&zoom=1';
+      const byCode = () => rec.isbn && 'https://books.google.com/books/content?vid=ISBN:' + encodeURIComponent(rec.isbn) + '&printsec=frontcover&img=1&zoom=1';
+      let coded = !rec.cover_url;
+      img.addEventListener('load', () => { if (coded && img.naturalWidth === 128 && img.naturalHeight === 170) none(); else { box.replaceChildren(img); wash(img); } });
+      img.addEventListener('error', () => { if (coded || !byCode()) return none(); coded = true; img.src = byCode(); });
+      img.src = rec.cover_url || byCode();
     }
     if (rec.cover_path) {
       const show = url => {
@@ -2343,7 +2368,7 @@ window.M = window.M || {};
     const courseYear = r => r.status === 'completado' && thisYear(r.finished_on);
     const certYear = r => r.status === 'obtenida' && thisYear(r.issued_on);
     return ({
-      book: [['Leyendo', is('status', 'leyendo')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'terminado')], ['Terminados en ' + year, bookYear]],
+      book: [['Leyendo', is('status', 'leyendo')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'terminado')], ['Terminados en ' + year, bookYear], ['Lo presté', is('holding', 'prestado')], ['Me lo prestaron', is('holding', 'me_prestaron')]],
       course: [['En curso', is('status', 'en_curso')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'completado')], ['Terminados en ' + year, courseYear]],
       certification: [['En proceso', is('status', 'en_proceso')], ['Vencidas', cert('vencida')], ['Por vencer (90 días)', cert('por_vencer')], ['Vigentes', cert('vigente')], ['Obtenidas en ' + year, certYear]],
       research: [['Todas', null], ['Con documento', r => !!r.document_path], ['Con reflexión propia', r => !!(r.reflection || r.impact_reason)], ['Sin evaluar', r => !r.evidence_level || r.evidence_level === 'sin_evaluar']],
@@ -2382,6 +2407,37 @@ window.M = window.M || {};
         h('span', E.level[c.level] + (c.target_level > c.level ? ' → ' + E.level[c.target_level] : ' · en su objetivo')),
         h('em', M.plural(links, 'contribución', 'contribuciones')));
     }));
+  }
+
+  /** Lo que ayuda a decidir: cuánto tardas de verdad, qué está abierto, qué está fuera de casa. */
+  function decide(kind) {
+    const items = store.records(kind), book = kind === 'book';
+    const done = items.map(r => ({ r, d: M.daysOf(r) })).filter(x => x.d && !x.d.going);
+    const open = items.map(r => ({ r, d: M.daysOf(r) })).filter(x => x.d && x.d.going).sort((a, b) => b.d.n - a.d.n);
+    const avg = list => Math.round(list.reduce((t, x) => t + x.d.n, 0) / list.length);
+    const days = n => M.plural(n, 'día', 'días');
+    const sorted = [...done].sort((a, b) => a.d.n - b.d.n);
+    const areas = new Map();
+    for (const r of items) {
+      const name = store.discipline(r.topic_id)?.name || 'Sin clasificar';
+      const a = areas.get(name) || areas.set(name, { name, total: 0, done: 0, timed: [] }).get(name);
+      a.total++;
+      if (r.status === 'terminado' || r.status === 'completado') a.done++;
+      const d = M.daysOf(r);
+      if (d && !d.going) a.timed.push({ d });
+    }
+    const out = book ? items.filter(r => r.holding === 'prestado') : [];
+    const borrowed = book ? items.filter(r => r.holding === 'me_prestaron') : [];
+    const list = (title, rows) => rows.length ? [h('h4.group', title), h('ul.rows', rows.map(([a, b]) => h('li', h('span.grow', a), h('small.muted', b))))] : null;
+    return h('div.decide',
+      h('p', done.length ? ['Terminas ', book ? 'un libro' : 'un curso', ' en ', h('strong', days(avg(done))), ' de media (', String(done.length), ' con las dos fechas).',
+        sorted.length > 1 ? ' El más rápido: ' + sorted[0].r.title + ' (' + days(sorted[0].d.n) + '). El más lento: ' + sorted.at(-1).r.title + ' (' + days(sorted.at(-1).d.n) + ').' : '']
+        : 'Todavía no hay ninguno con fecha de inicio y de fin.'),
+      list('Abiertos ahora', open.map(x => [x.r.title, 'llevas ' + days(x.d.n)])),
+      list('Por clasificación', [...areas.values()].sort((a, b) => b.total - a.total).map(a => [a.name, a.done + ' de ' + a.total + ' terminados' + (a.timed.length ? ' · ' + days(avg(a.timed)) + ' de media' : '')])),
+      list('Prestados fuera: ' + out.length, out.map(r => [r.title, r.holder || 'sin nombre'])),
+      list('Me los prestaron: ' + borrowed.length, borrowed.map(r => [r.title, r.holder || 'sin nombre'])),
+      h('h4.group', 'Por año'));
   }
 
   /** Terminados por periodo, este año frente al anterior. Cada relectura cuenta. */
@@ -2436,7 +2492,7 @@ window.M = window.M || {};
           (diff ? ' (' + (diff > 0 ? '+' : '−') + Math.abs(diff) + ').' : ' (igual).')));
     };
     paint();
-    M.ui.modal('Estadísticas de ' + many, view, c => [btn('Cerrar', c)], { wide: true });
+    M.ui.modal('Estadísticas de ' + many, h('div', kind === 'book' || kind === 'course' ? decide(kind) : null, view), c => [btn('Cerrar', c)], { wide: true });
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
@@ -2509,6 +2565,7 @@ window.M = window.M || {};
       ...(new Set(all.map(r => r.kind)).size > 1 ? [{ label: 'Tipo', width: '130px', get: r => KINDS[r.kind].one, sort: r => KINDS[r.kind].one }] : []),
       { label: 'Autor o entidad', get: r => byWho(r) || '—', sort: byWho },
       { label: 'Empieza', width: '150px', get: M.startCell, sort: r => (r.plan_from || r.started_on || '9999') + (r.plan_time || '') },
+      { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort },
       { label: 'Avance', width: '140px', get: progressCell, sort: r => r.kind === 'course' ? metrics.courseProgress(store.db, r) : r.progress || 0 },
       { label: 'Disciplina', get: r => M.topicName(r), sort: r => M.topicName(r) },
       { label: 'Estado', width: '120px', get: r => STATES[stateOf(r)] ? badge(...STATES[stateOf(r)]) : '—', sort: r => order[stateOf(r)] }
@@ -2517,7 +2574,7 @@ window.M = window.M || {};
       const q = norm(s.q);
       // Las cifras por tipo respetan los demás filtros
       const base = all.filter(r => (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
-        (!q || norm([r.title, byWho(r), r.tags.join(' '), M.topicName(r)].join(' ')).includes(q)));
+        (!q || norm([r.title, byWho(r), r.holder, r.tags.join(' '), M.topicName(r)].join(' ')).includes(q)));
       const rows = base.filter(r => s.tile == null || r.kind === ALL_KINDS[s.tile])
         .sort((a, b) => (groups ? groups.rank(a) - groups.rank(b) : order[stateOf(a)] - order[stateOf(b)]) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       bar.replaceChildren(statTiles(ALL_KINDS.map(k => [KINDS[k].many, base.filter(r => r.kind === k).length]), s.tile, i => { s.tile = i; draw(); }));
@@ -2557,11 +2614,11 @@ window.M = window.M || {};
 
     const rank = rankOf(kind);
     const groups = kind === 'course' ? byStage(all) : null;
-    const cols = () => kind === 'course' ? filled(spec.columns().filter(c => !(groups && c.label === 'Etapa')), all) : spec.columns();
+    const cols = () => kind === 'course' || kind === 'book' ? filled(spec.columns().filter(c => !(groups && c.label === 'Etapa')), all) : spec.columns();
     const draw = () => {
       const q = norm(s.q), test = s.tile == null ? null : tiles[s.tile][1];
       const rows = all.filter(r => (!test || test(r)) &&
-        (!q || norm([r.title, M.authorNames(r), r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
+        (!q || norm([r.title, M.authorNames(r), r.holder, r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
         .sort((a, b) => (groups ? groups.rank(a) - groups.rank(b) : rank(a) - rank(b)) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       let content;
       if (!all.length) content = emptyState('Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
@@ -2820,7 +2877,7 @@ window.M = window.M || {};
       return { rec, ratio, pending, tracked, last: on, idle: tracked && since ? Math.round((parse(t) - parse(since)) / 864e5) : null };
     };
     const all = [
-      ...store.records('book').filter(b => b.status === 'leyendo').map(b => ({ ...item(b, null, '—', true), text: b.total_pages ? plural(b.total_pages, 'página', 'páginas') : null })),
+      ...store.records('book').filter(b => b.status === 'leyendo').map(b => ({ ...item(b, null, '—', true), text: [M.daysOf(b) && 'Llevas ' + plural(M.daysOf(b).n, 'día', 'días'), b.total_pages && plural(b.total_pages, 'página', 'páginas')].filter(Boolean).join(' · ') || null })),
       ...store.records('course').filter(c => c.status === 'en_curso').map(c => {
         const left = db.lessons.filter(l => l.course_id === c.id && !l.done_on).length;
         return item(c, metrics.courseProgress(db, c) / 100, left ? plural(left, 'lección', 'lecciones') : '—', true);
@@ -2856,8 +2913,8 @@ window.M = window.M || {};
   /** La tarjeta de siempre: color del tema, qué falta, avance y su acción. */
   function card({ rec, line, note, warn, ratio, button, flag }) {
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
-    return h('li.nf-card.' + tone(rec.topic_id) + (rec.cover_path || rec.isbn ? '.pic' : ''),
-      (rec.cover_path || rec.isbn) && h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)),
+    return h('li.nf-card.' + tone(rec.topic_id) + (rec.cover_path || rec.cover_url || rec.isbn ? '.pic' : ''),
+      (rec.cover_path || rec.cover_url || rec.isbn) && h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)),
       h('a', { href: link(rec) },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
         h('b', rec.title),
@@ -2930,7 +2987,7 @@ window.M = window.M || {};
     const paint = () => {
       const i = featured[slide], rec = i && i.rec;
       stage.className = 'bb-stage ' + (rec ? tone(rec.topic_id) : 'tn');
-      stage.replaceChildren(...(rec ? [rec.cover_path || rec.isbn ? h('div.bb-cover', M.cover(rec)) : h('div.bb-mark', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 130)), h('div.bb-text',
+      stage.replaceChildren(...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', M.cover(rec)) : h('div.bb-mark', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 130)), h('div.bb-text',
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
         h('p', [byOf(rec), todayAt(rec), detail(i), idleText(i)].filter(Boolean).join(' · ')),
