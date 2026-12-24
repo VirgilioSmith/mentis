@@ -690,6 +690,8 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .graph svg:active{cursor:grabbing}
 
 /* Teléfono: una sola columna, la página se desplaza entera y el menú va abajo */
+.table-wrap tbody tr.group th{position:static;text-align:left;padding:16px 18px 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);border-bottom:1px solid var(--line)}
+.tools .ftoggle{display:none}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -801,6 +803,15 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .drawer li:has(>input[type=checkbox])>.muted{grid-column:2;grid-row:2;font-size:11px}
   .drawer li:has(>input[type=checkbox])>button{grid-column:3;grid-row:1/span 2}
   .modal .form>*{grid-column:1/-1;min-width:0}
+  .table-wrap tbody tr.group{display:block;padding:0}
+  .table-wrap tbody tr.group th{display:block;width:100%;padding:14px 14px 6px}
+  .page-head .tools.lib input{flex:1 1 0}
+  .page-head .tools.lib .ftoggle{display:inline-flex;order:1}
+  .page-head .tools.lib .ftoggle[aria-expanded=true]{background:var(--solid);color:var(--on-solid)}
+  .page-head .tools.lib .btn.primary{order:2}
+  .page-head .tools.lib select,.page-head .tools.lib .btn:not(.ftoggle):not(.primary){display:none;order:3}
+  .page-head .tools.lib.open select{display:block}
+  .page-head .tools.lib.open .btn:not(.ftoggle):not(.primary){display:inline-flex}
 }
 </style>
 </head>
@@ -1492,9 +1503,9 @@ window.M = window.M || {};
 
   /** Tabla compacta ordenable. col: {label, get(row), sort(row), width, num} */
   const sortState = {};
-  function table(id, cols, rows, onRow, emptyText = 'Sin registros') {
+  function table(id, cols, rows, onRow, emptyText = 'Sin registros', group) {
     if (!rows.length) return emptyState(emptyText);
-    const st = sortState[id];
+    const st = sortState[id], original = rows;
     if (st) {
       const get = cols[st.i].sort || cols[st.i].get;
       rows = [...rows].sort((a, b) => {
@@ -1503,13 +1514,20 @@ window.M = window.M || {};
       });
     }
     const wrap = h('div.table-wrap', { tabindex: -1 });
-    const draw = () => wrap.replaceWith(table(id, cols, rows, onRow, emptyText));
+    const draw = () => wrap.replaceWith(table(id, cols, original, onRow, emptyText, group));
+    let last = null;
+    const heading = r => {
+      const g = !st && group?.(r);
+      if (!g || g === last) return null;
+      last = g;
+      return h('tr.group', h('th', { colspan: cols.length }, g));
+    };
     wrap.append(h('table',
       h('colgroup', cols.map(c => h('col', { style: c.width ? 'width:' + c.width : '' }))),
       h('thead', h('tr', cols.map((c, i) => h('th', { class: c.num ? 'num' : '', 'aria-sort': st?.i === i ? (st.dir > 0 ? 'ascending' : 'descending') : null },
-        c.label && h('button', { type: 'button', onclick: () => { sortState[id] = { i, dir: st?.i === i ? -st.dir : 1 }; draw(); } }, c.label, st?.i === i ? (st.dir > 0 ? ' ↑' : ' ↓') : ''))))),
-      h('tbody', rows.map(r => h('tr', onRow && { tabindex: 0, class: 'click', onclick: e => { if (!e.target.closest('button,a,input')) onRow(r); }, onkeydown: e => { if (e.key === 'Enter' && e.target.tagName === 'TR') onRow(r); } },
-        cols.map(c => { const v = c.get(r) ?? '—'; return h('td', { class: (c.num ? 'num' : '') + (v === '—' ? ' nil' : '') }, v); }))))));
+        c.label && h('button', { type: 'button', onclick: () => { if (st?.i === i && st.dir < 0) delete sortState[id]; else sortState[id] = { i, dir: st?.i === i ? -st.dir : 1 }; draw(); } }, c.label, st?.i === i ? (st.dir > 0 ? ' ↑' : ' ↓') : ''))))),
+      h('tbody', rows.map(r => [heading(r), h('tr', onRow && { tabindex: 0, class: 'click', onclick: e => { if (!e.target.closest('button,a,input')) onRow(r); }, onkeydown: e => { if (e.key === 'Enter' && e.target.tagName === 'TR') onRow(r); } },
+        cols.map(c => { const v = c.get(r) ?? '—'; return h('td', { class: (c.num ? 'num' : '') + (v === '—' ? ' nil' : '') }, v); }))]))));
     return wrap;
   }
 
@@ -1922,6 +1940,10 @@ window.M = window.M || {};
       recordRows(notes, u => h('li', h('b', fdate(u.on_date)), h('span.grow', u.learned), removeRow('doc_updates', u, 'actualización'))));
   }
 
+  M.startCell = r => {
+    const day = r.plan_from || r.started_on;
+    return day ? fdate(day) + (r.plan_time ? ' · ' + r.plan_time : '') : '—';
+  };
   const stageName = id => { const l = M.store.db.links.find(x => x.relation === 'paso_de_ruta' && x.target_id === id); return l ? M.store.get('nodes', l.source_id)?.title : null; };
   /** Los cursos de una ruta, con su check. */
   function courseParts(rec) {
@@ -2033,6 +2055,7 @@ window.M = window.M || {};
         { label: 'Curso', get: r => h('b', r.title), sort: r => r.title },
         { label: 'Etapa', width: '110px', get: r => stageName(r.id) || '—', sort: r => stageName(r.id) || 'zz' },
         { label: 'Institución o plataforma', get: r => r.institution || r.platform },
+        { label: 'Empieza', width: '150px', get: M.startCell, sort: r => (r.plan_from || r.started_on || '9999') + (r.plan_time || '') },
         { label: 'Disciplina', get: topicName },
         { label: 'Estado', width: '115px', get: r => badge(E.courseStatus[r.status], tone[r.status]), sort: r => r.status },
         { label: 'Progreso', width: '150px', get: r => progress(metrics.courseProgress(store.db, r) / 100), sort: r => metrics.courseProgress(store.db, r) },
@@ -2269,7 +2292,7 @@ window.M = window.M || {};
 window.M = window.M || {};
 (function (M) {
   'use strict';
-  const { h, norm, today, fdate, num, E, KINDS, SPECS, store, metrics } = M;
+  const { h, norm, today, parse, fdate, num, E, KINDS, SPECS, store, metrics } = M;
   const { icon, btn, iconBtn, badge, tabs, table, emptyState, formModal, attempt, progress } = M.ui;
   const { add, del } = M.ops;
 
@@ -2444,6 +2467,34 @@ window.M = window.M || {};
 
   const bySchedule = (a, b) => (a.plan_from || '9999').localeCompare(b.plan_from || '9999') || (a.plan_time || '').localeCompare(b.plan_time || '');
 
+  /** «Ahora», luego cada etapa del programa en orden y al final lo terminado. Sin etapas, no hay grupos. */
+  function byStage(rows) {
+    const stages = store.records('route').sort((a, b) => (a.starts_on || '9999').localeCompare(b.starts_on || '9999') || a.title.localeCompare(b.title, 'es', { numeric: true }));
+    const many = new Set(stages.map(x => x.disambiguator)).size > 1;
+    const of = new Map();
+    for (const l of store.all('links')) {
+      const i = l.relation === 'paso_de_ruta' ? stages.findIndex(x => x.id === l.source_id) : -1;
+      if (i >= 0 && (!of.has(l.target_id) || i < of.get(l.target_id))) of.set(l.target_id, i);
+    }
+    if (!rows.some(r => of.has(r.id))) return null;
+    const day = d => d && parse(d).getDate() + ' ' + M.MONTHS[parse(d).getMonth()];
+    const rank = r => stateOf(r) === 'curso' ? -1 : stateOf(r) === 'hecho' ? stages.length + 1 : of.has(r.id) ? of.get(r.id) : stages.length;
+    const label = r => {
+      const n = rank(r);
+      if (n < 0) return 'Ahora';
+      if (n >= stages.length) return n === stages.length ? 'Sin etapa' : 'Terminados';
+      const x = stages[n];
+      return [many && x.disambiguator, x.title, [day(x.starts_on), day(x.ends_on)].filter(Boolean).join(' – ')].filter(Boolean).join(' · ');
+    };
+    return { rank, label };
+  }
+  /** Fuera las columnas que no tienen nada en ningún registro. */
+  const filled = (cols, rows) => cols.filter(c => rows.some(r => (c.get(r) ?? '—') !== '—'));
+  const progressCell = r => {
+    const p = r.kind === 'course' ? metrics.courseProgress(store.db, r) : r.kind === 'document' ? r.progress || 0 : 0;
+    return p || (r.kind === 'course' && r.status === 'en_curso') ? progress(p / 100) : '—';
+  };
+
   function allPage() {
     const s = allState;
     const all = ALL_KINDS.flatMap(k => store.records(k));
@@ -2452,21 +2503,25 @@ window.M = window.M || {};
     const body = h('div.page-body');
     const bar = h('div.tilebar');
     const order = { curso: 0, pendiente: 1, '': 2, hecho: 3 };
+    const groups = byStage(all);
+    const cols = filled([
+      { label: 'Título', get: r => h('b', r.title), sort: r => r.title },
+      ...(new Set(all.map(r => r.kind)).size > 1 ? [{ label: 'Tipo', width: '130px', get: r => KINDS[r.kind].one, sort: r => KINDS[r.kind].one }] : []),
+      { label: 'Autor o entidad', get: r => byWho(r) || '—', sort: byWho },
+      { label: 'Empieza', width: '150px', get: M.startCell, sort: r => (r.plan_from || r.started_on || '9999') + (r.plan_time || '') },
+      { label: 'Avance', width: '140px', get: progressCell, sort: r => r.kind === 'course' ? metrics.courseProgress(store.db, r) : r.progress || 0 },
+      { label: 'Disciplina', get: r => M.topicName(r), sort: r => M.topicName(r) },
+      { label: 'Estado', width: '120px', get: r => STATES[stateOf(r)] ? badge(...STATES[stateOf(r)]) : '—', sort: r => order[stateOf(r)] }
+    ], all);
     const draw = () => {
       const q = norm(s.q);
       // Las cifras por tipo respetan los demás filtros
       const base = all.filter(r => (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
         (!q || norm([r.title, byWho(r), r.tags.join(' '), M.topicName(r)].join(' ')).includes(q)));
       const rows = base.filter(r => s.tile == null || r.kind === ALL_KINDS[s.tile])
-        .sort((a, b) => order[stateOf(a)] - order[stateOf(b)] || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
+        .sort((a, b) => (groups ? groups.rank(a) - groups.rank(b) : order[stateOf(a)] - order[stateOf(b)]) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       bar.replaceChildren(statTiles(ALL_KINDS.map(k => [KINDS[k].many, base.filter(r => r.kind === k).length]), s.tile, i => { s.tile = i; draw(); }));
-      body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.') : table('todo', [
-        { label: 'Título', get: r => h('b', r.title), sort: r => r.title },
-        { label: 'Tipo', width: '150px', get: r => KINDS[r.kind].one, sort: r => KINDS[r.kind].one },
-        { label: 'Autor o entidad', get: r => byWho(r) || '—', sort: byWho },
-        { label: 'Disciplina', get: r => M.topicName(r), sort: r => M.topicName(r) },
-        { label: 'Estado', width: '120px', get: r => STATES[stateOf(r)] ? badge(...STATES[stateOf(r)]) : '—', sort: r => order[stateOf(r)] }
-      ], rows, r => M.openEdit('todo', r), 'Sin coincidencias'));
+      body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.') : table('todo', cols, rows, r => M.openEdit('todo', r), 'Sin coincidencias', groups?.label));
     };
     draw();
 
@@ -2478,11 +2533,12 @@ window.M = window.M || {};
     };
     return h('div.page',
       h('header.page-head', h('h1', icon('book', 20), 'Todo'),
-        h('div.tools',
+        h('div.tools.lib' + (s.open ? '.open' : ''),
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar toda la biblioteca', value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
           pick('status', 'Estado', Object.entries(STATES).map(([k, v]) => [k, v[0]])),
-          pick('area', 'Clasificación', areas.map(a => [a.id, a.name])),
+          areas.length ? pick('area', 'Clasificación', areas.map(a => [a.id, a.name])) : null,
           btn('Estadísticas', () => statsDialog('all')),
+          h('button.btn.ftoggle', { type: 'button', 'aria-expanded': String(!!s.open), onclick: e => { s.open = !s.open; e.currentTarget.setAttribute('aria-expanded', String(s.open)); e.currentTarget.parentElement.classList.toggle('open', s.open); } }, 'Filtros'),
           btn('Añadir', addAny, { kind: 'primary', icon: 'plus' }))),
       bar,
       h('section.card.fill', body));
@@ -2500,16 +2556,18 @@ window.M = window.M || {};
     const open = r => r.kind ? M.openEdit(meta.route, r) : (location.hash = '#/' + meta.route + '/' + r.id);
 
     const rank = rankOf(kind);
+    const groups = kind === 'course' ? byStage(all) : null;
+    const cols = () => kind === 'course' ? filled(spec.columns().filter(c => !(groups && c.label === 'Etapa')), all) : spec.columns();
     const draw = () => {
       const q = norm(s.q), test = s.tile == null ? null : tiles[s.tile][1];
       const rows = all.filter(r => (!test || test(r)) &&
         (!q || norm([r.title, M.authorNames(r), r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
-        .sort((a, b) => rank(a) - rank(b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
+        .sort((a, b) => (groups ? groups.rank(a) - groups.rank(b) : rank(a) - rank(b)) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       let content;
       if (!all.length) content = emptyState('Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
       else if (!rows.length) content = emptyState('Sin coincidencias');
       else if (kind === 'competency') content = competencyCards(rows);
-      else content = table(kind, spec.columns(), rows, open, 'Sin coincidencias');
+      else content = table(kind, cols(), rows, open, 'Sin coincidencias', groups?.label);
       body.replaceChildren(content);
       bar.replaceChildren(statTiles(tiles.map(([label, fn]) => [label, fn ? all.filter(fn).length : all.length]), s.tile, i => { s.tile = i; draw(); }));
     };
