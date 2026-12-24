@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=1280">
 <script>if(Math.min(screen.width,screen.height)<700)document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale=1, viewport-fit=cover'</script>
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#F3F4F8">
+<meta name="theme-color" content="#F5F2EC">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="mentis">
 <link rel="apple-touch-icon" href="icono-180.png">
@@ -730,6 +730,18 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .steps>div{display:flex;gap:8px;margin-top:8px}
 .steps .btn{min-width:64px;justify-content:center}
 .steps .btn:disabled{opacity:.4}
+/* Tonos cálidos: crema, arena y verde suave (el tema oscuro no cambia) */
+:root:not([data-theme=dark]){
+  --bg:#F5F2EC;--surface:#FFFDF9;--surface-2:#F6F3ED;--surface-3:#EDE8DF;--line:#E5DFD4;--canvas:none;
+  --ink:#231F1A;--solid:#2E2922;--info:#6B5B3E;--info-soft:#F1EBDD;
+  --c0:#8A6A45;--c1:#5F7161;--c2:#A0785A;--c3:#8C5E52;--c4:#6E7250;--cn:#7C766B;
+  --p0:#EFE7DA;--p1:#E5E9E0;--p2:#F1E6DA;--p3:#EEE2DD;--p4:#E9EADC;--pn:#ECE9E2;
+}
+:root:not([data-theme=dark]) .bar-nav{background:var(--surface-3);box-shadow:none}
+:root:not([data-theme=dark]) .bar-nav a:hover{background:var(--surface-2)}
+:root:not([data-theme=dark]) .bar-nav a.on,:root:not([data-theme=dark]) .tabs button.on{background:#DED2BD;color:var(--ink);box-shadow:none}
+:root:not([data-theme=dark]) .washed::before{filter:blur(30px) sepia(.55) saturate(.9)}
+:root:not([data-theme=dark]) .bb-stage.washed::before{opacity:.35}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -1997,7 +2009,8 @@ window.M = window.M || {};
     if (!r.started_on || !end || end < r.started_on) return null;
     return { n: Math.round((M.parse(end) - M.parse(r.started_on)) / 864e5), going };
   };
-  M.daysCell = r => { const d = M.daysOf(r); return !d ? '—' : d.going && !d.n ? 'Desde hoy' : M.plural(d.n, 'día', 'días') + (d.going ? ' y contando' : ''); };
+  M.span = n => { const m = n > 30 ? Math.floor(n / 30) : 0, d = n - m * 30; return !m ? M.plural(d, 'día', 'días') : M.plural(m, 'mes', 'meses') + (d ? ' y ' + M.plural(d, 'día', 'días') : ''); };
+  M.daysCell = r => { const d = M.daysOf(r); return !d ? '—' : d.going && !d.n ? 'Desde hoy' : M.span(d.n); };
   M.daysSort = r => M.daysOf(r)?.n ?? -1;
   M.whereCell = r => r.holding === 'prestado' ? badge('Lo presté' + (r.holder ? ' · ' + r.holder : ''), 'warn')
     : r.holding === 'me_prestaron' ? badge('Me lo prestaron' + (r.holder ? ' · ' + r.holder : ''), 'info') : r.holding === 'en_casa' ? 'En casa' : '—';
@@ -2553,7 +2566,7 @@ window.M = window.M || {};
     const box = (tone, title, rule, rows) => h('section.foda-box.' + tone, h('h3', title, h('span', String(rows.length))), h('p', rule), rows.length ? rows : h('p', 'Ninguna por ahora.'));
     const threats = [
       ...all.flatMap(a => a.items.filter(x => x.state === 'curso').map(x => ({ a, r: x.r, days: M.daysOf(x.r)?.n || 0 }))).filter(x => x.days > 60)
-        .sort((x, y) => y.days - x.days).map(x => link(x.r, h('b', x.a.name), h('span', x.r.title + ' · ' + M.plural(x.days, 'día', 'días')))),
+        .sort((x, y) => y.days - x.days).map(x => link(x.r, h('b', x.a.name), h('span', x.r.title + ' · ' + M.span(x.days)))),
       ...all.filter(a => a.done >= 3 && since(a.last) > 365).map(a => h('div', h('b', a.name), h('span', 'Nada terminado desde ' + fdate(a.last))))
     ];
     // Arriba, la conclusión; el FODA completo queda detrás para cuando haga falta
@@ -2958,7 +2971,7 @@ window.M = window.M || {};
       return { rec, ratio, pending, tracked, last: on, idle: tracked && since ? Math.round((parse(t) - parse(since)) / 864e5) : null };
     };
     const all = [
-      ...store.records('book').filter(b => b.status === 'leyendo').map(b => ({ ...item(b, null, '—', true), text: [M.daysOf(b) && M.daysOf(b).n !== item(b, null, '—', true).idle && 'Llevas ' + plural(M.daysOf(b).n, 'día', 'días'), b.total_pages && plural(b.total_pages, 'página', 'páginas')].filter(Boolean).join(' · ') || null })),
+      ...store.records('book').filter(b => b.status === 'leyendo').map(b => ({ ...item(b, null, '—', true), text: [M.daysOf(b) && M.daysOf(b).n !== item(b, null, '—', true).idle && 'Llevas ' + M.span(M.daysOf(b).n), b.total_pages && plural(b.total_pages, 'página', 'páginas')].filter(Boolean).join(' · ') || null })),
       ...store.records('course').filter(c => c.status === 'en_curso').map(c => {
         const left = db.lessons.filter(l => l.course_id === c.id && !l.done_on).length;
         return item(c, metrics.courseProgress(db, c) / 100, left ? plural(left, 'lección', 'lecciones') : '—', true);
@@ -2986,7 +2999,7 @@ window.M = window.M || {};
   const byOf = rec => rec.kind === 'case' ? rec.lessons : rec.kind === 'book' ? M.authorNames(rec) : rec.kind === 'course' ? rec.institution : rec.kind === 'certification' || rec.kind === 'document' ? rec.issuer : null;
   const link = rec => '#//' + rec.id;
   const topic = rec => store.discipline(rec.topic_id)?.name || KINDS[rec.kind].one;
-  const idleText = i => i.idle === null ? null : i.idle === 0 ? 'Avanzaste hoy' : 'Sin avanzar hace ' + plural(i.idle, 'día', 'días');
+  const idleText = i => i.idle === null ? null : i.idle === 0 ? 'Avanzaste hoy' : 'Sin avanzar hace ' + M.span(i.idle);
   const detail = i => i.text ? i.text : i.pending === '—' ? KINDS[i.rec.kind].one : i.rec.kind === 'certification' ? 'Por obtener' : 'Falta: ' + i.pending;
   const action = (i, cls) => i.review ? h('button.' + cls, { type: 'button', onclick: () => M.logUpdate(i.rec.id) }, icon('clock', 15), 'Actualizar')
     : i.tracked && h('button.' + cls, { type: 'button', 'aria-label': 'Registrar sesión de ' + i.rec.title, onclick: () => M.logSession(i.rec.id) }, icon('plus', 15), 'Sesión');
@@ -3944,7 +3957,7 @@ window.M = window.M || {};
 
   const route = () => { const [, path = '', id = null] = location.hash.split('/'); return { path: ROUTES[path] ? path : '', id }; };
 
-  const paintBar = () => document.querySelector('meta[name=theme-color]').setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#13151C' : '#F3F4F8');
+  const paintBar = () => document.querySelector('meta[name=theme-color]').setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#13151C' : '#F5F2EC');
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('mentis.theme', theme);
