@@ -2782,7 +2782,7 @@ window.M = window.M || {};
 })(window.M);
 </script>
 <script>
-/* mentis · Cronograma: horario semanal, calendario, actividades y objetivos. */
+/* mentis · Cronograma: horario semanal, actividades, programa y objetivos. */
 window.M = window.M || {};
 (function (M) {
   'use strict';
@@ -2790,7 +2790,7 @@ window.M = window.M || {};
   const { icon, btn, iconBtn, badge, bar, progress, tabs, table, formModal, confirmBox, attempt, emptyState } = M.ui;
   const { add, upd, del } = M.ops;
 
-  let view = 'horario', month = null, day = null, weekStart = null;
+  let view = 'horario', weekStart = null;
   const DAYS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
   const weekday = s => (parse(s).getDay() + 6) % 7 + 1;
   const nodeOptions = () => store.all('nodes').filter(n => !['author'].includes(n.kind)).map(n => [n.id, KINDS[n.kind].one + ' · ' + n.title]);
@@ -2800,7 +2800,7 @@ window.M = window.M || {};
     formModal(a ? 'Editar actividad' : 'Nueva actividad', [
       { k: 'title', label: 'Actividad', req: true, wide: true },
       { k: 'node_id', label: 'Relacionada con', type: 'select', options: nodeOptions(), wide: true },
-      { k: 'due_on', label: 'Fecha', type: 'date', req: true, def: day || today() },
+      { k: 'due_on', label: 'Fecha', type: 'date', req: true, def: today() },
       { k: 'start_time', label: 'Hora', type: 'time' },
       { k: 'minutes', label: 'Duración (min)', type: 'number', min: 1, max: 1440 }
     ], a || preset, v => {
@@ -2808,13 +2808,6 @@ window.M = window.M || {};
       const moved = v.due_on !== a.due_on;
       store.apply([upd('activities', { id: a.id, ...v, ...(moved ? { original_due_on: a.original_due_on || a.due_on, reschedules: (a.reschedules || 0) + 1 } : {}) })]);
     });
-  }
-
-  function reschedule(a) {
-    formModal('Reprogramar', [{ k: 'due_on', label: 'Nueva fecha', type: 'date', req: true, def: addDays(a.due_on < today() ? today() : a.due_on, 1) }], {}, v => {
-      if (v.due_on === a.due_on) return;
-      store.apply([upd('activities', { id: a.id, due_on: v.due_on, status: 'pendiente', done_on: null, original_due_on: a.original_due_on || a.due_on, reschedules: (a.reschedules || 0) + 1 })]);
-    }, { done: 'Reprogramada' });
   }
 
   /** Marcar como hecha; si tiene duración, ofrece registrar el tiempo como sesión. */
@@ -2827,19 +2820,6 @@ window.M = window.M || {};
       if (!done(v.minutes)) throw new M.StoreError('No se pudo completar');
     }, { save: 'Completar', done: 'Actividad completada' });
     M.render();
-  }
-
-  function activityRow(a) {
-    const t = today();
-    return h('li',
-      h('input', { type: 'checkbox', checked: a.status === 'hecha', 'aria-label': 'Hecha: ' + a.title, onchange: () => a.status === 'hecha' ? attempt(() => store.apply([upd('activities', { id: a.id, status: 'pendiente', done_on: null })])) : completeActivity(a) }),
-      h('button.link.grow' + (a.status !== 'pendiente' ? '.done' : ''), { type: 'button', onclick: () => editActivity(a) }, a.title,
-        h('small', [fdate(a.due_on), a.start_time, a.reschedules ? 'reprogramada ' + a.reschedules + '×' : null].filter(Boolean).join(' · '))),
-      a.status === 'omitida' ? badge('Omitida') : a.status === 'pendiente' && a.due_on < t ? badge('Vencida', 'neg') : null,
-      a.node_id && h('a.icon-btn', { href: '#/' + KINDS[store.get('nodes', a.node_id).kind].route + '/' + a.node_id, title: 'Abrir registro relacionado' }, icon(KINDS[store.get('nodes', a.node_id).kind].icon, 15)),
-      a.status === 'pendiente' && iconBtn('calendar', 'Reprogramar', () => reschedule(a)),
-      a.status === 'pendiente' && iconBtn('x', 'Omitir', () => attempt(() => store.apply([upd('activities', { id: a.id, status: 'omitida' })]))),
-      remove('activities', a, 'actividad'));
   }
 
   const minutesOf = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -2869,7 +2849,7 @@ window.M = window.M || {};
       h('button.wk-open', { type: 'button', onclick: () => fixed ? editSlot(x) : editActivity(x) },
         h('small', range(x)), h('b', x.title),
         h('em', fixed ? 'Cada semana' : x.status === 'hecha' ? 'Hecha' : isLate(x) ? 'Vencida' : 'Actividad')),
-      fixed ? remove('timetable', x, 'horario') : x.status === 'pendiente' && iconBtn('check', 'Completar ' + x.title, () => completeActivity(x)));
+      fixed ? remove('timetable', x, 'horario') : [x.status === 'pendiente' && iconBtn('check', 'Completar ' + x.title, () => completeActivity(x)), remove('activities', x, 'actividad')]);
   }
 
   /** Semana en siete columnas: horario fijo y actividades, en orden de hora. */
@@ -2938,53 +2918,6 @@ window.M = window.M || {};
       h('div.plan-bar', iconBtn('left', 'Semana anterior', () => shift(-1)), h('h3', short(dates[0]) + ' – ' + short(dates[6]) + ' ' + dates[6].slice(0, 4)), iconBtn('right', 'Semana siguiente', () => shift(1)),
         btn('Hoy', () => { weekStart = null; M.render(); }), h('span.grow'), btn('Horario', () => editSlot(null), { icon: 'plus' })),
       h('div.wk', dates.map(column)));
-  }
-
-  function calendar() {
-    const t = today();
-    month = month || t.slice(0, 7);
-    day = day || t;
-    const first = parse(month + '-01');
-    const start = addDays(iso(first), -((first.getDay() + 6) % 7));
-    const lastDay = iso(new Date(first.getFullYear(), first.getMonth() + 1, 0));
-    const weeks = Math.ceil((((first.getDay() + 6) % 7) + parse(lastDay).getDate()) / 7);
-    const shift = n => { month = iso(new Date(first.getFullYear(), first.getMonth() + n, 1)).slice(0, 7); day = month === t.slice(0, 7) ? t : month + '-01'; M.render(); };
-    const acts = d => store.all('activities').filter(a => a.due_on === d);
-    const cells = [];
-    for (let i = 0; i < weeks * 7; i++) {
-      const d = addDays(start, i), studied = store.all('sessions').filter(s => s.on_date === d).reduce((x, s) => x + s.minutes, 0);
-      const entries = [
-        ...acts(d).map(a => ({ at: a.start_time || '', el: h('span.chip.' + (a.status === 'hecha' ? 'ok' : isLate(a) ? 'late' : 'todo.' + toneOf(a.node_id)), (a.start_time ? a.start_time + ' ' : '') + a.title) })),
-        ...slotsOn(d).map(x => ({ at: x.start_time, el: h('span.chip.fixed.' + toneOf(x.node_id), x.start_time + ' ' + x.title) })),
-        ...planOn(d).map(x => ({ at: x.start_time, el: h('span.chip.' + (x.courses.every(c => studiedOn(c.id, d).length) ? 'ok' : 'fixed'), (x.courses.every(c => studiedOn(c.id, d).length) ? '✓ ' : '') + x.start_time + ' ' + x.courses[0].title + (x.courses.length > 1 ? ' +' + (x.courses.length - 1) : '')) }))
-      ].sort((a, b) => a.at.localeCompare(b.at));
-      cells.push(h('button.day' + (d.slice(0, 7) !== month ? '.out' : '') + (d === t ? '.today' : '') + (d === day ? '.sel' : ''),
-        { type: 'button', 'aria-label': fdate(d), 'aria-pressed': String(d === day), onclick: () => { day = d; M.render(); } },
-        h('span.day-num', h('b', String(parse(d).getDate())), studied ? h('em', hours(studied)) : null),
-        entries.slice(0, 2).map(e => e.el), entries.length > 2 && h('span.more', '+' + (entries.length - 2) + ' más')));
-    }
-    const rateText = r => r.value === null ? 'Sin actividades' : Math.round(r.value * 100) + '% hecho (' + r.done + '/' + r.total + ')';
-    const overdue = store.all('activities').filter(isLate).sort((a, b) => a.due_on.localeCompare(b.due_on));
-    const agenda = [
-      ...slotsOn(day).map(x => ({ at: x.start_time, el: h('li', h('time', x.start_time), h('div.ag-card.fixed.' + toneOf(x.node_id), h('button.link', { type: 'button', onclick: () => editSlot(x) }, x.title, h('small', range(x) + ' · cada semana')))) })),
-      ...planOn(day).map(x => ({ at: x.start_time, el: h('li', h('time', x.start_time), h('div.ag-card.fixed.plan-slot', h('small', range(x) + ' · cada día'), planLinks(x, day))) })),
-      ...acts(day).map(a => {
-        const row = activityRow(a);
-        return { at: a.start_time || '', el: h('li', h('time', a.start_time || '—'), h('ul.ag-card.rows.' + toneOf(a.node_id), row)) };
-      })
-    ].sort((a, b) => a.at.localeCompare(b.at));
-
-    return h('div.cal-layout',
-      h('section.card.fill.cal-main', h('header', iconBtn('left', 'Mes anterior', () => shift(-1)), h('h3.month', M.cap(M.MONTHS_LONG[first.getMonth()]) + ' ' + first.getFullYear()), iconBtn('right', 'Mes siguiente', () => shift(1)),
-        btn('Hoy', () => { month = t.slice(0, 7); day = t; M.render(); }), h('span.grow'), h('span.muted', rateText(metrics.activityRate(store.db, month + '-01', lastDay, t)))),
-        h('div.weekdays', DAYS.map(d => h('span', d))),
-        h('div.month-grid', cells)),
-      h('div.cal-side',
-        h('section.card.agenda', h('header', h('b.ag-num', String(parse(day).getDate())),
-          h('h3', M.cap(DAYS_LONG[weekday(day) - 1]), h('small', M.MONTHS_LONG[parse(day).getMonth()] + ' ' + day.slice(0, 4))),
-          btn('Actividad', () => editActivity(null), { icon: 'plus' })),
-          agenda.length ? h('ul.ag-list', agenda.map(e => e.el)) : emptyState('Día libre.')),
-        overdue.length ? h('section.card.overdue', h('header', h('h3', 'Vencidas'), h('span.count', String(overdue.length))), h('ul.rows.scroll', overdue.map(activityRow))) : null));
   }
 
   function goals() {
@@ -3234,10 +3167,10 @@ window.M = window.M || {};
   }
 
   function schedule() {
-    const body = { calendario: calendar, ruta: roadmap, objetivos: goals, horario: timetable }[view]();
+    const body = { ruta: roadmap, objetivos: goals, horario: timetable }[view]();
     return h('div.page',
       h('header.page-head', h('h1', icon('calendar', 20), view === 'ruta' ? 'Programa de aprendizaje' : 'Cronograma'),
-        h('div.tools', tabs([['horario', 'Horario'], ['calendario', 'Calendario'], ['ruta', 'Programa'], ['objetivos', 'Objetivos']], view, v => { view = v; inside = false; M.render(); }),
+        h('div.tools', tabs([['horario', 'Horario'], ['ruta', 'Programa'], ['objetivos', 'Objetivos']], view, v => { view = v; inside = false; M.render(); }),
           view === 'ruta' && inside && btn('Etapa', () => editStage(null), { kind: 'primary', icon: 'plus' }),
           view !== 'objetivos' && view !== 'ruta' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
       body);
