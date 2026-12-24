@@ -750,6 +750,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 :root:not([data-theme=dark]) .bb-stage.washed::before{opacity:.35}
 .palette-close{display:none}
 .bar-nav svg{display:none}
+.bb-check{display:none}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -917,6 +918,21 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   :root[data-theme=dark] #bar .bar-nav a.on::before{background:rgba(255,255,255,.13);box-shadow:inset 0 1px 1px rgba(255,255,255,.22)}
   #main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   .plan-head .tools>.btn{bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* Inicio: las clases de hoy, con hora, nombre y su marca */
+  .billboard .bb-chip:has(.bb-time){display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 10px 8px 14px;border:2px solid transparent;white-space:normal}
+  .billboard .bb-time{flex:none;width:40px;font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px}
+  .billboard .bb-sep{display:none}
+  .billboard .bb-chip .full{flex:1;min-width:0;font-size:13.5px;line-height:1.3}
+  .billboard .bb-chip.next{border-color:var(--ink)}
+  .billboard .bb-chip.done{opacity:.6;text-decoration:none}
+  .billboard .bb-chip.done .full{text-decoration:line-through;color:var(--mute)}
+  .bb-check{display:grid;place-content:center;flex:none;width:32px;height:32px;margin-left:auto;border:2px solid var(--line-strong);border-radius:50%;background:var(--surface)}
+  .bb-check::after{content:'';width:7px;height:13px;border:solid var(--on-solid);border-width:0 2.5px 2.5px 0;transform:translateY(-2px) rotate(45deg) scale(0)}
+  .bb-check[aria-checked=true]{background:var(--c1);border-color:var(--c1)}
+  .bb-check[aria-checked=true]::after{transform:translateY(-2px) rotate(45deg) scale(1)}
+  /* Cursos: «inicio → final» y sin barras en cero */
+  .table-wrap td .end::before{content:'→ '}
+  .table-wrap td:has(>.progress.zero){display:none}
   /* Marcar con el pulgar: tarjeta entera, círculo grande y avance del día */
   .wk-day .plan-slot{padding:12px 14px;transition:transform .12s ease,opacity .2s}
   .wk-day .plan-slot:active{transform:scale(.975)}
@@ -938,7 +954,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 @media (max-width:700px) and (prefers-reduced-motion:no-preference){
   .page.enter{animation:rise .32s cubic-bezier(.2,.7,.2,1)}
   .drawer.enter,dialog.modal[open]{animation:sheet .34s cubic-bezier(.2,.8,.2,1)}
-  .plan-row.pop>input{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+  .plan-row.pop>input,.bb-check.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
   :root #bar .bar-nav a.slide::before{animation:drop .5s cubic-bezier(.3,1.35,.45,1)}
 }
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
@@ -1528,7 +1544,7 @@ window.M = window.M || {};
   const iconBtn = (name, title, onclick) => h('button.icon-btn', { type: 'button', title, 'aria-label': title, onclick }, icon(name, 16));
   const badge = (text, tone = 'mute') => h('span.badge.' + tone, text);
   const bar = ratio => h('span.meter', { role: 'img', 'aria-label': Math.round(ratio * 100) + ' %' }, h('i', { style: 'width:' + Math.max(0, Math.min(100, ratio * 100)) + '%' }));
-  const progress = ratio => h('span.progress', bar(ratio), h('em', Math.round(ratio * 100) + '%'));
+  const progress = ratio => h('span.progress' + (ratio ? '' : '.zero'), bar(ratio), h('em', Math.round(ratio * 100) + '%'));
   const stars = n => n ? h('span.stars', { title: n + ' de 5' }, '★'.repeat(n) + '☆'.repeat(5 - n)) : '—';
   const emptyState = (text, action) => h('div.empty', h('p', text), action);
   const tabs = (items, current, onpick) => h('div.tabs', { role: 'tablist' }, items.map(([key, label]) =>
@@ -2090,7 +2106,7 @@ window.M = window.M || {};
     : r.holding === 'me_prestaron' ? badge('Me lo prestaron' + (r.holder ? ' · ' + r.holder : ''), 'info') : r.holding === 'en_casa' ? 'En casa' : '—';
   M.endCell = r => {
     const d = M.planDates?.().get(r.id);
-    return !d || r.status === 'completado' ? '—' : fdate(d.to) + (d.late ? ' (+' + M.span(d.late) + ')' : '');
+    return !d || r.status === 'completado' ? '—' : h('span.end', fdate(d.to) + (d.late ? ' (+' + M.span(d.late) + ')' : ''));
   };
   M.startCell = r => {
     const day = M.planDates?.().get(r.id)?.from || r.plan_from || r.started_on;
@@ -3190,6 +3206,21 @@ window.M = window.M || {};
     return box;
   }
 
+  /* Las clases de hoy. En el teléfono cada una se puede marcar sin salir de Inicio. */
+  function todayChips(t) {
+    const now = new Date(), minute = now.getHours() * 60 + now.getMinutes();
+    const slots = M.planOn(t), next = slots.find(x => Number(x.start_time.slice(0, 2)) * 60 + Number(x.start_time.slice(3)) + x.minutes > minute && !x.courses.every(c => M.markToday.done(c.id)));
+    return slots.map(x => {
+      const c = x.courses[0], one = x.courses.length === 1, done = x.courses.every(k => M.markToday.done(k.id));
+      const check = one ? h('span.bb-check' + (M.markToday.popped(c.id) ? '.pop' : ''), { role: 'checkbox', tabindex: 0, 'aria-checked': String(done), 'aria-label': 'Ya lo hice: ' + c.title,
+        onclick: e => { e.preventDefault(); e.stopPropagation(); M.markToday.toggle(c, x.minutes); } }) : null;
+      return h('a.bb-chip' + (done ? '.done' : '') + (x === next ? '.next' : ''), { href: '#/cronograma', title: x.courses.map(k => k.title).join('\n') },
+        h('span.bb-time', x.start_time), h('span.bb-sep', ' · '),
+        h('span.cut', c.title.length > 24 ? c.title.slice(0, 23).trim() + '…' : c.title), h('span.full', c.title),
+        one ? null : ' +' + (x.courses.length - 1), check);
+    });
+  }
+
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
     const goals = db.goals.filter(g => g.metric !== 'ensenanzas' && g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
@@ -3201,7 +3232,7 @@ window.M = window.M || {};
     const alerts = [
       behind ? h('a.bb-chip.alert', { href: '#/cronograma', onclick: () => M.openPlan('objetivos') }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
       late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null,
-      ...M.planOn(t).map(x => h('a.bb-chip', { href: '#/cronograma', title: x.courses.map(c => c.title).join('\n') }, x.start_time + ' · ', h('span.cut', x.courses[0].title.length > 24 ? x.courses[0].title.slice(0, 23).trim() + '…' : x.courses[0].title), h('span.full', x.courses[0].title), x.courses.length > 1 ? ' +' + (x.courses.length - 1) : ''))];
+      ...todayChips(t)];
 
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
@@ -3332,6 +3363,8 @@ window.M = window.M || {};
     return [...slots.values()].sort((a, b) => a.start_time.localeCompare(b.start_time));
   }
   M.planOn = planOn;
+  // Para marcar también desde Inicio en el teléfono
+  M.markToday = { done: id => studiedOn(id, today()).length > 0, popped: id => justMarked === id + '|' + today(), toggle: (c, minutes) => toggleStudied(c, today(), minutes) };
   const studiedOn = (id, date) => store.all('sessions').filter(s => s.node_id === id && s.on_date === date);
   /** Marcar guarda el tiempo como sesión (la franja se reparte entre sus cursos); desmarcar la quita. */
   let justMarked = null; // para animar solo lo que se acaba de marcar
