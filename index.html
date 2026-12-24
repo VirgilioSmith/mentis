@@ -697,12 +697,21 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .bb-stage.washed::after{opacity:1;background:linear-gradient(90deg,color-mix(in srgb,var(--surface) 86%,transparent) 0,color-mix(in srgb,var(--surface) 68%,transparent) 45%,color-mix(in srgb,var(--surface) 42%,transparent) 100%)}
 .foda{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .foda-box{background:var(--p);border-radius:18px;padding:14px 16px}
-.foda-box h3{font:400 20px/1.2 var(--serif)}
-.foda-box p{font-size:12px;color:var(--ink-2)}
-.foda-box ul{list-style:none;margin:8px 0 0;padding:0}
-.foda-box li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
-.foda-box li b{font-size:13px}
-.foda-box li span{font-size:12px;color:var(--ink-2);text-align:right}
+.foda-box h3{display:flex;justify-content:space-between;align-items:baseline;font:400 20px/1.2 var(--serif)}
+.foda-box>p{font-size:12px;color:var(--ink-2);margin-bottom:8px}
+.foda-box summary,.foda-box>a,.foda-box>div{display:flex;align-items:center;gap:10px;min-height:36px;padding:6px 0;border-top:1px solid var(--line);color:var(--ink)}
+.foda-box summary{cursor:pointer;list-style:none}
+.foda-box summary::-webkit-details-marker{display:none}
+.foda-box b{font-size:13px}
+.foda-box summary b{flex:1 1 0;min-width:0}
+.foda-box summary>span{font-size:12px;color:var(--ink-2);min-width:52px;text-align:right}
+.foda-bar{flex:0 0 34%;height:7px;border-radius:7px;background:var(--surface);overflow:hidden}
+.foda-bar i{display:block;height:100%;background:var(--ink);border-radius:7px}
+.foda-box ul{list-style:none;margin:0 0 6px;padding:2px 10px;background:var(--surface);border-radius:12px}
+.foda-box li a{display:flex;justify-content:space-between;gap:10px;min-height:34px;align-items:center;color:var(--ink);font-size:12.5px}
+.foda-box li small{flex:none;color:var(--mute)}
+.foda-box>a,.foda-box>div{justify-content:space-between}
+.foda-box>a span,.foda-box>div span{font-size:12px;color:var(--ink-2);text-align:right}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -2487,25 +2496,33 @@ window.M = window.M || {};
       const name = store.discipline(r.topic_id)?.name;
       const state = stateOf(r);
       if (!name || !state) continue;
-      const a = areas.get(name) || areas.set(name, { name, done: 0, going: 0, todo: 0, last: '', open: 0 }).get(name);
-      a[state === 'hecho' ? 'done' : state === 'curso' ? 'going' : 'todo']++;
+      const a = areas.get(name) || areas.set(name, { name, done: 0, items: [], last: '' }).get(name);
+      a.items.push({ r, state });
+      if (state !== 'hecho') continue;
+      a.done++;
       const end = r.finished_on || r.issued_on || '';
-      if (state === 'hecho' && end > a.last) a.last = end;
-      if (state === 'curso') a.open = Math.max(a.open, M.daysOf(r)?.n || 0);
+      if (end > a.last) a.last = end;
     }
-    const all = [...areas.values()].sort((a, b) => b.done - a.done || a.name.localeCompare(b.name, 'es'));
-    const n = (x, one, many) => x ? M.plural(x, one, many) : null;
-    const has = a => [n(a.done, 'terminado', 'terminados'), n(a.going, 'en marcha', 'en marcha'), n(a.todo, 'pendiente', 'pendientes')].filter(Boolean).join(' · ');
+    const all = [...areas.values()].sort((a, b) => b.done - a.done || b.items.length - a.items.length || a.name.localeCompare(b.name, 'es'));
     const since = d => d ? Math.round((M.parse(today()) - M.parse(d)) / 864e5) : 0;
-    const box = (tone, title, rule, rows) => h('section.foda-box.' + tone, h('h3', title), h('p', rule),
-      rows.length ? h('ul', rows.map(([name, note]) => h('li', h('b', name), h('span', note)))) : h('p', 'Ninguna por ahora.'));
+    const order = { curso: 0, pendiente: 1, hecho: 2 };
+    const link = (r, ...kids) => h('a', { href: '#/todo/' + r.id }, ...kids);
+    // Cada área: cuánto llevas de lo que tienes; al tocarla, sus libros y cursos
+    const area = a => h('details', h('summary',
+      h('b', a.name), h('i.foda-bar', { 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.round(100 * a.done / a.items.length) + '%' })), h('span', a.done + ' de ' + a.items.length)),
+      h('ul', [...a.items].sort((x, y) => order[x.state] - order[y.state] || x.r.title.localeCompare(y.r.title, 'es'))
+        .map(({ r, state }) => h('li', link(r, h('span', r.title), h('small', STATES[state][0]))))));
+    const box = (tone, title, rule, rows) => h('section.foda-box.' + tone, h('h3', title, h('span', String(rows.length))), h('p', rule), rows.length ? rows : h('p', 'Ninguna por ahora.'));
+    const threats = [
+      ...all.flatMap(a => a.items.filter(x => x.state === 'curso').map(x => ({ a, r: x.r, days: M.daysOf(x.r)?.n || 0 }))).filter(x => x.days > 60)
+        .sort((x, y) => y.days - x.days).map(x => link(x.r, h('b', x.a.name), h('span', x.r.title + ' · ' + M.plural(x.days, 'día', 'días')))),
+      ...all.filter(a => a.done >= 3 && since(a.last) > 365).map(a => h('div', h('b', a.name), h('span', 'Nada terminado desde ' + fdate(a.last))))
+    ];
     M.ui.modal('FODA de tus áreas', h('div.foda',
-      box('t1', 'Fortalezas', '3 o más terminados', all.filter(a => a.done >= 3).map(a => [a.name, has(a)])),
-      box('t3', 'Debilidades', 'Nada terminado todavía', all.filter(a => !a.done).map(a => [a.name, has(a)])),
-      box('t0', 'Oportunidades', '1 o 2 terminados: cerca de ser fortaleza', all.filter(a => a.done && a.done < 3).map(a => [a.name, has(a)])),
-      box('t2', 'Amenazas', 'Abierto hace más de 60 días, o un año sin terminar nada', all.flatMap(a => [
-        ...(a.open > 60 ? [[a.name, 'algo abierto hace ' + M.plural(a.open, 'día', 'días')]] : []),
-        ...(a.done >= 3 && since(a.last) > 365 ? [[a.name, 'nada terminado desde ' + fdate(a.last)]] : [])]))),
+      box('t1', 'Fortalezas', '3 o más terminados', all.filter(a => a.done >= 3).map(area)),
+      box('t3', 'Debilidades', 'Nada terminado todavía', all.filter(a => !a.done).map(area)),
+      box('t0', 'Oportunidades', '1 o 2 terminados: cerca de ser fortaleza', all.filter(a => a.done && a.done < 3).map(area)),
+      box('t2', 'Amenazas', 'Abierto hace más de 60 días, o un año sin terminar nada', threats)),
       c => [btn('Cerrar', c)], { wide: true });
   }
 
