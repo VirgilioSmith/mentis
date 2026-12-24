@@ -1476,7 +1476,7 @@ window.M = window.M || {};
     f.el.addEventListener('submit', e => { e.preventDefault(); submit(); });
     f.el.append(h('button', { type: 'submit', hidden: true }));
     close = modal(title, f.el, c => [btn('Cancelar', c), btn(opts.save || 'Guardar', submit, { kind: 'primary' })], { wide: fields.length > 6, guard: () => dirty });
-    f.el.querySelector('input,select,textarea')?.focus();
+    if (!matchMedia('(pointer:coarse)').matches) f.el.querySelector('input,select,textarea')?.focus();
   }
 
   /** Tabla compacta ordenable. col: {label, get(row), sort(row), width, num} */
@@ -3803,6 +3803,7 @@ window.M = window.M || {};
       try { store.replace(M.demoData()); } catch (e) { problem = e.message; }
     }
     paintBar();
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { /* sin él la app funciona igual, solo con internet */ });
     store.listeners.push(render);
     window.addEventListener('hashchange', e => {
       // Una ficha abierta desde Inicio o desde Plan vuelve allí al cerrarse
