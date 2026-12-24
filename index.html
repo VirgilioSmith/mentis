@@ -668,6 +668,8 @@ button.stat.on{border-color:var(--solid)}
 .sections:has(a:nth-child(6)) a{font-size:15px}
 .sections:has(a:nth-child(6)) a.on{font-size:19px}
 @media (max-width:1320px){.page-head:has(.sections a:nth-child(6)) .tools input{width:96px}.page-head:has(.sections a:nth-child(6)) .tools select{width:92px}}
+/* con sitio de sobra, «Filtrar» se ve entero */
+@media (min-width:701px){.page-head:has(.sections a:nth-child(6)) .tools:not(.lib) input{width:220px}}
 
 /* Refinamiento: tarjetas compactas, título de tabla amplio y Ajustes a su altura */
 .learning.all{grid-auto-rows:max-content}
@@ -721,9 +723,10 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .foda-box li small{flex:none;color:var(--mute)}
 .foda-box>a,.foda-box>div{justify-content:space-between}
 .foda-box>a span,.foda-box>div span{font-size:12px;color:var(--ink-2);text-align:right}
-.table-wrap.books td{white-space:normal;line-height:1.3}
+.table-wrap td{white-space:normal;line-height:1.3}
 .table-wrap.books col:first-child:not([style*=width]){width:auto}
-.table-wrap.books td span{white-space:normal}
+.table-wrap td span{white-space:normal}
+.facts .badge{white-space:normal}
 .steps>div{display:flex;gap:8px;margin-top:8px}
 .steps .btn{min-width:64px;justify-content:center}
 .steps .btn:disabled{opacity:.4}
@@ -3074,7 +3077,7 @@ window.M = window.M || {};
         h('div.bb-actions', h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')))]
         : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Añade un libro o un curso, o cambia uno pendiente a en proceso, y aparecerá aquí.'), h('div.bb-actions',
           h('button.bb-main', { type: 'button', onclick: () => M.editRecord('book', null) }, '+  Libro'),
-          h('button.bb-alt', { type: 'button', onclick: () => M.editRecord('course', null) }, '+  Curso')))]));
+          h('button.bb-alt', { type: 'button', onclick: () => M.editRecord('course', null) }, '+  Curso')))]).filter(Boolean));
       dots.replaceChildren(...(featured.length > 1 ? featured.map((f, k) => h('button' + (k === slide ? '.on' : ''), { type: 'button', 'aria-label': 'Ver ' + f.rec.title, onclick: () => { slide = k; paint(); } })) : []));
     };
     if (slide >= featured.length) slide = 0;
