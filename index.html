@@ -692,6 +692,9 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 /* Teléfono: una sola columna, la página se desplaza entera y el menú va abajo */
 .table-wrap tbody tr.group th{position:static;text-align:left;padding:16px 18px 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);border-bottom:1px solid var(--line)}
 .tools .ftoggle{display:none}
+.billboard .bb-cover{display:none}
+.bb-stage.washed::before{filter:blur(30px) saturate(2.6)}
+.bb-stage.washed::after{opacity:1;background:linear-gradient(90deg,color-mix(in srgb,var(--surface) 72%,transparent) 0,color-mix(in srgb,var(--surface) 45%,transparent) 45%,color-mix(in srgb,var(--surface) 8%,transparent) 100%)}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -812,6 +815,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .page-head .tools.lib select,.page-head .tools.lib .btn:not(.ftoggle):not(.primary){display:none;order:3}
   .page-head .tools.lib.open select{display:block}
   .page-head .tools.lib.open .btn:not(.ftoggle):not(.primary){display:inline-flex}
+  .stats-view .stats-table th,.stats-view .stats-table td{padding-inline:5px}
 }
 </style>
 </head>
@@ -2409,48 +2413,18 @@ window.M = window.M || {};
     }));
   }
 
-  /** Lo que ayuda a decidir: cuánto tardas de verdad, qué está abierto, qué está fuera de casa. */
-  function decide(kind) {
-    const items = store.records(kind), book = kind === 'book';
-    const done = items.map(r => ({ r, d: M.daysOf(r) })).filter(x => x.d && !x.d.going);
-    const open = items.map(r => ({ r, d: M.daysOf(r) })).filter(x => x.d && x.d.going).sort((a, b) => b.d.n - a.d.n);
-    const avg = list => Math.round(list.reduce((t, x) => t + x.d.n, 0) / list.length);
-    const days = n => M.plural(n, 'día', 'días');
-    const sorted = [...done].sort((a, b) => a.d.n - b.d.n);
-    const areas = new Map();
-    for (const r of items) {
-      const name = store.discipline(r.topic_id)?.name || 'Sin clasificar';
-      const a = areas.get(name) || areas.set(name, { name, total: 0, done: 0, timed: [] }).get(name);
-      a.total++;
-      if (r.status === 'terminado' || r.status === 'completado') a.done++;
-      const d = M.daysOf(r);
-      if (d && !d.going) a.timed.push({ d });
-    }
-    const out = book ? items.filter(r => r.holding === 'prestado') : [];
-    const borrowed = book ? items.filter(r => r.holding === 'me_prestaron') : [];
-    const list = (title, rows) => rows.length ? [h('h4.group', title), h('ul.rows', rows.map(([a, b]) => h('li', h('span.grow', a), h('small.muted', b))))] : null;
-    return h('div.decide',
-      h('p', done.length ? ['Terminas ', book ? 'un libro' : 'un curso', ' en ', h('strong', days(avg(done))), ' de media (', String(done.length), ' con las dos fechas).',
-        sorted.length > 1 ? ' El más rápido: ' + sorted[0].r.title + ' (' + days(sorted[0].d.n) + '). El más lento: ' + sorted.at(-1).r.title + ' (' + days(sorted.at(-1).d.n) + ').' : '']
-        : 'Todavía no hay ninguno con fecha de inicio y de fin.'),
-      list('Abiertos ahora', open.map(x => [x.r.title, 'llevas ' + days(x.d.n)])),
-      list('Por clasificación', [...areas.values()].sort((a, b) => b.total - a.total).map(a => [a.name, a.done + ' de ' + a.total + ' terminados' + (a.timed.length ? ' · ' + days(avg(a.timed)) + ' de media' : '')])),
-      list('Prestados fuera: ' + out.length, out.map(r => [r.title, r.holder || 'sin nombre'])),
-      list('Me los prestaron: ' + borrowed.length, borrowed.map(r => [r.title, r.holder || 'sin nombre'])),
-      h('h4.group', 'Por año'));
-  }
-
   /** Terminados por periodo, este año frente al anterior. Cada relectura cuenta. */
   function statsDialog(kind) {
     const meta = KINDS[kind] || { one: 'Registro', many: 'Todo' };
     const db = store.db, now = today(), year = Number(now.slice(0, 4)), many = meta.many.toLowerCase();
     // Cada apartado cuenta por la fecha que ya guarda; `what` la explica bajo la tabla
     const day = r => M.iso(new Date(r.created_at)); // la fecha de aquí, no la de Greenwich
+    const span = x => x.started_on && x.finished_on && x.finished_on >= x.started_on ? Math.round((M.parse(x.finished_on) - M.parse(x.started_on)) / 864e5) : null;
     const SOURCES = {
       book: { what: 'Libros terminados, por la fecha en que los terminaste. Las relecturas cuentan.', measure: 'Páginas', rows: () => [
-        ...db.books.filter(b => b.status === 'terminado').map(b => ({ on: b.finished_on, size: b.total_pages || 0 })),
-        ...db.book_reads.filter(x => x.finished_on).map(x => ({ on: x.finished_on, size: db.books.find(b => b.id === x.book_id)?.total_pages || 0 }))] },
-      course: { what: 'Cursos terminados, por la fecha en que los terminaste.', measure: 'Horas', rows: () => db.courses.filter(c => c.status === 'completado').map(c => ({ on: c.finished_on, size: c.duration_hours || 0 })) },
+        ...db.books.filter(b => b.status === 'terminado').map(b => ({ on: b.finished_on, size: b.total_pages || 0, days: span(b) })),
+        ...db.book_reads.filter(x => x.finished_on).map(x => ({ on: x.finished_on, size: db.books.find(b => b.id === x.book_id)?.total_pages || 0, days: span(x) }))] },
+      course: { what: 'Cursos terminados, por la fecha en que los terminaste.', measure: 'Horas', rows: () => db.courses.filter(c => c.status === 'completado').map(c => ({ on: c.finished_on, size: c.duration_hours || 0, days: span(c) })) },
       certification: { what: 'Certificaciones obtenidas, por su fecha de emisión.', rows: () => db.certifications.filter(c => c.status === 'obtenida').map(c => ({ on: c.issued_on })) },
       research: { what: 'Investigaciones guardadas, por la fecha en que las conservaste.', rows: () => db.research.map(x => ({ on: x.conserved_on })) },
       case: { what: 'Casos de estudio, por la fecha en que los registraste.', rows: () => store.records('case').map(x => ({ on: day(x) })) },
@@ -2468,8 +2442,10 @@ window.M = window.M || {};
     const paint = () => {
       const [size, names] = VIEWS[mode];
       const inYear = y => dated.filter(x => x.on.startsWith(String(y)));
-      const measure = source.measure;
+      const measure = done.some(x => x.size) ? source.measure : null; // sin datos, la columna sobra
       const extra = list => num(list.reduce((t, x) => t + x.size, 0));
+      const average = list => { const d = list.filter(x => x.days != null); return d.length ? Math.round(d.reduce((t, x) => t + x.days, 0) / d.length) : null; };
+      const timed = done.some(x => x.days != null);
       const mine = inYear(year), past = inYear(year - 1), sameDate = past.filter(x => x.on.slice(5) <= now.slice(5));
       const diff = mine.length - sameDate.length;
       // Un año por fila, el más reciente arriba: todo el histórico cabe en una tabla
@@ -2485,14 +2461,14 @@ window.M = window.M || {};
         tabs([['mes', 'Mensual'], ['tri', 'Trimestral'], ['sem', 'Semestral'], ['ano', 'Anual']], mode, v => { mode = v; paint(); }),
         h('table.stats-table',
           h('caption.sr-only', meta.many + ' por año'),
-          h('thead', h('tr', h('th', 'Año'), names.map(n => h('th', n)), h('th.total', names.length ? 'Total' : meta.many), measure && h('th', measure))),
-          h('tbody', years.map(y => h('tr', h('th', String(y)), names.map((_, i) => cell(y, i)), h('td.total', String(inYear(y).length)), measure && h('td', extra(inYear(y))))))),
+          h('thead', h('tr', h('th', 'Año'), names.map(n => h('th', n)), h('th.total', names.length ? 'Total' : meta.many), measure && h('th', measure), timed && h('th', 'Días de media'))),
+          h('tbody', years.map(y => h('tr', h('th', String(y)), names.map((_, i) => cell(y, i)), h('td.total', String(inYear(y).length)), measure && h('td', extra(inYear(y))), timed && h('td', String(average(inYear(y)) ?? '·')))))),
         h('p.stats-note', source.what),
         h('p.stats-note', year + ' hasta hoy: ' + mine.length + '. A esta misma fecha en ' + (year - 1) + ': ' + sameDate.length +
           (diff ? ' (' + (diff > 0 ? '+' : '−') + Math.abs(diff) + ').' : ' (igual).')));
     };
     paint();
-    M.ui.modal('Estadísticas de ' + many, h('div', kind === 'book' || kind === 'course' ? decide(kind) : null, view), c => [btn('Cerrar', c)], { wide: true });
+    M.ui.modal('Estadísticas de ' + many, view, c => [btn('Cerrar', c)], { wide: true });
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
@@ -2987,7 +2963,8 @@ window.M = window.M || {};
     const paint = () => {
       const i = featured[slide], rec = i && i.rec;
       stage.className = 'bb-stage ' + (rec ? tone(rec.topic_id) : 'tn');
-      stage.replaceChildren(...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', M.cover(rec)) : h('div.bb-mark', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 130)), h('div.bb-text',
+      stage.classList.remove('washed');
+      stage.replaceChildren(...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', { 'aria-hidden': 'true' }, M.cover(rec)) : null, h('div.bb-text',
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
         h('p', [byOf(rec), todayAt(rec), detail(i), idleText(i)].filter(Boolean).join(' · ')),
