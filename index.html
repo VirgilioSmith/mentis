@@ -749,6 +749,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 :root:not([data-theme=dark]) .washed::before{filter:blur(30px) sepia(.55) saturate(.9)}
 :root:not([data-theme=dark]) .bb-stage.washed::before{opacity:.35}
 .palette-close{display:none}
+.bar-nav svg{display:none}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -900,7 +901,50 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .stats-view .stats-table thead th:last-child{white-space:normal}
   .palette-close{display:inline-flex;flex:none;min-height:40px;align-items:center}
   .palette-input input{min-width:0;flex:1}
+  /* Barra de vidrio líquido: flota, deja ver lo que pasa por debajo y la gota se desliza a la sección */
+  :root #bar .bar-nav{left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));height:62px;padding:5px;gap:0;border-radius:999px;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 62%,transparent),color-mix(in srgb,var(--surface) 38%,transparent));
+    -webkit-backdrop-filter:blur(18px) saturate(190%);backdrop-filter:blur(18px) saturate(190%);
+    border:1px solid rgba(255,255,255,.65);border-top-color:rgba(255,255,255,.95);
+    box-shadow:0 12px 34px rgba(50,38,22,.2),0 2px 8px rgba(50,38,22,.08),inset 0 1px 1px rgba(255,255,255,.9),inset 0 -6px 14px rgba(255,255,255,.28)}
+  :root #bar .bar-nav a{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:50px;line-height:1.1;padding:0;border-radius:999px;background:none;box-shadow:none;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--mute);-webkit-tap-highlight-color:transparent}
+  :root #bar .bar-nav a>*{position:relative;z-index:1;pointer-events:none}
+  .bar-nav svg{display:block}
+  :root #bar .bar-nav a.on{color:var(--ink)}
+  :root #bar .bar-nav a.on::before{content:'';position:absolute;inset:0;border-radius:999px;background:linear-gradient(180deg,rgba(222,210,189,.85),rgba(222,210,189,.6));box-shadow:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -3px 8px rgba(255,255,255,.35),0 2px 8px rgba(80,62,35,.14)}
+  :root #bar .bar-nav a:active{transform:scale(.95)}
+  :root[data-theme=dark] #bar .bar-nav{border-color:rgba(255,255,255,.12);border-top-color:rgba(255,255,255,.22);box-shadow:0 12px 34px rgba(0,0,0,.5),inset 0 1px 1px rgba(255,255,255,.14)}
+  :root[data-theme=dark] #bar .bar-nav a.on::before{background:rgba(255,255,255,.13);box-shadow:inset 0 1px 1px rgba(255,255,255,.22)}
+  #main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .plan-head .tools>.btn{bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* Marcar con el pulgar: tarjeta entera, círculo grande y avance del día */
+  .wk-day .plan-slot{padding:12px 14px;transition:transform .12s ease,opacity .2s}
+  .wk-day .plan-slot:active{transform:scale(.975)}
+  .plan-slot .plan-row{cursor:pointer;align-items:center;gap:12px;-webkit-tap-highlight-color:transparent}
+  .plan-slot .plan-row>div{flex:1;min-width:0}
+  .plan-slot .plan-row>input{appearance:none;-webkit-appearance:none;flex:none;width:30px;height:30px;margin:0;border:2px solid var(--line-strong);border-radius:50%;background:var(--surface);display:grid;place-content:center}
+  .plan-slot .plan-row>input::after{content:'';width:7px;height:13px;border:solid var(--on-solid);border-width:0 2.5px 2.5px 0;transform:translateY(-2px) rotate(45deg) scale(0)}
+  .plan-slot .plan-row>input:checked{background:var(--c1);border-color:var(--c1);opacity:1}
+  .plan-slot .plan-row>input:checked::after{transform:translateY(-2px) rotate(45deg) scale(1)}
+  .plan-slot .plan-row>input:disabled:not(:checked){opacity:.35;border-style:dashed}
+  .plan-slot:has(.plan-row.done):not(:has(.plan-row:not(.done))){opacity:.62}
+  .wk-day.tracked>header{flex-wrap:wrap;row-gap:10px}
+  .wk-day.tracked>header::after{content:'';flex:0 0 100%;height:6px;border-radius:9px;background:linear-gradient(90deg,var(--c1) calc(var(--done) * 100%),var(--surface-3) 0)}
+  .day-strip .full::after{content:'✓';width:auto;height:auto;bottom:0;background:none;font-size:10px;font-weight:700}
+  #toasts{bottom:calc(84px + env(safe-area-inset-bottom))}
+  #toasts .toast:not(:last-child){display:none}
+  .btn:active,.stat:active,.day-strip button:active,.billboard .bb-chip:active,.program:active,.flix-row .card:active{transform:scale(.97)}
 }
+@media (max-width:700px) and (prefers-reduced-motion:no-preference){
+  .page.enter{animation:rise .32s cubic-bezier(.2,.7,.2,1)}
+  .drawer.enter,dialog.modal[open]{animation:sheet .34s cubic-bezier(.2,.8,.2,1)}
+  .plan-row.pop>input{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+  :root #bar .bar-nav a.slide::before{animation:drop .5s cubic-bezier(.3,1.35,.45,1)}
+}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes sheet{from{transform:translateY(8%);opacity:.3}}
+@keyframes pop{40%{transform:scale(1.35)}}
+@keyframes drop{from{transform:translateX(calc(var(--from) * 100%))}45%{scale:1.18 .9}}
 </style>
 </head>
 <body>
@@ -1436,6 +1480,7 @@ window.M = window.M || {};
   const { h } = M;
 
   const PATHS = {
+    house: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
     home: '<path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/>',
     book: '<path d="M4 19.5V5a2 2 0 0 1 2-2h14v18H6.5A2.5 2.5 0 0 1 4 18.5"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/>',
     cap: '<path d="M22 9 12 4 2 9l10 5 10-5Z"/><path d="M6 11v5c3 3 9 3 12 0v-5"/><path d="M22 9v6"/>',
@@ -3289,12 +3334,15 @@ window.M = window.M || {};
   M.planOn = planOn;
   const studiedOn = (id, date) => store.all('sessions').filter(s => s.node_id === id && s.on_date === date);
   /** Marcar guarda el tiempo como sesión (la franja se reparte entre sus cursos); desmarcar la quita. */
+  let justMarked = null; // para animar solo lo que se acaba de marcar
   function toggleStudied(c, date, minutes) {
     const list = studiedOn(c.id, date), mine = list.filter(s => s.note === 'Horario');
     if (list.length && !mine.length) { M.ui.toast('Ese día tiene una sesión registrada a mano: bórrala desde la ficha del curso'); return M.render(); }
     const ops = mine.length ? mine.map(s => del('sessions', s.id)) : [add('sessions', { node_id: c.id, on_date: date, minutes, note: 'Horario' })];
     if (!mine.length && c.status === 'pendiente') ops.push(upd('courses', { id: c.id, status: 'en_curso', started_on: c.started_on || date }));
-    attempt(() => store.apply(ops), mine.length ? 'Marca quitada' : 'Hecho');
+    const rest = planOn(date).flatMap(x => x.courses).filter(x => x.id !== c.id && !studiedOn(x.id, date).length).length;
+    if (!mine.length) { justMarked = c.id + '|' + date; setTimeout(() => { justMarked = null; }, 600); navigator.vibrate?.(rest ? 12 : [14, 60, 24]); }
+    attempt(() => store.apply(ops), mine.length ? 'Marca quitada' : rest ? 'Hecho' : 'Día completo ✓');
   }
   const nextPart = id => {
     const parts = store.all('lessons').filter(l => l.course_id === id).sort((a, b) => a.position - b.position), next = parts.find(l => !l.done_on);
@@ -3304,14 +3352,19 @@ window.M = window.M || {};
   };
   const planLinks = (x, date) => x.courses.map(c => {
     const done = studiedOn(c.id, date).length > 0, share = Math.max(1, Math.round(x.minutes / x.courses.length));
-    return h('div.plan-row' + (done ? '.done' : ''),
+    return h('div.plan-row' + (done ? '.done' : '') + (justMarked === c.id + '|' + date ? '.pop' : ''),
       h('input', { type: 'checkbox', checked: done, disabled: date > today() || date < addDays(today(), -1), title: date > today() ? 'Se marca cuando llegue el día' : date < addDays(today(), -1) ? (done ? 'Hecho' : 'Pasó el plazo: el día se sumó al final') : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
       h('div', h('a.plan-course', { href: '#/cursos/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit('cursos', { kind: 'course', id: c.id }); } }, c.title),
         c.url ? h('a.plan-where', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, (c.platform || c.institution || 'Abrir curso') + ' ↗')
           : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null,
         nextPart(c.id)));
   });
-  const planCard = (x, date) => h('li.plan-slot', date === today() ? { 'data-from': minutesOf(x.start_time), 'data-to': minutesOf(x.start_time) + x.minutes } : {}, h('small', range(x)), planLinks(x, date));
+  // En el teléfono se marca tocando la tarjeta entera
+  const tapMark = e => {
+    if (!matchMedia('(max-width:700px)').matches || e.target.closest('a,input')) return;
+    (e.target.closest('.plan-row') || e.currentTarget.querySelector('.plan-row'))?.querySelector('input').click();
+  };
+  const planCard = (x, date) => h('li.plan-slot', { onclick: tapMark, ...(date === today() ? { 'data-from': minutesOf(x.start_time), 'data-to': minutesOf(x.start_time) + x.minutes } : {}) }, h('small', range(x)), planLinks(x, date));
   /* En la columna de hoy se marca la franja de ahora o, entre una y otra, la que sigue */
   function markNow(root) {
     const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
@@ -3345,7 +3398,8 @@ window.M = window.M || {};
       ].sort((a, b) => (a[0].start_time || '').localeCompare(b[0].start_time || ''));
       const minutes = items.reduce((s, [x]) => s + (x.minutes || 0), 0);
       const planned = planOn(date).flatMap(x => x.courses), made = planned.filter(c => studiedOn(c.id, date).length).length;
-      return h('section.wk-day' + (date === t ? '.today' : '') + (date === picked ? '.picked' : ''), { 'aria-label': DAYS_LONG[i] + ' ' + short(date) },
+      return h('section.wk-day' + (date === t ? '.today' : '') + (date === picked ? '.picked' : '') + (planned.length && date <= t ? '.tracked' : ''),
+        { 'aria-label': DAYS_LONG[i] + ' ' + short(date), style: '--done:' + (planned.length ? made / planned.length : 0) },
         h('header', h('span', DAYS_LONG[i]), h('b', String(parse(date).getDate())), date === yesterday && pending ? h('small.due', 'Último día para marcar · ' + made + '/' + planned.length) : h('small', minutes ? hours(minutes) + (planned.length && date <= t ? ' · ' + made + '/' + planned.length + ' ✓' : '') : 'Libre')),
         h('ul', items.map(([x, isFixed]) => isFixed === null ? planCard(x, date) : weekCard(x, isFixed))),
         h('button.wk-add', { type: 'button', 'aria-label': 'Añadir actividad el ' + DAYS_LONG[i] + ' ' + short(date), onclick: () => editActivity(null, { due_on: date }) }, icon('plus', 14), 'Añadir'));
@@ -3354,7 +3408,8 @@ window.M = window.M || {};
     if (!dates.includes(picked)) picked = dates.includes(t) ? t : dates[0];
     const pick = d => { picked = d; M.render(); };
     const busy = d => planOn(d).length + slotsOn(d).length + acts.filter(a => dueOf(a) === d).length;
-    const strip = h('div.day-strip', dates.map((d, i) => h('button' + (d === picked ? '.on' : '') + (d === t ? '.today' : '') + (busy(d) ? '.busy' : ''),
+    const complete = d => d <= t && planOn(d).length && planOn(d).every(x => x.courses.every(c => studiedOn(c.id, d).length));
+    const strip = h('div.day-strip', dates.map((d, i) => h('button' + (d === picked ? '.on' : '') + (d === t ? '.today' : '') + (busy(d) ? '.busy' : '') + (complete(d) ? '.full' : ''),
       { type: 'button', 'aria-label': 'Ver ' + DAYS_LONG[i] + ' ' + short(d), 'aria-pressed': String(d === picked), onclick: () => pick(d) },
       h('span', DAYS[i]), h('b', String(parse(d).getDate())))));
     // Deslizar el dedo pasa de un día a otro
@@ -4051,14 +4106,18 @@ window.M = window.M || {};
     render();
   }
 
+  let lastTab = -1;
   function bar() {
     const { path } = route();
+    const tab = NAV.findIndex(g => g[1].some(p => p[0] === path)), from = lastTab;
+    lastTab = tab;
     const tool = (ic, label, attrs) => h((attrs.href ? 'a' : 'button') + '.bar-tool' + (attrs.href === '#/' + path ? '.on' : ''), { type: attrs.href ? null : 'button', title: label, 'aria-label': label, ...attrs }, icon(ic, 18));
     document.getElementById('bar').replaceChildren(
       h('a.brand', { href: '#/', 'aria-label': 'mentis, inicio' }, h('span', 'mentis')),
-      h('div.bar-nav', NAV.map(([label, pages]) => {
-        const on = pages.some(p => p[0] === path);
-        return h('a' + (on ? '.on' : ''), { href: '#/' + pages[0][0], 'aria-current': on ? 'page' : null }, label);
+      h('div.bar-nav', NAV.map(([label, pages], i) => {
+        const on = pages.some(p => p[0] === path), moves = on && from >= 0 && from !== i;
+        return h('a' + (on ? '.on' : '') + (moves ? '.slide' : ''), { href: '#/' + pages[0][0], 'aria-current': on ? 'page' : null, style: moves ? '--from:' + (from - i) : null },
+          icon(['house', 'book', 'calendar'][i], 21), h('span', label));
       })),
       h('div.bar-tools', tool('search', 'Buscar (⌘K)', { onclick: M.palette }), tool('settings', 'Ajustes', { href: '#/ajustes' })));
   }
@@ -4087,7 +4146,8 @@ window.M = window.M || {};
     const { path, id } = route();
     const host = document.getElementById('drawer');
     const scroll = host.querySelector('.drawer-body')?.scrollTop;
-    const el = id && M.drawer(id, closeDrawer);
+    const el = id && M.drawer(id, closeDrawer), opening = el && !host.querySelector('.drawer');
+    if (opening) el.classList.add('enter');
     host.replaceChildren(...(el ? [h('div.scrim', { onclick: closeDrawer }), el] : []));
     if (el && scroll) el.querySelector('.drawer-body').scrollTop = scroll;
   }
@@ -4099,6 +4159,7 @@ window.M = window.M || {};
     const spec = ROUTES[path];
     const view = KINDS[spec.view] ? M.views.listPage(spec.view) : M.views[spec.view]();
     sections(view, path);
+    if (path !== lastPath) view.classList.add('enter');
     main.replaceChildren(store.db.demo ? h('span.demo-flag', 'Datos de prueba') : '', view);
     [...main.querySelectorAll('.page-body,.table-wrap,.page')].forEach((e, i) => { if (scrolls[i]) e.scrollTop = scrolls[i]; });
     lastPath = path;
