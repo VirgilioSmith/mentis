@@ -2018,8 +2018,12 @@ window.M = window.M || {};
   M.daysSort = r => M.daysOf(r)?.n ?? -1;
   M.whereCell = r => r.holding === 'prestado' ? badge('Lo presté' + (r.holder ? ' · ' + r.holder : ''), 'warn')
     : r.holding === 'me_prestaron' ? badge('Me lo prestaron' + (r.holder ? ' · ' + r.holder : ''), 'info') : r.holding === 'en_casa' ? 'En casa' : '—';
+  M.endCell = r => {
+    const d = M.planDates?.().get(r.id);
+    return !d || r.status === 'completado' ? '—' : fdate(d.to) + (d.late ? ' (+' + M.span(d.late) + ')' : '');
+  };
   M.startCell = r => {
-    const day = r.plan_from || r.started_on;
+    const day = M.planDates?.().get(r.id)?.from || r.plan_from || r.started_on;
     return day ? fdate(day) + (r.plan_time ? ' · ' + r.plan_time : '') : '—';
   };
   const stageName = id => { const l = M.store.db.links.find(x => x.relation === 'paso_de_ruta' && x.target_id === id); return l ? M.store.get('nodes', l.source_id)?.title : null; };
@@ -2155,6 +2159,7 @@ window.M = window.M || {};
         { label: 'Etapa', width: '110px', get: r => stageName(r.id) || '—', sort: r => stageName(r.id) || 'zz' },
         { label: 'Institución o plataforma', get: r => r.institution || r.platform },
         { label: 'Empieza', width: '150px', get: M.startCell, sort: r => (r.plan_from || r.started_on || '9999') + (r.plan_time || '') },
+        { label: 'Termina', width: '150px', get: M.endCell, sort: r => M.planDates?.().get(r.id)?.to || '9999' },
         { label: 'Disciplina', get: topicName },
         { label: 'Estado', width: '115px', get: r => badge(E.courseStatus[r.status], tone[r.status]), sort: r => r.status },
         { label: 'Progreso', width: '150px', get: r => progress(metrics.courseProgress(store.db, r) / 100), sort: r => metrics.courseProgress(store.db, r) },
@@ -2162,7 +2167,7 @@ window.M = window.M || {};
         { label: 'Finalizado', width: '115px', get: r => r.finished_on ? fdate(r.finished_on) : '—', sort: r => r.finished_on || '' },
         { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort }
       ],
-      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progressSteps(rec)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes), refresher(rec)],
+      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progressSteps(rec)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Termina según cronograma', rec.plan_to && M.endCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes), refresher(rec)],
       work: rec => {
         const tests = store.all('assessments').filter(a => a.course_id === rec.id);
         const openTest = () => formModal('Añadir evaluación', [
@@ -3119,7 +3124,7 @@ window.M = window.M || {};
     const t = today(), db = store.db, items = openItems(t);
     const goals = db.goals.filter(g => g.metric !== 'ensenanzas' && g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
     const behind = goals.filter(g => g.state === 'atrasado').length;
-    const late = db.activities.filter(a => a.status === 'pendiente' && a.due_on < t).length;
+    const late = db.activities.filter(a => a.status === 'pendiente' && M.dueOf(a) < t).length;
 
     const active = items.filter(i => !i.review && i.rec.kind !== 'case');
     const recent = [...active].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
@@ -3186,7 +3191,7 @@ window.M = window.M || {};
   const toneOf = nodeId => M.ui.tone(nodeId ? store.get('nodes', nodeId)?.topic_id : null);
   const DAYS_LONG = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
   const hours = minutes => num(minutes / 60, 1) + ' h';
-  const isLate = a => a.status === 'pendiente' && a.due_on < today();
+  const isLate = a => a.status === 'pendiente' && M.dueOf(a) < today();
   const slotsOn = d => store.all('timetable').filter(s => s.weekday === weekday(d)).sort((a, b) => a.start_time.localeCompare(b.start_time));
 
   function editSlot(slot, preset) {
@@ -3213,10 +3218,43 @@ window.M = window.M || {};
 
   /** Semana en siete columnas: horario fijo y actividades, en orden de hora. */
   /* Horario diario de los cursos: uno por franja, con todos los que la comparten */
+  /* El cronograma no se toca: cada día se puede marcar hasta el siguiente. Si no, ese día se suma al final
+     del curso y corre los que van después a esa misma hora. Se calcula siempre; no cambia lo guardado. */
+  function planDates() {
+    const limit = addDays(today(), -1), marked = new Set(store.all('sessions').map(s => s.node_id + '|' + s.on_date));
+    const days = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+    const out = new Map(), before = [];
+    const start = c => { const [h, m] = c.plan_time.split(':').map(Number); return h * 60 + m; };
+    const clash = (a, b) => start(a) < start(b) + (b.plan_minutes || 60) && start(b) < start(a) + (a.plan_minutes || 60);
+    const list = store.records('course').filter(c => c.plan_time && c.plan_from && c.plan_to).sort((a, b) => a.plan_from.localeCompare(b.plan_from));
+    for (const c of list) {
+      // Hereda el atraso de los cursos anteriores que comparten sus horas
+      const moved = Math.max(0, ...before.filter(p => p.c.plan_to < c.plan_from && clash(p.c, c)).map(p => p.late));
+      const from = addDays(c.plan_from, moved);
+      let to = addDays(c.plan_to, moved), missed = 0;
+      if (c.status !== 'completado') {
+        for (let d = from, left = days(c.plan_from, c.plan_to) + 1, n = 0; left > 0 && n < 2000; d = addDays(d, 1), n++) {
+          if (d < limit && !marked.has(c.id + '|' + d)) missed++; else left--;
+          to = d;
+        }
+      } else if (c.finished_on && c.finished_on > to) missed = days(to, c.finished_on);
+      out.set(c.id, { from, to, late: moved + missed });
+      before.push({ c, late: moved + missed });
+    }
+    return out;
+  }
+  M.planDates = planDates;
+  /** Las actividades «Empezar» y «Terminar» de un curso siguen sus fechas reales. */
+  M.dueOf = (a, dates = planDates()) => {
+    const d = a.node_id && dates.get(a.node_id);
+    return !d ? a.due_on : a.title.startsWith('Empezar: ') ? d.from : a.title.startsWith('Terminar: ') ? d.to : a.due_on;
+  };
+
   function planOn(date) {
-    const slots = new Map();
+    const slots = new Map(), dates = planDates();
     for (const c of store.records('course')) {
-      if (c.status === 'completado' || !c.plan_time || !c.plan_from || c.plan_from > date || (c.plan_to && c.plan_to < date)) continue;
+      const real = dates.get(c.id), from = real ? real.from : c.plan_from, to = real ? real.to : c.plan_to;
+      if (c.status === 'completado' || !c.plan_time || !from || from > date || (to && to < date)) continue;
       const key = c.plan_time + '|' + (c.plan_minutes || 60);
       if (!slots.has(key)) slots.set(key, { start_time: c.plan_time, minutes: c.plan_minutes || 60, courses: [] });
       slots.get(key).courses.push(c);
@@ -3242,7 +3280,7 @@ window.M = window.M || {};
   const planLinks = (x, date) => x.courses.map(c => {
     const done = studiedOn(c.id, date).length > 0, share = Math.max(1, Math.round(x.minutes / x.courses.length));
     return h('div.plan-row' + (done ? '.done' : ''),
-      h('input', { type: 'checkbox', checked: done, disabled: date > today(), title: date > today() ? 'Se marca cuando llegue el día' : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
+      h('input', { type: 'checkbox', checked: done, disabled: date > today() || date < addDays(today(), -1), title: date > today() ? 'Se marca cuando llegue el día' : date < addDays(today(), -1) ? (done ? 'Hecho' : 'Pasó el plazo: el día se sumó al final') : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
       h('div', h('a.plan-course', { href: '#/cursos/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit('cursos', { kind: 'course', id: c.id }); } }, c.title),
         c.url ? h('a.plan-where', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, (c.platform || c.institution || 'Abrir curso') + ' ↗')
           : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null,
@@ -3267,14 +3305,15 @@ window.M = window.M || {};
     weekStart = weekStart || addDays(t, 1 - weekday(t));
     const dates = DAYS.map((d, i) => addDays(weekStart, i));
     const fixed = store.all('timetable');
-    const acts = store.all('activities').filter(a => a.due_on >= dates[0] && a.due_on <= dates[6] && a.status !== 'omitida');
+    const real = planDates(), dueOf = a => M.dueOf(a, real);
+    const acts = store.all('activities').filter(a => dueOf(a) >= dates[0] && dueOf(a) <= dates[6] && a.status !== 'omitida');
     const shift = n => { weekStart = addDays(weekStart, n * 7); M.render(); };
     const short = d => parse(d).getDate() + ' ' + M.MONTHS[parse(d).getMonth()];
 
     const column = (date, i) => {
       const items = [
         ...slotsOn(date).map(x => [x, true]),
-        ...acts.filter(a => a.due_on === date).map(x => [x, false]),
+        ...acts.filter(a => dueOf(a) === date).map(x => [x, false]),
         ...planOn(date).map(x => [x, null])
       ].sort((a, b) => (a[0].start_time || '').localeCompare(b[0].start_time || ''));
       const minutes = items.reduce((s, [x]) => s + (x.minutes || 0), 0);
@@ -3287,7 +3326,7 @@ window.M = window.M || {};
 
     if (!dates.includes(picked)) picked = dates.includes(t) ? t : dates[0];
     const pick = d => { picked = d; M.render(); };
-    const busy = d => planOn(d).length + slotsOn(d).length + acts.filter(a => a.due_on === d).length;
+    const busy = d => planOn(d).length + slotsOn(d).length + acts.filter(a => dueOf(a) === d).length;
     const strip = h('div.day-strip', dates.map((d, i) => h('button' + (d === picked ? '.on' : '') + (d === t ? '.today' : '') + (busy(d) ? '.busy' : ''),
       { type: 'button', 'aria-label': 'Ver ' + DAYS_LONG[i] + ' ' + short(d), 'aria-pressed': String(d === picked), onclick: () => pick(d) },
       h('span', DAYS[i]), h('b', String(parse(d).getDate())))));
@@ -3344,9 +3383,9 @@ window.M = window.M || {};
 
   /** Todo lo que tiene fecha. `done` incluye las actividades hechas, marcadas con ✓. */
   function calendarEvents(done, since) {
-    const t = today(), db = store.db, events = [];
+    const t = today(), db = store.db, events = [], dates = planDates();
     const push = (uid, title, day, time, minutes, weekly, count, daily) => events.push({ uid, title, day, time: time || '', minutes: minutes || 60, weekly: !!weekly, count: count || 0, daily: !!daily });
-    for (const a of db.activities) if (a.status === 'pendiente' || (done && a.status !== 'omitida')) push(a.id, (a.status === 'pendiente' ? '' : '✓ ') + a.title, a.due_on, a.start_time, a.minutes);
+    for (const a of db.activities) if (a.status === 'pendiente' || (done && a.status !== 'omitida')) push(a.id, (a.status === 'pendiente' ? '' : '✓ ') + a.title, M.dueOf(a, dates), a.start_time, a.minutes);
     for (const x of db.timetable) {
       let first = since || t;
       while (weekday(first) !== x.weekday) first = addDays(first, 1);
@@ -3354,8 +3393,9 @@ window.M = window.M || {};
     }
     for (const c of store.records('course')) {
       if (c.status === 'completado' || !c.plan_time || !c.plan_from) continue;
-      const count = c.plan_to ? Math.round((Date.parse(c.plan_to) - Date.parse(c.plan_from)) / 864e5) + 1 : 0;
-      push('plan-' + c.id, c.title, c.plan_from, c.plan_time, c.plan_minutes, false, count, !c.plan_to);
+      const real = dates.get(c.id), from = real ? real.from : c.plan_from;
+      const count = real ? Math.round((Date.parse(real.to) - Date.parse(from)) / 864e5) + 1 : 0;
+      push('plan-' + c.id, c.title, from, c.plan_time, c.plan_minutes, false, count, !c.plan_to);
     }
     for (const n of [...store.records('course'), ...store.records('certification'), ...store.records('document')]) if (n.review_on) push('revisar-' + n.id, 'Actualizar: ' + n.title, n.review_on);
     for (const c of store.records('certification')) { const end = metrics.certState(db, c, t).expires; if (end && end >= t) push('vence-' + c.id, 'Vence: ' + c.title, end); }
@@ -3556,9 +3596,13 @@ window.M = window.M || {};
       h('div.path-bar',
         btn('‹ Programas', () => { inside = false; M.render(); }),
         h('h3.program-title', path),
+        (() => { const real = planDates(), list = all.flatMap(x => stepsOf(x.id)).map(x => real.get(x.rec.id)).filter(Boolean), end = list.map(d => d.to).sort().pop();
+          return end ? h('small.muted', 'Termina el ' + M.fdate(end)) : null; })(),
         counted.length ? h('div.stage-progress', M.ui.progress(done / counted.length), h('small.muted', done + ' de ' + counted.length)) : null,
         h('div.tools', iconBtn('edit', 'Cambiar nombre del programa', () => editPath(path)), iconBtn('trash', 'Eliminar programa', () => removePath(path)))),
       h('div.stages', all.map(stage => {
+      const real = planDates(), mine = stepsOf(stage.id).map(x => real.get(x.rec.id)).filter(d => d && d.late);
+      const ends = mine.map(d => d.to).sort().pop(), late = Math.max(0, ...mine.map(d => d.late));
       const steps = stepsOf(stage.id), counted = steps.filter(x => x.rec.kind !== 'research'), done = counted.filter(x => isDone(x.rec)).length;
       const now = stage.starts_on && stage.starts_on <= t && (!stage.ends_on || stage.ends_on >= t);
       const open = unfolded.has(stage.id) ? unfolded.get(stage.id) : !!now;
@@ -3566,6 +3610,7 @@ window.M = window.M || {};
         h('header', { onclick: e => { if (e.target.closest('button,a')) return; const el = e.currentTarget.parentElement; unfolded.set(stage.id, el.classList.toggle('open')); } }, h('div', h('h3', stage.title), h('small.muted', [stage.starts_on && M.fdate(stage.starts_on), stage.ends_on && M.fdate(stage.ends_on)].filter(Boolean).join(' – ') || 'Sin fechas', now ? ' · Ahora' : '')),
           h('div.tools', iconBtn('edit', 'Editar etapa', () => editStage(stage)), iconBtn('trash', 'Eliminar etapa', () => confirmBox('Eliminar etapa', '«' + stage.title + '» se eliminará. Su contenido sigue en la biblioteca.', 'Eliminar', () => attempt(() => store.apply([del('nodes', stage.id)]), 'Eliminada'))))),
         stage.description ? h('p.muted', stage.description) : null,
+        ends ? h('p.muted', 'Con los días sumados termina el ' + M.fdate(ends) + ' (+' + M.span(late) + ')') : null,
         counted.length ? h('div.stage-progress', M.ui.progress(done / counted.length), h('small.muted', done + ' de ' + counted.length)) : null,
         h('ul', steps.map(x => h('li', icon(KINDS[x.rec.kind].icon, 14),
           h('a' + (isDone(x.rec) ? '.done' : ''), { href: '#/' + KINDS[x.rec.kind].route + '/' + x.rec.id, onclick: e => { e.preventDefault(); M.openEdit(KINDS[x.rec.kind].route, { kind: x.rec.kind, id: x.rec.id }); } },
