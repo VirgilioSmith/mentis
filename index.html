@@ -802,6 +802,8 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .drawer li:has(>input[type=checkbox])>button{grid-column:3;grid-row:1/span 2}
   .modal .form>*{grid-column:1/-1;min-width:0}
 }
+.versions ul.rows li{flex-wrap:nowrap;gap:12px}
+.versions li>div{display:flex;flex-direction:column;flex:1;min-width:0}
 </style>
 </head>
 <body>
@@ -3729,8 +3731,8 @@ window.M = window.M || {};
           btn('Clasificación y mapa', () => { location.hash = '#/conocimiento'; })))),
         // Lo que no tiene vuelta atrás queda aparte y cerrado
         h('details.card.span.fold', h('summary', 'Datos'), h('div.pad', h('div.actions',
-          btn('Restaurar datos de prueba', () => replaceWith('Datos de prueba', 'Se reemplazará todo lo actual por los datos de prueba' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos' : '') + '. No se puede deshacer.', 'Reemplazar', () => M.demoData(), 'Datos de prueba restaurados')),
-          btn('Borrar todo', () => replaceWith('Borrar todo', 'Se eliminarán todos los registros, documentos e histórico' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos' : '') + '. No se puede deshacer.', 'Eliminar todo', () => M.emptyDb(), 'mentis está vacío'), { kind: 'danger' })))),
+          btn('Restaurar datos de prueba', () => replaceWith('Datos de prueba', 'Se reemplazará todo lo actual por los datos de prueba' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos. Podrás volver desde «Versiones anteriores».' : '. No se puede deshacer.'), 'Reemplazar', () => M.demoData(), 'Datos de prueba restaurados')),
+          btn('Borrar todo', () => replaceWith('Borrar todo', 'Se eliminarán todos los registros, documentos e histórico' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos. Los registros se pueden recuperar en «Versiones anteriores»; los archivos adjuntos, no.' : '. No se puede deshacer.'), 'Eliminar todo', () => M.emptyDb(), 'mentis está vacío'), { kind: 'danger' })))),
         h('details.card.span.fold', h('summary', 'Actividad reciente'), h('div.page-body', M.historyList(() => true, 80)))));
   }
 
@@ -3993,11 +3995,16 @@ window.M = window.M || {};
     if (!s) return;
     const [row] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=version')).json();
     const useCloud = async () => { await pull(); done(); };
+    const discardLocal = async () => {
+      if (!isEmpty(store.db) && !(store.db.demo && !store.db.history.length))
+        await authed('/rest/v1/mentis_versiones', { method: 'POST', body: { user_id: s.uid, origen: 'equipo', data: { db: store.db, names: {} } } });
+      await useCloud();
+    };
     const useLocal = async () => { patch({ version: row ? row.version : 0 }); if (await push()) done(); else say('Otro equipo acaba de guardar: pulsa Sincronizar ahora.'); };
     if (!s.version) { // primera vez en este navegador
       if (row) {
         if ((store.db.demo && !store.db.history.length) || isEmpty(store.db)) return useCloud();
-        return choose('¿Qué datos usamos?', 'Tu cuenta ya tiene datos y este equipo también. El que no elijas se reemplaza.', [['Subir los de este equipo', useLocal], ['Usar los de mi cuenta', useCloud, true]]);
+        return choose('¿Qué datos usamos?', 'Tu cuenta ya tiene datos y este equipo también. El que no elijas se reemplaza y queda en «Versiones anteriores».', [['Subir los de este equipo', useLocal], ['Usar los de mi cuenta', discardLocal, true]]);
       }
       if (!store.db.demo) return useLocal();
       return choose('Tu cuenta está nueva', 'Lo que ves ahora son datos de prueba. ¿Empiezas con mentis vacío?', [['Subir lo que veo', useLocal], ['Empezar vacío', async () => {
@@ -4009,7 +4016,7 @@ window.M = window.M || {};
     if (!row) { patch({ version: 0 }); if (await push()) done(); return; }
     if (row.version > s.version) {
       if (!s.dirty) { if (!document.querySelector('dialog')) await useCloud(); return; }
-      return choose('Se cambió en dos sitios', 'Hay cambios en este equipo y otros más nuevos en tu cuenta. ¿Con cuáles te quedas?', [['Quedarme con este equipo', useLocal], ['Usar los de mi cuenta', useCloud, true]]);
+      return choose('Se cambió en dos sitios', 'Hay cambios en este equipo y otros más nuevos en tu cuenta. ¿Con cuáles te quedas? Los otros quedan en «Versiones anteriores».', [['Quedarme con este equipo', useLocal], ['Usar los de mi cuenta', discardLocal, true]]);
     }
     if (s.dirty && !(await push())) return say('Otro equipo acaba de guardar: pulsa Sincronizar ahora.');
     done();
@@ -4119,12 +4126,44 @@ window.M = window.M || {};
       close => [btn('Guardar contraseña', () => save(close), { kind: 'primary' })]);
   }
 
+  const when = t => new Date(t).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' });
+
+  /** Cambia los datos de ahora por los de una versión. Lo de ahora queda guardado como otra versión. */
+  async function recover(id) {
+    await sync();
+    if (read()?.dirty !== false) return toast('Primero hay que guardar lo de ahora en tu cuenta. Revisa la conexión y pulsa Sincronizar.', 'neg');
+    try {
+      const [row] = await (await authed('/rest/v1/mentis_versiones?id=eq.' + id + '&select=data')).json();
+      if (!row) throw new Error('Esa versión ya no existe.');
+      const db = M.validateAll(row.data.db);
+      db.demo = !!row.data.db.demo;
+      store.replace(db);
+      toast('Versión recuperada');
+      await sync();
+    } catch (e) { toast(e.message, 'neg'); }
+  }
+
+  async function versions() {
+    const body = h('div.versions', h('p.muted', 'Cargando…'));
+    const close = modal('Versiones anteriores', body, c => [btn('Cerrar', c)], { wide: true });
+    try {
+      const list = await (await authed('/rest/v1/mentis_versiones?select=id,saved_at,origen,elementos,actividades&order=id.desc')).json();
+      body.replaceChildren(
+        h('p.muted', 'Se guardan los últimos cambios y un punto por día durante 30 días. Los archivos adjuntos que hayas borrado no vuelven.'),
+        list.length ? h('ul.rows', list.map(v => h('li',
+          h('div', h('b', when(v.saved_at)),
+            h('small.muted', M.plural(v.elementos, 'registro', 'registros') + ' · ' + M.plural(v.actividades, 'actividad', 'actividades') + (v.origen === 'equipo' ? ' · de un equipo, sin subir' : ''))),
+          btn('Recuperar', () => confirmBox('Recuperar versión', 'Tus datos vuelven a como estaban el ' + when(v.saved_at) + '. Lo de ahora queda guardado, así que puedes volver.', 'Recuperar', () => { close(); recover(v.id); })))))
+          : h('p', 'Todavía no hay versiones: aparecen cuando cambias algo.'));
+    } catch (e) { body.replaceChildren(h('p', e.message)); }
+  }
+
   function card() {
     const s = read();
     return h('section.card', h('header', h('h3', 'Cuenta')), h('div.pad', s ? [
       h('p', 'Has entrado como ', h('strong', s.email), '.'),
       h('p.cloud-status', { role: 'status' }, state.note),
-      h('div.actions', btn('Sincronizar ahora', () => { state.asked = false; sync(); }), btn('Cambiar contraseña', changePassword), btn('Cerrar sesión', signOut))
+      h('div.actions', btn('Sincronizar ahora', () => { state.asked = false; sync(); }), btn('Versiones anteriores', versions), btn('Cambiar contraseña', changePassword), btn('Cerrar sesión', signOut))
     ] : [
       h('p.muted', 'Entra para tener tus datos en todos tus equipos.'),
       h('div.actions', btn('Iniciar sesión', () => showGate(), { kind: 'primary' }))
