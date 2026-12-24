@@ -141,6 +141,9 @@ textarea{height:auto;resize:vertical}
 .stage li a.done{text-decoration:line-through;opacity:.6}
 .plan-slot{display:flex;flex-direction:column;gap:3px}
 li.plan-slot{padding:8px 10px;border-radius:12px;background:var(--bg)}
+li.plan-slot.current{box-shadow:inset 0 0 0 2px var(--ink)}
+li.plan-slot.current::before{content:attr(data-when);order:-1;font-size:11px;font-weight:700}
+.plan-slot.current>small{color:var(--ink)}
 .plan-slot small{font-size:11px;font-weight:700;color:var(--mute)}
 .plan-course{font-size:12px;font-weight:600;color:inherit;text-decoration:none;line-height:1.3;display:block;overflow-wrap:anywhere}
 .field input.switch{appearance:none;-webkit-appearance:none;width:40px;height:22px;flex:none;margin:0;padding:0;border:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer;align-self:flex-start}
@@ -2895,7 +2898,19 @@ window.M = window.M || {};
           : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null,
         nextPart(c.id)));
   });
-  const planCard = (x, date) => h('li.plan-slot', h('small', range(x)), planLinks(x, date));
+  const planCard = (x, date) => h('li.plan-slot', date === today() ? { 'data-from': minutesOf(x.start_time), 'data-to': minutesOf(x.start_time) + x.minutes } : {}, h('small', range(x)), planLinks(x, date));
+  /* En la columna de hoy se marca la franja de ahora o, entre una y otra, la que sigue */
+  function markNow(root) {
+    const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+    const slots = [...root.querySelectorAll('.wk-day.today .plan-slot[data-to]')], next = slots.find(el => Number(el.dataset.to) > now);
+    for (const el of slots) {
+      el.classList.toggle('current', el === next);
+      if (el === next) el.dataset.when = Number(el.dataset.from) <= now ? 'Ahora' : 'Sigue'; else delete el.dataset.when;
+    }
+  }
+  setInterval(() => markNow(document), 60000);
+
+  const markedWeek = el => { markNow(el); return el; };
 
   function timetable() {
     const t = today();
@@ -2923,7 +2938,7 @@ window.M = window.M || {};
     return h('div.plan',
       h('div.plan-bar', iconBtn('left', 'Semana anterior', () => shift(-1)), h('h3', short(dates[0]) + ' – ' + short(dates[6]) + ' ' + dates[6].slice(0, 4)), iconBtn('right', 'Semana siguiente', () => shift(1)),
         btn('Hoy', () => { weekStart = null; M.render(); }), h('span.grow'), btn('Horario', () => editSlot(null), { icon: 'plus' })),
-      h('div.wk', { style: 'grid-template-columns:' + dates.map(d => 'minmax(0,' + (d === t ? '1.6' : '1') + 'fr)').join(' ') }, dates.map(column)));
+      markedWeek(h('div.wk', { style: 'grid-template-columns:' + dates.map(d => 'minmax(0,' + (d === t ? '1.6' : '1') + 'fr)').join(' ') }, dates.map(column))));
   }
 
   function goals() {
