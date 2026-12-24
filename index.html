@@ -419,7 +419,10 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .legend i{width:8px;height:8px;border-radius:50%}
 
 /* Ajustes */
-.settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr);gap:10px}
+.settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:10px}
+.settings .pad .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.settings .fold>summary{padding:16px 18px;cursor:pointer;font:400 17px var(--serif)}
+.settings .fold>.page-body{max-height:300px;overflow:auto}
 .settings .span{grid-column:1/-1}
 .settings .facts{grid-template-columns:repeat(3,1fr);margin-bottom:12px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -3557,12 +3560,14 @@ window.M = window.M || {};
       h('div.settings',
         M.cloud ? M.cloud.card() : null,
         h('section.card', h('header', h('h3', 'Apariencia')), h('div.pad', h('div.tabs', ['light', 'dark'].map(t => h('button' + (theme === t ? '.on' : ''), { type: 'button', onclick: () => M.setTheme(t) }, t === 'light' ? 'Claro' : 'Oscuro'))))),
-        h('section.card', h('header', h('h3', 'Datos')), h('div.pad', h('div.actions',
-          btn('Restaurar datos de prueba', () => replaceWith('Datos de prueba', 'Se reemplazará todo lo actual por los datos de prueba.', 'Reemplazar', () => M.demoData(), 'Datos de prueba restaurados')),
-          btn('Borrar todo', () => replaceWith('Borrar todo', 'Se eliminarán todos los registros, documentos e histórico' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos' : '') + '. No se puede deshacer.', 'Eliminar todo', () => M.emptyDb(), 'mentis está vacío'), { kind: 'danger' }),
+        h('section.card', h('header', h('h3', 'Herramientas')), h('div.pad', h('div.actions',
           btn('TickTick', () => M.calendarDialog()),
           btn('Clasificación y mapa', () => { location.hash = '#/conocimiento'; })))),
-        h('section.card.span', h('header', h('h3', 'Actividad reciente')), h('div.page-body', M.historyList(() => true, 80)))));
+        // Lo que no tiene vuelta atrás queda aparte y cerrado
+        h('details.card.span.fold', h('summary', 'Datos'), h('div.pad', h('div.actions',
+          btn('Restaurar datos de prueba', () => replaceWith('Datos de prueba', 'Se reemplazará todo lo actual por los datos de prueba.', 'Reemplazar', () => M.demoData(), 'Datos de prueba restaurados')),
+          btn('Borrar todo', () => replaceWith('Borrar todo', 'Se eliminarán todos los registros, documentos e histórico' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos' : '') + '. No se puede deshacer.', 'Eliminar todo', () => M.emptyDb(), 'mentis está vacío'), { kind: 'danger' })))),
+        h('details.card.span.fold', h('summary', 'Actividad reciente'), h('div.page-body', M.historyList(() => true, 80)))));
   }
 
   M.backup = { buildBackup, restoreBackup };
