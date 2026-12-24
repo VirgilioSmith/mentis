@@ -959,7 +959,7 @@ window.M = window.M || {};
       order(row.started_on, row.finished_on, 'La finalización no puede ser anterior al inicio');
       order(row.plan_from, row.plan_to, 'El horario termina antes de empezar');
       order(row.issued_on, row.expires_on, 'El vencimiento no puede ser anterior a la obtención');
-      order(row.starts_on, row.ends_on, 'El objetivo termina antes de empezar');
+      order(row.starts_on, row.ends_on, (table === 'routes' ? 'La etapa' : 'El objetivo') + ' termina antes de empezar');
       if (table === 'books') {
         if (row.total_pages && row.current_page > row.total_pages) fail('La página actual supera el total');
         if (row.status === 'terminado' && !row.finished_on) fail('Un libro terminado necesita fecha de finalización');
@@ -1018,6 +1018,7 @@ window.M = window.M || {};
         if (db[t].some(x => x.id === id)) fail('Identificador duplicado');
         const next = { id, ...clean, created_at: row.created_at || now, updated_at: now };
         checkRow(db, t, next);
+        if (t === 'nodes' && !Array.isArray(next.tags)) next.tags = [];
         db[t].push(next);
         log(t, id, 'INSERT', null, next);
         touched.push({ table: t, id });
@@ -1144,7 +1145,16 @@ window.M = window.M || {};
       try { localStorage.setItem(KEY, raw); }
       catch (e) { throw new M.StoreError('No queda espacio en el navegador.'); }
       lastRaw = raw;
-    }
+    },
+    changed: () => localStorage.getItem(KEY) !== lastRaw
+  };
+  /** Si otra pestaña guardó, se trabaja sobre lo suyo: así nunca se sube a la cuenta una copia atrasada. */
+  M.adopt = () => {
+    if (!persistence.changed()) return;
+    try {
+      const db = persistence.read();
+      if (db) { M.store.load(db); M.render(); }
+    } catch (e) { M.ui.toast(e.message, 'neg'); }
   };
 
   let idb = null;
@@ -1302,6 +1312,7 @@ window.M = window.M || {};
   }
 
   function courseProgress(db, c) {
+    if (c.status === 'completado') return 100;
     const lessons = db.lessons.filter(l => l.course_id === c.id);
     return lessons.length ? Math.round(100 * lessons.filter(l => l.done_on).length / lessons.length) : (c.progress || 0);
   }
@@ -1831,7 +1842,7 @@ window.M = window.M || {};
     });
     const minutes = document.getElementById('f-minutes');
     minutes.after(h('span.quick', [15, 30, 45, 60].map(m => h('button', { type: 'button', onclick: () => { minutes.value = m; minutes.dispatchEvent(new Event('input', { bubbles: true })); } }, m + ' min'))));
-    minutes.focus();
+    if (!matchMedia('(pointer:coarse)').matches) minutes.focus();
   }
 
   /** Qué cambió en un documento y cuándo toca volver a revisarlo. */
@@ -1940,8 +1951,9 @@ window.M = window.M || {};
         { k: 'isbn', label: 'ISBN', hint: 'Está junto al código de barras; con él aparece la portada (se pide a Google Books)', more: true },
         { k: 'cover', label: 'Portada', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path', more: true }
       ],
-      normalize(d) {
-        d.current_page = d.current_page || 0;
+      normalize(d, rec) {
+        // La página ya no se edita, pero la guardada se conserva
+        d.current_page = Math.min(rec?.current_page || 0, d.total_pages || Infinity);
         if (d.isbn) {
           d.isbn = String(d.isbn).replace(/[\s-]/g, '').toUpperCase();
           if (!/^(\d{13}|\d{9}[\dX])$/.test(d.isbn)) throw new M.StoreError('El ISBN tiene 10 o 13 cifras');
@@ -2004,9 +2016,13 @@ window.M = window.M || {};
       // Una línea por curso: los que ya estaban conservan su check, por nombre
       after(ops, { id, detail }) {
         const left = lessonsOf(id);
-        const lines = String((detail.is_path && detail.contents) || '').split('\n').map(x => x.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').trim()).filter(Boolean);
-        lines.forEach((title, position) => {
-          const i = left.findIndex(l => l.title === title), old = i < 0 ? null : left.splice(i, 1)[0];
+        const lines = String((detail.is_path && detail.contents) || '').split('\n').map(x => [x.trim(), x.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').trim()]).filter(x => x[1]);
+        lines.forEach(([raw, clean], position) => {
+          // Primero tal como está escrito: un nombre que empiece por «1.» no pierde su check
+          let i = left.findIndex(l => l.title === raw);
+          const title = i < 0 ? clean : raw;
+          if (i < 0) i = left.findIndex(l => l.title === clean);
+          const old = i < 0 ? null : left.splice(i, 1)[0];
           if (!old) ops.push(add('lessons', { course_id: id, module: '', title, position }));
           else if (old.position !== position) ops.push(upd('lessons', { id: old.id, position }));
         });
@@ -2350,13 +2366,13 @@ window.M = window.M || {};
     const meta = KINDS[kind] || { one: 'Registro', many: 'Todo' };
     const db = store.db, now = today(), year = Number(now.slice(0, 4)), many = meta.many.toLowerCase();
     // Cada apartado cuenta por la fecha que ya guarda; `what` la explica bajo la tabla
-    const day = r => r.created_at.slice(0, 10);
+    const day = r => M.iso(new Date(r.created_at)); // la fecha de aquí, no la de Greenwich
     const SOURCES = {
       book: { what: 'Libros terminados, por la fecha en que los terminaste. Las relecturas cuentan.', measure: 'Páginas', rows: () => [
         ...db.books.filter(b => b.status === 'terminado').map(b => ({ on: b.finished_on, size: b.total_pages || 0 })),
         ...db.book_reads.filter(x => x.finished_on).map(x => ({ on: x.finished_on, size: db.books.find(b => b.id === x.book_id)?.total_pages || 0 }))] },
       course: { what: 'Cursos terminados, por la fecha en que los terminaste.', measure: 'Horas', rows: () => db.courses.filter(c => c.status === 'completado').map(c => ({ on: c.finished_on, size: c.duration_hours || 0 })) },
-      certification: { what: 'Certificaciones obtenidas, por su fecha de emisión.', rows: () => db.certifications.filter(c => c.status !== 'en_proceso').map(c => ({ on: c.issued_on })) },
+      certification: { what: 'Certificaciones obtenidas, por su fecha de emisión.', rows: () => db.certifications.filter(c => c.status === 'obtenida').map(c => ({ on: c.issued_on })) },
       research: { what: 'Investigaciones guardadas, por la fecha en que las conservaste.', rows: () => db.research.map(x => ({ on: x.conserved_on })) },
       case: { what: 'Casos de estudio, por la fecha en que los registraste.', rows: () => store.records('case').map(x => ({ on: day(x) })) },
       insight: { what: 'Enseñanzas, por la fecha en que las registraste.', rows: () => store.records('insight').map(x => ({ on: day(x) })) },
@@ -2405,7 +2421,7 @@ window.M = window.M || {};
   const allState = { q: '', tile: null, status: '', area: '' };
   const STATES = { curso: ['En curso', 'info'], pendiente: ['Pendiente', 'mute'], hecho: ['Terminado', 'pos'] };
   function stateOf(r) {
-    if (r.kind === 'certification') return r.status === 'en_proceso' ? 'curso' : 'hecho';
+    if (r.kind === 'certification') return { en_proceso: 'curso', obtenida: 'hecho' }[r.status] || '';
     const v = r.kind === 'case' || r.kind === 'document' ? r.study_status : r.status;
     return { leyendo: 'curso', en_curso: 'curso', aprendiendo: 'curso', pendiente: 'pendiente', terminado: 'hecho', completado: 'hecho', aprendido: 'hecho' }[v] || '';
   }
@@ -2582,7 +2598,7 @@ window.M = window.M || {};
     const set = status => {
       if (status === rec.status) return;
       const d = { ...rec, status };
-      SPECS[rec.kind].normalize(d);
+      SPECS[rec.kind].normalize(d, rec);
       const row = { id: rec.id, status, started_on: d.started_on || null, finished_on: d.finished_on || null,
         ...(rec.kind === 'book' ? { current_page: d.current_page } : { progress: d.progress }) };
       const apply = () => attempt(() => store.apply([{ t: table_, op: 'update', row }]), 'Estado: ' + options[status]);
@@ -2894,7 +2910,7 @@ window.M = window.M || {};
     const active = items.filter(i => !i.review && i.rec.kind !== 'case');
     const recent = [...active].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
     const alerts = [
-      behind ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
+      behind ? h('a.bb-chip.alert', { href: '#/cronograma', onclick: () => M.openPlan('objetivos') }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
       late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null,
       ...M.planOn(t).map(x => h('a.bb-chip', { href: '#/cronograma', title: x.courses.map(c => c.title).join('\n') }, x.start_time + ' · ', h('span.cut', x.courses[0].title.length > 24 ? x.courses[0].title.slice(0, 23).trim() + '…' : x.courses[0].title), h('span.full', x.courses[0].title), x.courses.length > 1 ? ' +' + (x.courses.length - 1) : ''))];
 
@@ -2944,7 +2960,7 @@ window.M = window.M || {};
     const done = minutes => attempt(() => store.apply([
       upd('activities', { id: a.id, status: 'hecha', done_on: today() }),
       ...(minutes ? [add('sessions', { node_id: a.node_id || null, on_date: today(), minutes, note: a.title })] : [])
-    ]), 'Actividad completada');
+    ]));
     formModal('Completar «' + a.title + '»', [{ k: 'minutes', label: 'Minutos estudiados', type: 'number', min: 1, max: 1440, hint: 'Se registran como sesión. Déjalo vacío si no fue estudio.' }], { minutes: a.minutes }, v => {
       if (!done(v.minutes)) throw new M.StoreError('No se pudo completar');
     }, { save: 'Completar', done: 'Actividad completada' });
@@ -3115,7 +3131,7 @@ window.M = window.M || {};
   /** Todo lo que tiene fecha. `done` incluye las actividades hechas, marcadas con ✓. */
   function calendarEvents(done, since) {
     const t = today(), db = store.db, events = [];
-    const push = (uid, title, day, time, minutes, weekly, count) => events.push({ uid, title, day, time: time || '', minutes: minutes || 60, weekly: !!weekly, count: count || 0 });
+    const push = (uid, title, day, time, minutes, weekly, count, daily) => events.push({ uid, title, day, time: time || '', minutes: minutes || 60, weekly: !!weekly, count: count || 0, daily: !!daily });
     for (const a of db.activities) if (a.status === 'pendiente' || (done && a.status !== 'omitida')) push(a.id, (a.status === 'pendiente' ? '' : '✓ ') + a.title, a.due_on, a.start_time, a.minutes);
     for (const x of db.timetable) {
       let first = since || t;
@@ -3124,8 +3140,8 @@ window.M = window.M || {};
     }
     for (const c of store.records('course')) {
       if (c.status === 'completado' || !c.plan_time || !c.plan_from) continue;
-      const count = Math.round((Date.parse(c.plan_to || c.plan_from) - Date.parse(c.plan_from)) / 864e5) + 1;
-      push('plan-' + c.id, c.title, c.plan_from, c.plan_time, c.plan_minutes, false, count);
+      const count = c.plan_to ? Math.round((Date.parse(c.plan_to) - Date.parse(c.plan_from)) / 864e5) + 1 : 0;
+      push('plan-' + c.id, c.title, c.plan_from, c.plan_time, c.plan_minutes, false, count, !c.plan_to);
     }
     for (const n of [...store.records('course'), ...store.records('certification'), ...store.records('document')]) if (n.review_on) push('revisar-' + n.id, 'Actualizar: ' + n.title, n.review_on);
     for (const c of store.records('certification')) { const end = metrics.certState(db, c, t).expires; if (end && end >= t) push('vence-' + c.id, 'Vence: ' + c.title, end); }
@@ -3140,7 +3156,7 @@ window.M = window.M || {};
     const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
     const events = calendarEvents(done, since).map(e => ['BEGIN:VEVENT', 'UID:' + e.uid + '@mentis', 'DTSTAMP:' + stamp, 'SUMMARY:' + text(e.title),
       ...(e.time ? ['DTSTART:' + compact(wallTime(e.day, e.time)), 'DTEND:' + compact(wallTime(e.day, e.time, e.minutes))] : ['DTSTART;VALUE=DATE:' + compact(e.day), 'DTEND;VALUE=DATE:' + compact(addDays(e.day, 1))]),
-      ...(e.weekly ? ['RRULE:FREQ=WEEKLY'] : e.count ? ['RRULE:FREQ=DAILY;COUNT=' + e.count] : []), 'END:VEVENT']);
+      ...(e.weekly ? ['RRULE:FREQ=WEEKLY'] : e.count ? ['RRULE:FREQ=DAILY;COUNT=' + e.count] : e.daily ? ['RRULE:FREQ=DAILY'] : []), 'END:VEVENT']);
     // Las líneas no pueden pasar de 75 bytes: las largas continúan en la siguiente, tras un espacio
     const bytes = new TextEncoder();
     const fold = line => { let out = '', size = 0; for (const ch of line) { const n = bytes.encode(ch).length; if (size + n > 74) { out += '\r\n '; size = 1; } out += ch; size += n; } return out; };
@@ -3255,13 +3271,21 @@ window.M = window.M || {};
   const stepsOf = id => store.db.links.filter(l => l.relation === STEP && l.source_id === id).sort((a, b) => (a.position || 0) - (b.position || 0))
     .map(link => ({ link, rec: store.record(link.target_id) })).filter(x => x.rec && IN_ROUTE.includes(x.rec.kind));
 
+  /** El primer «Etapa N» que no esté usado en el programa. */
+  function nextStage() {
+    const used = new Set(stages().filter(x => pathOf(x) === path).map(x => M.norm(x.title)));
+    let n = used.size + 1;
+    while (used.has('etapa ' + n)) n++;
+    return 'Etapa ' + n;
+  }
+
   function editStage(stage) {
     formModal(stage ? 'Editar etapa' : 'Nueva etapa', [
       { k: 'title', label: 'Nombre', req: true, wide: true },
       { k: 'starts_on', label: 'Desde', type: 'date' },
       { k: 'ends_on', label: 'Hasta', type: 'date' },
       { k: 'description', label: 'Qué quieres lograr', type: 'textarea', rows: 3 }
-    ], stage || { title: 'Etapa ' + (stages().filter(x => pathOf(x) === path).length + 1) }, v => {
+    ], stage || { title: nextStage() }, v => {
       const detail = { starts_on: v.starts_on || null, ends_on: v.ends_on || null, description: v.description || null };
       if (stage) store.apply([upd('nodes', { id: stage.id, title: v.title }), upd('routes', { id: stage.id, ...detail })]);
       else newStage(path || 'Mi programa', v.title, detail);
@@ -3341,6 +3365,7 @@ window.M = window.M || {};
   }
 
   M.completeActivity = completeActivity;
+  M.openPlan = v => { view = v; };
   M.calendarDialog = calendarDialog;
   M.views = { ...(M.views || {}), schedule };
 })(window.M);
@@ -3704,7 +3729,7 @@ window.M = window.M || {};
           btn('Clasificación y mapa', () => { location.hash = '#/conocimiento'; })))),
         // Lo que no tiene vuelta atrás queda aparte y cerrado
         h('details.card.span.fold', h('summary', 'Datos'), h('div.pad', h('div.actions',
-          btn('Restaurar datos de prueba', () => replaceWith('Datos de prueba', 'Se reemplazará todo lo actual por los datos de prueba.', 'Reemplazar', () => M.demoData(), 'Datos de prueba restaurados')),
+          btn('Restaurar datos de prueba', () => replaceWith('Datos de prueba', 'Se reemplazará todo lo actual por los datos de prueba' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos' : '') + '. No se puede deshacer.', 'Reemplazar', () => M.demoData(), 'Datos de prueba restaurados')),
           btn('Borrar todo', () => replaceWith('Borrar todo', 'Se eliminarán todos los registros, documentos e histórico' + (M.cloud?.signedIn() ? ', también en tu cuenta y en tus otros equipos' : '') + '. No se puede deshacer.', 'Eliminar todo', () => M.emptyDb(), 'mentis está vacío'), { kind: 'danger' })))),
         h('details.card.span.fold', h('summary', 'Actividad reciente'), h('div.page-body', M.historyList(() => true, 80)))));
   }
@@ -3800,6 +3825,11 @@ window.M = window.M || {};
     store.persistence = M.persistence;
     if (saved) store.load(saved);
     else {
+      // Sin datos en este navegador pero con la sesión abierta: manda la cuenta, nunca los ejemplos
+      try {
+        const s = JSON.parse(localStorage.getItem('mentis.cloud'));
+        if (s) localStorage.setItem('mentis.cloud', JSON.stringify({ ...s, version: 0, dirty: false }));
+      } catch (e) { /* sin sesión que ajustar */ }
       try { store.replace(M.demoData()); } catch (e) { problem = e.message; }
     }
     paintBar();
@@ -3817,7 +3847,7 @@ window.M = window.M || {};
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); M.palette(); }
       else if (e.key === 'Escape' && route().id && !document.querySelector('dialog')) closeDrawer();
     });
-    window.addEventListener('storage', e => { if (e.key === M.STORAGE_KEY) toast('Los datos cambiaron en otra pestaña. Recarga la página.', 'neg'); });
+    window.addEventListener('storage', e => { if (e.key === M.STORAGE_KEY) M.adopt(); });
     render();
     if (problem) toast(problem, 'neg');
   }
@@ -3958,6 +3988,7 @@ window.M = window.M || {};
   }
 
   async function step() {
+    M.adopt();
     const s = read();
     if (!s) return;
     const [row] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=version')).json();
@@ -3965,7 +3996,7 @@ window.M = window.M || {};
     const useLocal = async () => { patch({ version: row ? row.version : 0 }); if (await push()) done(); else say('Otro equipo acaba de guardar: pulsa Sincronizar ahora.'); };
     if (!s.version) { // primera vez en este navegador
       if (row) {
-        if (store.db.demo || isEmpty(store.db)) return useCloud();
+        if ((store.db.demo && !store.db.history.length) || isEmpty(store.db)) return useCloud();
         return choose('¿Qué datos usamos?', 'Tu cuenta ya tiene datos y este equipo también. El que no elijas se reemplaza.', [['Subir los de este equipo', useLocal], ['Usar los de mi cuenta', useCloud, true]]);
       }
       if (!store.db.demo) return useLocal();
