@@ -750,7 +750,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 :root:not([data-theme=dark]) .bb-stage.washed::before{opacity:.35}
 .palette-close{display:none}
 .bar-nav svg{display:none}
-.bb-check,.bar-find{display:none}
+.bb-check,.bar-find,.bar-stats{display:none}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -917,6 +917,11 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   :root #bar .bar-nav a:active,:root #bar .bar-find:active{transform:scale(.94)}
   :root[data-theme=dark] #bar .bar-nav,:root[data-theme=dark] #bar .bar-find{border-color:rgba(255,255,255,.12);border-top-color:rgba(255,255,255,.22);box-shadow:0 8px 26px rgba(0,0,0,.5)}
   :root[data-theme=dark] #bar .bar-nav a.on::before{background:rgba(255,255,255,.14);box-shadow:none}
+  .bar-tools>.bar-stats{display:grid}
+  .page-head:has(.sections) .tools:not(.lib)>.btn:not(.primary){display:none}
+  .page-head:has(.sections) .tools:not(.lib):has(input.filter:placeholder-shown:not(.find)){height:0;margin-top:-8px}
+  .page-head:has(.sections) .tools>.btn.primary,.plan-head .tools>.btn{transition:translate .25s ease,opacity .2s}
+  body.scrolled-down .page-head .tools>.btn.primary,body.scrolled-down .plan-head .tools>.btn{translate:0 24px;opacity:0;pointer-events:none}
   /* En la biblioteca el filtro aparece al tocar buscar y se queda mientras tenga texto */
   .page-head:has(.sections) .tools input.filter:placeholder-shown:not(.find){display:none}
   /* Biblioteca: estantería */
@@ -4258,8 +4263,38 @@ window.M = window.M || {};
         return link;
       })),
       h('button.bar-find', { type: 'button', 'aria-label': findLabel(path), onclick: () => find(route().path) }, icon('search', 22)),
-      h('div.bar-tools', tool('search', 'Buscar (⌘K)', { onclick: () => M.palette() }), tool('settings', 'Ajustes', { href: '#/ajustes' })));
+      h('div.bar-tools', tool('search', 'Buscar (⌘K)', { onclick: () => M.palette() }),
+        // En el teléfono las estadísticas de la sección van arriba, como icono
+        inLibrary(path) && path !== 'todo' ? h('button.bar-tool.bar-stats', { type: 'button', 'aria-label': 'Estadísticas de ' + ROUTES[path].label,
+          onclick: () => [...document.querySelectorAll('#main .page-head .tools .btn')].find(b => b.textContent === 'Estadísticas')?.click() }, icon('home', 18)) : null,
+        tool('settings', 'Ajustes', { href: '#/ajustes' })));
   }
+
+  /* Teléfono: el «+» se aparta al bajar y vuelve al subir, para no tapar lo que se está leyendo */
+  let lastY = 0;
+  addEventListener('scroll', () => {
+    const y = scrollY;
+    if (Math.abs(y - lastY) < 8) return;
+    document.body.classList.toggle('scrolled-down', y > lastY && y > 80);
+    lastY = y;
+  }, { passive: true });
+
+  /* Deslizar de lado cambia de sección en la biblioteca */
+  let touch = null;
+  addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    touch = e.touches.length === 1 && e.target.closest('#main') && !e.target.closest('.sections,.stats,.tilebar,input,select,textarea') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  }, { passive: true });
+  addEventListener('touchend', e => {
+    if (!touch) return;
+    const t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y, quick = Date.now() - touch.at < 600;
+    touch = null;
+    const { path, id } = route(), tabs = NAV[1][1].map(p => p[0]).filter(isOn), i = tabs.indexOf(path);
+    // Desde el borde manda el gesto de «atrás» del teléfono
+    if (id || i < 0 || !quick || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || t.clientX - dx < 24 || t.clientX - dx > innerWidth - 24) return;
+    const next = tabs[i + (dx < 0 ? 1 : -1)];
+    if (next) location.hash = '#/' + next;
+  }, { passive: true });
 
   /* El botón de buscar del teléfono actúa según donde estés: en la biblioteca filtra la sección; en el plan busca tus cursos */
   const inLibrary = path => NAV[1][1].some(p => p[0] === path);
