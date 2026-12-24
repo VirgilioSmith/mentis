@@ -724,6 +724,9 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .table-wrap.books td{white-space:normal;line-height:1.3}
 .table-wrap.books col:first-child:not([style*=width]){width:auto}
 .table-wrap.books td span{white-space:normal}
+.steps>div{display:flex;gap:8px;margin-top:8px}
+.steps .btn{min-width:64px;justify-content:center}
+.steps .btn:disabled{opacity:.4}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -954,7 +957,7 @@ window.M = window.M || {};
     books: { isbn: { max: 13 }, status: { r: true, e: E.bookStatus }, total_pages: { n: [1, 100000] }, current_page: { n: [0, 100000] }, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, impact: { n: [1, 5] }, reflection: {}, cover_path: {}, format: { e: E.bookFormat }, holding: { e: E.holding }, holder: { max: 120 }, cover_url: { url: 1 } },
     book_reads: { book_id: nodeFk, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, notes: {} },
     quotes: { node_id: nodeFk, body: { r: true }, locator: {}, comment: {} },
-    courses: { review_every: {}, review_on: { d: 1 }, cover_path: {}, institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, plan_from: { d: 1 }, plan_to: { d: 1 }, plan_time: {}, plan_minutes: { n: [1, 1440] }, progress: { n: [0, 100] }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
+    courses: { review_every: {}, review_on: { d: 1 }, cover_path: {}, institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, plan_from: { d: 1 }, plan_to: { d: 1 }, plan_time: {}, plan_minutes: { n: [1, 1440] }, progress: { n: [0, 100] }, progress_on: { d: 1 }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
     lessons: { course_id: nodeFk, module: {}, title: { r: true }, position: { n: [0, 100000] }, minutes: { n: [0, 100000] }, done_on: { d: 1 } },
     assessments: { course_id: nodeFk, title: { r: true }, on_date: { r: true, d: 1 }, score: { n: [0, 100000] }, max_score: { n: [0.01, 100000] }, notes: {} },
     certifications: { review_every: {}, review_on: { d: 1 }, cover_path: {}, issuer: {}, issued_on: { d: 1 }, expires_on: { d: 1 }, status: { r: true, e: E.certStatus }, verify_url: { url: 1 }, credential_code: {}, document_path: {} },
@@ -1991,7 +1994,7 @@ window.M = window.M || {};
     if (!r.started_on || !end || end < r.started_on) return null;
     return { n: Math.round((M.parse(end) - M.parse(r.started_on)) / 864e5), going };
   };
-  M.daysCell = r => { const d = M.daysOf(r); return d ? M.plural(d.n, 'día', 'días') + (d.going ? ' y contando' : '') : '—'; };
+  M.daysCell = r => { const d = M.daysOf(r); return !d ? '—' : d.going && !d.n ? 'Desde hoy' : M.plural(d.n, 'día', 'días') + (d.going ? ' y contando' : ''); };
   M.daysSort = r => M.daysOf(r)?.n ?? -1;
   M.whereCell = r => r.holding === 'prestado' ? badge('Lo presté' + (r.holder ? ' · ' + r.holder : ''), 'warn')
     : r.holding === 'me_prestaron' ? badge('Me lo prestaron' + (r.holder ? ' · ' + r.holder : ''), 'info') : r.holding === 'en_casa' ? 'En casa' : '—';
@@ -2001,6 +2004,21 @@ window.M = window.M || {};
   };
   const stageName = id => { const l = M.store.db.links.find(x => x.relation === 'paso_de_ruta' && x.target_id === id); return l ? M.store.get('nodes', l.source_id)?.title : null; };
   /** Los cursos de una ruta, con su check. */
+  /** El avance se sube desde la ficha. Con lecciones o ya completado, lo marcan ellas o el estado. */
+  function progressSteps(rec) {
+    const now = metrics.courseProgress(store.db, rec);
+    const bar = progress(now / 100);
+    if (rec.status === 'completado' || store.all('lessons').some(l => l.course_id === rec.id)) return bar;
+    const set = to => attempt(() => store.apply([upd('courses', {
+      id: rec.id, progress: to,
+      // Subirlo cuenta como haber avanzado, y un curso pendiente pasa a estar en curso
+      ...(to > now ? { progress_on: today() } : {}),
+      ...(to > now && rec.status === 'pendiente' ? { status: 'en_curso', started_on: rec.started_on || today() } : {})
+    })]));
+    const step = (label, to, name) => h('button.btn', { type: 'button', 'aria-label': name, disabled: to === now, onclick: () => set(to) }, label);
+    return h('div.steps', bar, h('div', step('−10%', Math.max(0, now - 10), 'Bajar el avance un 10%'), step('+10%', Math.min(100, now + 10), 'Subir el avance un 10%')));
+  }
+
   function courseParts(rec) {
         const lessons = lessonsOf(rec.id);
         if (!lessons.length) return null;
@@ -2124,7 +2142,7 @@ window.M = window.M || {};
         { label: 'Finalizado', width: '115px', get: r => r.finished_on ? fdate(r.finished_on) : '—', sort: r => r.finished_on || '' },
         { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort }
       ],
-      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes), refresher(rec)],
+      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progressSteps(rec)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes), refresher(rec)],
       work: rec => {
         const tests = store.all('assessments').filter(a => a.course_id === rec.id);
         const openTest = () => formModal('Añadir evaluación', [
@@ -2932,7 +2950,7 @@ window.M = window.M || {};
     const db = store.db;
     const last = id => db.sessions.filter(s => s.node_id === id).reduce((a, s) => s.on_date > a ? s.on_date : a, '');
     const item = (rec, ratio, pending, tracked) => {
-      const on = tracked ? last(rec.id) : '';
+      const on = tracked ? [last(rec.id), rec.progress_on || ''].sort().pop() : '';
       const since = on || rec.started_on;
       return { rec, ratio, pending, tracked, last: on, idle: tracked && since ? Math.round((parse(t) - parse(since)) / 864e5) : null };
     };
