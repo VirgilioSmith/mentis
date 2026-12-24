@@ -918,6 +918,23 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   :root[data-theme=dark] #bar .bar-nav a.on::before{background:rgba(255,255,255,.13);box-shadow:inset 0 1px 1px rgba(255,255,255,.22)}
   #main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   .plan-head .tools>.btn{bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* La tarjeta de arriba: compacta, color café sólido y texto crema, a juego con el resto */
+  :root:root .billboard{border-radius:22px;overflow:hidden}
+  :root:root .billboard .bb-stage{background:linear-gradient(150deg,#4A4034,#2E2922 70%);color:#F7F2E8}
+  :root:root .billboard .bb-stage::before{display:none}
+  .billboard .bb-text{padding:18px 18px 16px;gap:6px}
+  :root:root .billboard .bb-text h2{font-size:22px;line-height:1.2;color:#FFFDF9;margin:0;-webkit-line-clamp:2}
+  :root:root .billboard .bb-text :is(small,p){margin:0;color:#D9CDB8}
+  :root:root .billboard .bb-text small{font-size:10px;padding-right:56px}
+  .billboard .bb-progress.zero{display:none}
+  :root:root .billboard .bb-progress :is(b,em){color:#F7F2E8}
+  .billboard .bb-actions{margin-top:8px}
+  :root:root .billboard .bb-main{background:#F1E9DA;color:#2E2922}
+  :root:root .billboard .bb-alt{background:rgba(255,255,255,.12);color:#F7F2E8;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  :root:root .billboard .bb-dots{top:16px;right:16px}
+  :root:root .billboard .bb-dots button{background:rgba(255,255,255,.28)}
+  :root:root .billboard .bb-dots button.on{background:#F7F2E8}
+  :root[data-theme=dark] .billboard .bb-stage{background:linear-gradient(150deg,#3A342B,#242019 70%)}
   /* Inicio: las clases de hoy, con hora, nombre y su marca */
   .billboard .bb-chip:has(.bb-time){display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 10px 8px 14px;border:2px solid transparent;white-space:normal}
   .billboard .bb-time{flex:none;width:40px;font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px}
@@ -3181,7 +3198,7 @@ window.M = window.M || {};
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
         h('p', [byOf(rec), todayAt(rec), i.text || i.pending !== '—' ? detail(i) : null, idleText(i)].filter(Boolean).join(' · ')),
-        i.ratio == null ? null : h('div.bb-progress', watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
+        i.ratio == null ? null : h('div.bb-progress' + (i.ratio ? '' : '.zero'), watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
         h('div.bb-actions', h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')))]
         : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Añade un libro o un curso, o cambia uno pendiente a en proceso, y aparecerá aquí.'), h('div.bb-actions',
           h('button.bb-main', { type: 'button', onclick: () => M.editRecord('book', null) }, '+  Libro'),
