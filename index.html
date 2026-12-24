@@ -327,7 +327,8 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .wk-day>header{display:grid;justify-items:center;padding:10px 4px 6px}
 .wk-day>header span{font-size:11px;font-weight:700;color:var(--mute);text-transform:capitalize}
 .wk-day>header b{font:400 28px/1.15 var(--serif)}
-.wk-day>header small{font-size:10px;color:var(--mute)}
+.wk-day>header small{font-size:10px;color:var(--mute);text-align:center}
+.wk-day>header small.due{font-weight:700;color:var(--ink)}
 .wk-day>ul{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:4px 6px}
 .wk-card{display:flex;align-items:flex-start;flex:none;border-radius:13px;background:var(--p);border:1.5px solid transparent}
 .wk-card.act{background:var(--surface);border-color:var(--c)}
@@ -344,6 +345,7 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .wk-add:hover{color:var(--ink);background:var(--surface-2)}
 .day-strip{display:none}
 /* «Añadir» aparece al pasar por el día; en hoy se ve siempre */
+@media (min-width:701px){.wk-day{position:relative}.wk-day:not(.today) .wk-add{position:absolute;left:0;right:0;bottom:0;background:var(--surface)}}
 @media (hover:hover){.wk-day:not(.today) .wk-add{opacity:0}.wk-day:hover .wk-add,.wk-day .wk-add:focus-visible{opacity:1}}
 
 .cal-layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:10px}
@@ -3302,12 +3304,14 @@ window.M = window.M || {};
 
   function timetable() {
     const t = today();
-    weekStart = weekStart || addDays(t, 1 - weekday(t));
-    const dates = DAYS.map((d, i) => addDays(weekStart, i));
+    // Sin semana elegida se muestra la de hoy, también al cambiar de día con la app abierta
+    const first = weekStart || addDays(t, 1 - weekday(t)), yesterday = addDays(t, -1);
+    const dates = DAYS.map((d, i) => addDays(first, i));
+    const pending = planOn(yesterday).flatMap(x => x.courses).filter(c => !studiedOn(c.id, yesterday).length).length;
     const fixed = store.all('timetable');
     const real = planDates(), dueOf = a => M.dueOf(a, real);
     const acts = store.all('activities').filter(a => dueOf(a) >= dates[0] && dueOf(a) <= dates[6] && a.status !== 'omitida');
-    const shift = n => { weekStart = addDays(weekStart, n * 7); M.render(); };
+    const shift = n => { weekStart = addDays(first, n * 7); M.render(); };
     const short = d => parse(d).getDate() + ' ' + M.MONTHS[parse(d).getMonth()];
 
     const column = (date, i) => {
@@ -3319,7 +3323,7 @@ window.M = window.M || {};
       const minutes = items.reduce((s, [x]) => s + (x.minutes || 0), 0);
       const planned = planOn(date).flatMap(x => x.courses), made = planned.filter(c => studiedOn(c.id, date).length).length;
       return h('section.wk-day' + (date === t ? '.today' : '') + (date === picked ? '.picked' : ''), { 'aria-label': DAYS_LONG[i] + ' ' + short(date) },
-        h('header', h('span', DAYS_LONG[i]), h('b', String(parse(date).getDate())), h('small', minutes ? hours(minutes) + (planned.length && date <= t ? ' · ' + made + '/' + planned.length + ' ✓' : '') : 'Libre')),
+        h('header', h('span', DAYS_LONG[i]), h('b', String(parse(date).getDate())), date === yesterday && pending ? h('small.due', 'Último día para marcar · ' + made + '/' + planned.length) : h('small', minutes ? hours(minutes) + (planned.length && date <= t ? ' · ' + made + '/' + planned.length + ' ✓' : '') : 'Libre')),
         h('ul', items.map(([x, isFixed]) => isFixed === null ? planCard(x, date) : weekCard(x, isFixed))),
         h('button.wk-add', { type: 'button', 'aria-label': 'Añadir actividad el ' + DAYS_LONG[i] + ' ' + short(date), onclick: () => editActivity(null, { due_on: date }) }, icon('plus', 14), 'Añadir'));
     };
@@ -3345,9 +3349,12 @@ window.M = window.M || {};
 
     return h('div.plan',
       h('div.plan-bar', iconBtn('left', 'Semana anterior', () => shift(-1)), h('h3', short(dates[0]) + ' – ' + short(dates[6]) + ' ' + dates[6].slice(0, 4)), iconBtn('right', 'Semana siguiente', () => shift(1)),
-        btn('Hoy', () => { weekStart = null; picked = null; M.render(); }), h('span.grow'), btn('Horario', () => editSlot(null), { icon: 'plus' })),
+        btn('Hoy', () => { weekStart = null; picked = null; M.render(); }),
+        // El lunes, ayer queda en la semana anterior
+        !weekStart && pending && !dates.includes(yesterday) ? btn('Ayer sin marcar · ' + pending, () => { weekStart = addDays(first, -7); picked = yesterday; M.render(); }) : null,
+        h('span.grow'), btn('Horario', () => editSlot(null), { icon: 'plus' })),
       strip,
-      swipe(markedWeek(h('div.wk', { style: 'grid-template-columns:' + dates.map(d => 'minmax(0,' + (d === t ? '1.6' : '1') + 'fr)').join(' ') }, dates.map(column)))));
+      swipe(markedWeek(h('div.wk', { style: 'grid-template-columns:' + dates.map(d => 'minmax(0,' + (d === t ? '1.6' : busy(d) ? '1' : '.55') + 'fr)').join(' ') }, dates.map(column)))));
   }
 
   function goals() {
