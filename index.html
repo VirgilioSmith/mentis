@@ -1803,16 +1803,13 @@ window.M = window.M || {};
       ...(nodeId ? [] : [{ k: 'node_id', label: 'Sobre', type: 'select', options: studyable, wide: true }]),
       { k: 'on_date', label: 'Fecha', type: 'date', req: true, def: today(), max: today() },
       { k: 'minutes', label: 'Minutos', type: 'number', req: true, min: 1, max: 1440 },
-      ...(rec?.kind === 'book' ? [{ k: 'page', label: 'Voy por la página', type: 'number', min: 0, max: rec.total_pages, def: rec.current_page }] : []),
       ...(manual ? [{ k: 'progress', label: 'Voy por el % del curso', type: 'number', min: 0, max: 100, def: rec.progress }] : []),
       { k: 'note', label: 'Nota', type: 'textarea' }
     ], preset, v => {
       if (v.on_date > today()) throw new M.StoreError('Una sesión no puede tener fecha futura');
       const node = nodeId || v.node_id || null;
       const ops = [];
-      const pages = v.page != null ? Math.max(0, v.page - (rec.current_page || 0)) : null;
-      ops.push(add('sessions', { node_id: node, on_date: v.on_date, minutes: v.minutes, pages, note: v.note }));
-      if (v.page != null && v.page !== rec.current_page) ops.push(upd('books', { id: node, current_page: v.page }));
+      ops.push(add('sessions', { node_id: node, on_date: v.on_date, minutes: v.minutes, note: v.note }));
       if (manual && v.progress != null && v.progress !== rec.progress) ops.push(upd('courses', { id: node, progress: v.progress }));
       const n = node && store.record(node);
       if (n?.kind === 'book' && n.status === 'pendiente') ops.push(upd('books', { id: node, status: 'leyendo', started_on: n.started_on || v.on_date }));
@@ -1928,11 +1925,9 @@ window.M = window.M || {};
         { k: 'total_pages', label: 'Páginas', type: 'number', min: 1 },
         { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'terminado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
         { k: 'rating', label: 'Valoración', type: 'stars' },
-        { k: 'current_page', label: 'Página actual', type: 'number', min: 0, more: true },
         { k: 'started_on', label: 'Inicio', type: 'date', more: true },
         { k: 'isbn', label: 'ISBN', hint: 'Está junto al código de barras; con él aparece la portada (se pide a Google Books)', more: true },
-        { k: 'cover', label: 'Portada', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path', more: true },
-        { k: 'reflection', label: 'Reflexión personal', type: 'textarea', more: true }
+        { k: 'cover', label: 'Portada', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path', more: true }
       ],
       normalize(d) {
         d.current_page = d.current_page || 0;
@@ -1950,7 +1945,7 @@ window.M = window.M || {};
         { label: 'Autor', get: authorNames },
         { label: 'Disciplina', get: topicName },
         { label: 'Estado', width: '110px', get: r => badge(E.bookStatus[r.status], tone[r.status]), sort: r => r.status },
-        { label: 'Progreso', width: '150px', get: r => r.total_pages ? progress(r.current_page / r.total_pages) : '—', sort: r => r.total_pages ? r.current_page / r.total_pages : 0 },
+        { label: 'Páginas', width: '110px', get: r => r.total_pages || '—', sort: r => r.total_pages || 0 },
         { label: 'Terminado', width: '115px', get: r => fdate(r.finished_on), sort: r => r.finished_on || '' },
         { label: 'Valoración', width: '100px', get: r => stars(r.rating), sort: r => r.rating || 0 }
       ],
@@ -1960,7 +1955,7 @@ window.M = window.M || {};
           upd('books', { id: rec.id, status: 'leyendo', current_page: 0, started_on: today(), finished_on: null })]), 'Relectura iniciada'));
         return rec.status === 'terminado' ? [btn('Releer', reread)] : [];
       },
-      summary: rec => [facts([['Autor', authorNames(rec)], ['Progreso', rec.total_pages ? progress(rec.current_page / rec.total_pages) : null], ['Páginas', rec.total_pages && rec.current_page + ' de ' + rec.total_pages], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Valoración', rec.rating && stars(rec.rating)]]), prose('Reflexión personal', rec.reflection)],
+      summary: rec => [facts([['Autor', authorNames(rec)], ['Páginas', rec.total_pages], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Valoración', rec.rating && stars(rec.rating)]])],
       work: rec => {
         const reads = store.all('book_reads').filter(r => r.book_id === rec.id).sort((a, b) => String(b.finished_on).localeCompare(String(a.finished_on)));
         return [sessionList(rec.id), quoteList(rec.id), reads.length && h('section.block', h('header', h('h3', 'Lecturas anteriores')), recordRows(reads, r => h('li', h('b', fdate(r.started_on) + ' – ' + fdate(r.finished_on)), stars(r.rating), h('span.grow.muted', r.notes || ''), removeRow('book_reads', r, 'lectura'))))];
@@ -2740,7 +2735,7 @@ window.M = window.M || {};
       return { rec, ratio, pending, tracked, last: on, idle: tracked && since ? Math.round((parse(t) - parse(since)) / 864e5) : null };
     };
     const all = [
-      ...store.records('book').filter(b => b.status === 'leyendo').map(b => item(b, b.total_pages ? b.current_page / b.total_pages : 0, b.total_pages ? plural(b.total_pages - b.current_page, 'página', 'páginas') : '—', true)),
+      ...store.records('book').filter(b => b.status === 'leyendo').map(b => ({ ...item(b, null, '—', true), text: b.total_pages ? plural(b.total_pages, 'página', 'páginas') : null })),
       ...store.records('course').filter(c => c.status === 'en_curso').map(c => {
         const left = db.lessons.filter(l => l.course_id === c.id && !l.done_on).length;
         return item(c, metrics.courseProgress(db, c) / 100, left ? plural(left, 'lección', 'lecciones') : '—', true);
