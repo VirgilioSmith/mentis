@@ -695,6 +695,15 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .billboard .bb-cover{display:none}
 .bb-stage.washed::before{filter:blur(30px) saturate(1.9)}
 .bb-stage.washed::after{opacity:1;background:linear-gradient(90deg,color-mix(in srgb,var(--surface) 86%,transparent) 0,color-mix(in srgb,var(--surface) 68%,transparent) 45%,color-mix(in srgb,var(--surface) 42%,transparent) 100%)}
+.foda-head>h3{font:400 30px/1.2 var(--serif);letter-spacing:-.01em;margin-bottom:14px}
+.foda-top{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+.foda-top>div{display:flex;flex-direction:column;gap:4px;background:var(--p);border-radius:18px;padding:18px}
+.foda-top b{font:400 56px/1 var(--serif)}
+.foda-top strong{font-size:14px}
+.foda-top small{font-size:12px;color:var(--ink-2)}
+.foda-head>p{margin:14px 0 0;font-size:14px}
+.foda-all>summary{cursor:pointer;margin-top:16px;padding:10px 0;font-weight:700;font-size:13px}
+.foda-all[open]>summary{margin-bottom:6px}
 .foda{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .foda-box{background:var(--p);border-radius:18px;padding:14px 16px}
 .foda-box h3{display:flex;justify-content:space-between;align-items:baseline;font:400 20px/1.2 var(--serif)}
@@ -825,7 +834,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .modal .form>*{grid-column:1/-1;min-width:0}
   .table-wrap tbody tr.group{display:block;padding:0}
   .table-wrap tbody tr.group th{display:block;width:100%;padding:14px 14px 6px}
-  .page-head .tools.lib input{flex:1 1 0}
+  .page-head .tools.lib input{flex:1 1 30%;min-width:0}
   .page-head .tools.lib .ftoggle{display:inline-flex;order:1}
   .page-head .tools.lib .ftoggle[aria-expanded=true]{background:var(--solid);color:var(--on-solid)}
   .page-head .tools.lib .btn.primary{order:2}
@@ -833,6 +842,10 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .page-head .tools.lib.open select{display:block}
   .page-head .tools.lib.open .btn:not(.ftoggle):not(.primary){display:inline-flex}
   .stats-view .stats-table th,.stats-view .stats-table td{padding-inline:5px}
+  .foda-head>h3{font-size:24px}
+  .foda-top{grid-auto-flow:row}
+  .foda-top>div{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;padding:12px 16px}
+  .foda-top b{grid-row:span 2;font-size:40px;min-width:44px}
   .foda{grid-template-columns:1fr}
 }
 </style>
@@ -2518,11 +2531,22 @@ window.M = window.M || {};
         .sort((x, y) => y.days - x.days).map(x => link(x.r, h('b', x.a.name), h('span', x.r.title + ' · ' + M.plural(x.days, 'día', 'días')))),
       ...all.filter(a => a.done >= 3 && since(a.last) > 365).map(a => h('div', h('b', a.name), h('span', 'Nada terminado desde ' + fdate(a.last))))
     ];
-    M.ui.modal('FODA de tus áreas', h('div.foda',
+    // Arriba, la conclusión; el FODA completo queda detrás para cuando haga falta
+    const strong = all.filter(a => a.done >= 3);
+    const top = (strong.length ? strong : all.filter(a => a.done)).slice(0, 3);
+    const weak = all.filter(a => !a.done).slice(0, 3); // primero las que más material tienen esperando
+    const names = list => list.map(a => a.name).join(', ').replace(/, ([^,]*)$/, ' y $1');
+    const total = all.reduce((n, a) => n + a.done, 0);
+    const head = h('div.foda-head',
+      h('h3', top.length ? (strong.length ? 'Estás fuerte en ' : 'Vas mejor en ') + names(top) + '.' : 'Todavía no hay nada terminado.'),
+      h('div.foda-top', top.map((a, i) => h('div.t' + [1, 0, 2][i], h('b', String(a.done)), h('strong', a.name),
+        h('small', (a.done === 1 ? 'terminado' : 'terminados') + ' · ' + Math.round(100 * a.done / total) + '% de todo lo que has terminado')))),
+      weak.length ? h('p', 'Te toca reforzar ', h('strong', names(weak)), '.') : null);
+    M.ui.modal('Tus fortalezas', h('div', head, h('details.foda-all', h('summary', 'Ver el FODA completo'), h('div.foda',
       box('t1', 'Fortalezas', '3 o más terminados', all.filter(a => a.done >= 3).map(area)),
       box('t3', 'Debilidades', 'Nada terminado todavía', all.filter(a => !a.done).map(area)),
       box('t0', 'Oportunidades', '1 o 2 terminados: cerca de ser fortaleza', all.filter(a => a.done && a.done < 3).map(area)),
-      box('t2', 'Amenazas', 'Abierto hace más de 60 días, o un año sin terminar nada', threats)),
+      box('t2', 'Amenazas', 'Abierto hace más de 60 días, o un año sin terminar nada', threats)))),
       c => [btn('Cerrar', c)], { wide: true });
   }
 
@@ -2626,7 +2650,7 @@ window.M = window.M || {};
           pick('status', 'Estado', Object.entries(STATES).map(([k, v]) => [k, v[0]])),
           areas.length ? pick('area', 'Clasificación', areas.map(a => [a.id, a.name])) : null,
           btn('Estadísticas', () => statsDialog('all')),
-          btn('FODA', fodaDialog),
+          btn('Fortalezas', fodaDialog),
           h('button.btn.ftoggle', { type: 'button', 'aria-expanded': String(!!s.open), onclick: e => { s.open = !s.open; e.currentTarget.setAttribute('aria-expanded', String(s.open)); e.currentTarget.parentElement.classList.toggle('open', s.open); } }, 'Filtros'),
           btn('Añadir', addAny, { kind: 'primary', icon: 'plus' }))),
       bar,
