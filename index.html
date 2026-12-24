@@ -576,6 +576,7 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .bb-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .bb-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 11px;border:0;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);font-size:11px;font-weight:700;color:var(--ink)}
 .bb-chip.alert{color:var(--neg)}
+.bb-chip .full{display:none}
 @keyframes bb-in{from{opacity:.25}to{opacity:1}}
 .watch{display:block;height:4px;border-radius:4px;background:var(--surface-3);overflow:hidden}
 .watch>i{display:block;height:100%;border-radius:4px;background:var(--c)}
@@ -768,6 +769,16 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .programs{grid-template-columns:1fr}
   .path-bar{flex-wrap:wrap}
   .stage li .icon-btn{opacity:1}
+  .stage>header{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  .stage>header>div:first-child{flex:1}
+  .stage h3::after{content:' ▸';color:var(--mute);font-size:13px}
+  .stage.open h3::after{content:' ▾'}
+  .stage:not(.open)>p,.stage:not(.open)>ul,.stage:not(.open)>.btn,.stage:not(.open)>header .tools{display:none}
+  .billboard .bb-chip{height:auto;min-height:42px;line-height:1.35;padding-block:12px;white-space:normal;border-radius:14px}
+  .billboard .bb-chip .cut{display:none}
+  .billboard .bb-chip .full{display:inline}
+  .pick-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .pick-chips button{flex:none;padding:7px 13px}
   .goals{grid-template-columns:1fr}
   .page .settings{grid-template-columns:1fr}
   /* Ficha y formularios a pantalla completa */
@@ -2885,7 +2896,7 @@ window.M = window.M || {};
     const alerts = [
       behind ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
       late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null,
-      ...M.planOn(t).map(x => h('a.bb-chip', { href: '#/cronograma', title: x.courses.map(c => c.title).join('\n') }, x.start_time + ' · ' + (x.courses[0].title.length > 24 ? x.courses[0].title.slice(0, 23).trim() + '…' : x.courses[0].title) + (x.courses.length > 1 ? ' +' + (x.courses.length - 1) : '')))];
+      ...M.planOn(t).map(x => h('a.bb-chip', { href: '#/cronograma', title: x.courses.map(c => c.title).join('\n') }, x.start_time + ' · ', h('span.cut', x.courses[0].title.length > 24 ? x.courses[0].title.slice(0, 23).trim() + '…' : x.courses[0].title), h('span.full', x.courses[0].title), x.courses.length > 1 ? ' +' + (x.courses.length - 1) : ''))];
 
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
@@ -3230,6 +3241,7 @@ window.M = window.M || {};
   const pathOf = stage => stage.disambiguator || 'Mi programa';
   const paths = () => [...new Set(stages().map(pathOf))];
   let path = null, inside = false;
+  const unfolded = new Map();
   const newStage = (route, title, detail = {}) => { const id = M.uid(); store.apply([add('nodes', { id, kind: 'route', title, disambiguator: route }), add('routes', { id, ...detail })]); };
   function editPath(old) {
     formModal(old ? 'Cambiar nombre del programa' : 'Nuevo programa de aprendizaje', [{ k: 'name', label: 'Nombre', req: true, wide: true }], old ? { name: old } : {}, v => {
@@ -3304,8 +3316,9 @@ window.M = window.M || {};
       h('div.stages', all.map(stage => {
       const steps = stepsOf(stage.id), counted = steps.filter(x => x.rec.kind !== 'research'), done = counted.filter(x => isDone(x.rec)).length;
       const now = stage.starts_on && stage.starts_on <= t && (!stage.ends_on || stage.ends_on >= t);
-      return h('section.card.stage' + (now ? '.now' : ''),
-        h('header', h('div', h('h3', stage.title), h('small.muted', [stage.starts_on && M.fdate(stage.starts_on), stage.ends_on && M.fdate(stage.ends_on)].filter(Boolean).join(' – ') || 'Sin fechas', now ? ' · Ahora' : '')),
+      const open = unfolded.has(stage.id) ? unfolded.get(stage.id) : !!now;
+      return h('section.card.stage' + (now ? '.now' : '') + (open ? '.open' : ''),
+        h('header', { onclick: e => { if (e.target.closest('button,a')) return; const el = e.currentTarget.parentElement; unfolded.set(stage.id, el.classList.toggle('open')); } }, h('div', h('h3', stage.title), h('small.muted', [stage.starts_on && M.fdate(stage.starts_on), stage.ends_on && M.fdate(stage.ends_on)].filter(Boolean).join(' – ') || 'Sin fechas', now ? ' · Ahora' : '')),
           h('div.tools', iconBtn('edit', 'Editar etapa', () => editStage(stage)), iconBtn('trash', 'Eliminar etapa', () => confirmBox('Eliminar etapa', '«' + stage.title + '» se eliminará. Su contenido sigue en la biblioteca.', 'Eliminar', () => attempt(() => store.apply([del('nodes', stage.id)]), 'Eliminada'))))),
         stage.description ? h('p.muted', stage.description) : null,
         counted.length ? h('div.stage-progress', M.ui.progress(done / counted.length), h('small.muted', done + ' de ' + counted.length)) : null,
