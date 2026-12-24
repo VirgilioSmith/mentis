@@ -3368,13 +3368,20 @@ window.M = window.M || {};
     const compact = d => d.replace(/[-:]/g, '');
     const text = v => String(v).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([;,])/g, '\\$1');
     const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+    // Las horas van con su zona: sin ella, TickTick y otros las toman como hora universal y las corren.
+    // Sin cambio de horario en el año se escriben en hora universal (con Z); si lo hay, con el nombre de la zona.
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, year = new Date().getFullYear();
+    const shifts = new Date(year, 0, 1).getTimezoneOffset() !== new Date(year, 6, 1).getTimezoneOffset();
+    const at = (name, day, time, plus = 0) => shifts
+      ? name + ';TZID=' + zone + ':' + compact(wallTime(day, time, plus))
+      : name + ':' + compact(new Date(Date.parse(day + 'T' + time + ':00') + plus * 6e4).toISOString().slice(0, 19)) + 'Z';
     const events = calendarEvents(done, since).map(e => ['BEGIN:VEVENT', 'UID:' + e.uid + '@mentis', 'DTSTAMP:' + stamp, 'SUMMARY:' + text(e.title),
-      ...(e.time ? ['DTSTART:' + compact(wallTime(e.day, e.time)), 'DTEND:' + compact(wallTime(e.day, e.time, e.minutes))] : ['DTSTART;VALUE=DATE:' + compact(e.day), 'DTEND;VALUE=DATE:' + compact(addDays(e.day, 1))]),
+      ...(e.time ? [at('DTSTART', e.day, e.time), at('DTEND', e.day, e.time, e.minutes)] : ['DTSTART;VALUE=DATE:' + compact(e.day), 'DTEND;VALUE=DATE:' + compact(addDays(e.day, 1))]),
       ...(e.weekly ? ['RRULE:FREQ=WEEKLY'] : e.count ? ['RRULE:FREQ=DAILY;COUNT=' + e.count] : e.daily ? ['RRULE:FREQ=DAILY'] : []), 'END:VEVENT']);
     // Las líneas no pueden pasar de 75 bytes: las largas continúan en la siguiente, tras un espacio
     const bytes = new TextEncoder();
     const fold = line => { let out = '', size = 0; for (const ch of line) { const n = bytes.encode(ch).length; if (size + n > 74) { out += '\r\n '; size = 1; } out += ch; size += n; } return out; };
-    return { count: events.length, text: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mentis//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:mentis', ...events.flat(), 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n' };
+    return { count: events.length, text: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mentis//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:mentis', 'X-WR-TIMEZONE:' + zone, ...events.flat(), 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n' };
   }
 
   // Aquí hubo una conexión con Google Calendar: se borra lo que dejó guardado en el navegador
