@@ -1627,7 +1627,7 @@ window.M = window.M || {};
     const rec = id ? store.record(id) : { ...preset };
     const table_ = KINDS[kind].table;
     const specFields = () => [...spec.fields(rec), ...(['course', 'document', 'certification', 'research', 'case'].includes(kind)
-      ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path' }] : [])];
+      ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path', more: true }] : [])];
     const pathOf = tid => store.topicPath(tid).map(x => x.name).join(' › ');
     const values = { ...rec, contents: kind === 'course' && id ? lessonsOf(id).map(l => l.title).join('\n') : '', is_path: kind === 'course' && !!id && lessonsOf(id).length > 0, tags: (rec.tags || []).join(', '), authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
     const fields = [
@@ -1637,7 +1637,7 @@ window.M = window.M || {};
         list: topicOptions().map(o => o[1]), chips: store.all('taxonomy').filter(t => t.level === 1).map(t => t.name).sort((a, b) => a.localeCompare(b, 'es')),
         hint: 'Elige una o escribe una nueva: se crea al guardar. Con › creas una subárea' }]),
       ...specFields().filter(f => !f.more),
-      { k: 'tags', label: 'Etiquetas', hint: 'Separadas por comas', wide: true },
+      { k: 'tags', label: 'Etiquetas', hint: 'Separadas por comas', wide: true, more: true },
       ...specFields().filter(f => f.more)
     ];
     formModal((id ? 'Editar ' : 'Registrar ') + KINDS[kind].one.toLowerCase(), fields, values, async v => {
@@ -2297,6 +2297,8 @@ window.M = window.M || {};
   /** Un clic abre la ficha con el formulario encima: se cambia y se guarda; al cerrar queda la ficha. */
   M.openEdit = (path, r) => {
     const hash = '#/' + path + '/' + r.id, edit = () => M.editRecord(r.kind, r.id);
+    // Si se abre desde Plan, al cerrar la ficha se vuelve a Plan
+    M.backTo = location.hash.startsWith('#/cronograma') ? { id: r.id, from: location.hash } : null;
     if (location.hash === hash) return edit();
     // Después del cambio de página, que cierra los formularios abiertos
     window.addEventListener('hashchange', edit, { once: true });
@@ -3602,12 +3604,18 @@ window.M = window.M || {};
   }
 
   let lastPath = null;
+  function closeDrawer() {
+    const { path, id } = route(), back = M.backTo;
+    M.backTo = null;
+    location.hash = back && back.id === id ? back.from : '#/' + path;
+  }
+
   function renderDrawer() {
     const { path, id } = route();
     const host = document.getElementById('drawer');
     const scroll = host.querySelector('.drawer-body')?.scrollTop;
-    const el = id && M.drawer(id, () => { location.hash = '#/' + path; });
-    host.replaceChildren(...(el ? [h('div.scrim', { onclick: () => { location.hash = '#/' + path; } }), el] : []));
+    const el = id && M.drawer(id, closeDrawer);
+    host.replaceChildren(...(el ? [h('div.scrim', { onclick: closeDrawer }), el] : []));
     if (el && scroll) el.querySelector('.drawer-body').scrollTop = scroll;
   }
 
@@ -3642,7 +3650,7 @@ window.M = window.M || {};
     window.addEventListener('keydown', e => {
       if (document.getElementById('gate')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); M.palette(); }
-      else if (e.key === 'Escape' && route().id && !document.querySelector('dialog')) location.hash = '#/' + route().path;
+      else if (e.key === 'Escape' && route().id && !document.querySelector('dialog')) closeDrawer();
     });
     window.addEventListener('storage', e => { if (e.key === M.STORAGE_KEY) toast('Los datos cambiaron en otra pestaña. Recarga la página.', 'neg'); });
     render();
