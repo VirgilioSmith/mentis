@@ -693,8 +693,16 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .table-wrap tbody tr.group th{position:static;text-align:left;padding:16px 18px 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);border-bottom:1px solid var(--line)}
 .tools .ftoggle{display:none}
 .billboard .bb-cover{display:none}
-.bb-stage.washed::before{filter:blur(30px) saturate(2.6)}
-.bb-stage.washed::after{opacity:1;background:linear-gradient(90deg,color-mix(in srgb,var(--surface) 72%,transparent) 0,color-mix(in srgb,var(--surface) 45%,transparent) 45%,color-mix(in srgb,var(--surface) 8%,transparent) 100%)}
+.bb-stage.washed::before{filter:blur(30px) saturate(1.9)}
+.bb-stage.washed::after{opacity:1;background:linear-gradient(90deg,color-mix(in srgb,var(--surface) 86%,transparent) 0,color-mix(in srgb,var(--surface) 68%,transparent) 45%,color-mix(in srgb,var(--surface) 42%,transparent) 100%)}
+.foda{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.foda-box{background:var(--p);border-radius:18px;padding:14px 16px}
+.foda-box h3{font:400 20px/1.2 var(--serif)}
+.foda-box p{font-size:12px;color:var(--ink-2)}
+.foda-box ul{list-style:none;margin:8px 0 0;padding:0}
+.foda-box li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.foda-box li b{font-size:13px}
+.foda-box li span{font-size:12px;color:var(--ink-2);text-align:right}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -816,6 +824,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .page-head .tools.lib.open select{display:block}
   .page-head .tools.lib.open .btn:not(.ftoggle):not(.primary){display:inline-flex}
   .stats-view .stats-table th,.stats-view .stats-table td{padding-inline:5px}
+  .foda{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -2471,6 +2480,35 @@ window.M = window.M || {};
     M.ui.modal('Estadísticas de ' + many, view, c => [btn('Cerrar', c)], { wide: true });
   }
 
+  /** FODA por áreas, con lo que has terminado, lo que tienes abierto y lo que falta. */
+  function fodaDialog() {
+    const areas = new Map();
+    for (const r of ['book', 'course', 'certification'].flatMap(k => store.records(k))) {
+      const name = store.discipline(r.topic_id)?.name;
+      const state = stateOf(r);
+      if (!name || !state) continue;
+      const a = areas.get(name) || areas.set(name, { name, done: 0, going: 0, todo: 0, last: '', open: 0 }).get(name);
+      a[state === 'hecho' ? 'done' : state === 'curso' ? 'going' : 'todo']++;
+      const end = r.finished_on || r.issued_on || '';
+      if (state === 'hecho' && end > a.last) a.last = end;
+      if (state === 'curso') a.open = Math.max(a.open, M.daysOf(r)?.n || 0);
+    }
+    const all = [...areas.values()].sort((a, b) => b.done - a.done || a.name.localeCompare(b.name, 'es'));
+    const n = (x, one, many) => x ? M.plural(x, one, many) : null;
+    const has = a => [n(a.done, 'terminado', 'terminados'), n(a.going, 'en marcha', 'en marcha'), n(a.todo, 'pendiente', 'pendientes')].filter(Boolean).join(' · ');
+    const since = d => d ? Math.round((M.parse(today()) - M.parse(d)) / 864e5) : 0;
+    const box = (tone, title, rule, rows) => h('section.foda-box.' + tone, h('h3', title), h('p', rule),
+      rows.length ? h('ul', rows.map(([name, note]) => h('li', h('b', name), h('span', note)))) : h('p', 'Ninguna por ahora.'));
+    M.ui.modal('FODA de tus áreas', h('div.foda',
+      box('t1', 'Fortalezas', '3 o más terminados', all.filter(a => a.done >= 3).map(a => [a.name, has(a)])),
+      box('t3', 'Debilidades', 'Nada terminado todavía', all.filter(a => !a.done).map(a => [a.name, has(a)])),
+      box('t0', 'Oportunidades', '1 o 2 terminados: cerca de ser fortaleza', all.filter(a => a.done && a.done < 3).map(a => [a.name, has(a)])),
+      box('t2', 'Amenazas', 'Abierto hace más de 60 días, o un año sin terminar nada', all.flatMap(a => [
+        ...(a.open > 60 ? [[a.name, 'algo abierto hace ' + M.plural(a.open, 'día', 'días')]] : []),
+        ...(a.done >= 3 && since(a.last) > 365 ? [[a.name, 'nada terminado desde ' + fdate(a.last)]] : [])]))),
+      c => [btn('Cerrar', c)], { wide: true });
+  }
+
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
   const ALL_KINDS = ['book', 'course', 'certification', 'research', 'case', 'document'];
   const allState = { q: '', tile: null, status: '', area: '' };
@@ -2571,6 +2609,7 @@ window.M = window.M || {};
           pick('status', 'Estado', Object.entries(STATES).map(([k, v]) => [k, v[0]])),
           areas.length ? pick('area', 'Clasificación', areas.map(a => [a.id, a.name])) : null,
           btn('Estadísticas', () => statsDialog('all')),
+          btn('FODA', fodaDialog),
           h('button.btn.ftoggle', { type: 'button', 'aria-expanded': String(!!s.open), onclick: e => { s.open = !s.open; e.currentTarget.setAttribute('aria-expanded', String(s.open)); e.currentTarget.parentElement.classList.toggle('open', s.open); } }, 'Filtros'),
           btn('Añadir', addAny, { kind: 'primary', icon: 'plus' }))),
       bar,
