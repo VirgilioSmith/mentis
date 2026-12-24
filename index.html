@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=1280">
 <script>if(Math.min(screen.width,screen.height)<700)document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale=1, viewport-fit=cover'</script>
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F3F4F8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="mentis">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="manifest" href="app.webmanifest">
 <title>mentis</title>
 <script>try{var t=localStorage.getItem('mentis.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
@@ -755,6 +760,14 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .modal,.modal.wide{width:100vw;max-width:100vw;max-height:92dvh;margin:auto 0 0;border-radius:22px 22px 0 0}
   .modal .form{grid-template-columns:1fr}
   .modal.palette{margin:0 0 auto;border-radius:0 0 22px 22px}
+  /* Zonas seguras: la muesca arriba y la barra de gestos */
+  #bar{padding-top:env(safe-area-inset-top);height:calc(56px + env(safe-area-inset-top));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  #main{padding-top:calc(60px + env(safe-area-inset-top));padding-bottom:calc(88px + env(safe-area-inset-bottom));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .drawer{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+  /* Cursos de una ruta: el detalle va debajo del nombre y la papelera a su lado */
+  .drawer li:has(>input[type=checkbox]){display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;row-gap:0}
+  .drawer li:has(>input[type=checkbox])>.muted{grid-column:2;grid-row:2;font-size:11px}
+  .drawer li:has(>input[type=checkbox])>button{grid-column:3;grid-row:1/span 2}
   .modal .form>*{grid-column:1/-1;min-width:0}
 }
 </style>
@@ -3670,9 +3683,11 @@ window.M = window.M || {};
 
   const route = () => { const [, path = '', id = null] = location.hash.split('/'); return { path: ROUTES[path] ? path : '', id }; };
 
+  const paintBar = () => document.querySelector('meta[name=theme-color]').setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#13151C' : '#F3F4F8');
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('mentis.theme', theme);
+    paintBar();
     render();
   }
 
@@ -3738,6 +3753,7 @@ window.M = window.M || {};
     else {
       try { store.replace(M.demoData()); } catch (e) { problem = e.message; }
     }
+    paintBar();
     store.listeners.push(render);
     window.addEventListener('hashchange', e => {
       // Una ficha abierta desde Inicio o desde Plan vuelve allí al cerrarse
