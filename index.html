@@ -2297,8 +2297,6 @@ window.M = window.M || {};
   /** Un clic abre la ficha con el formulario encima: se cambia y se guarda; al cerrar queda la ficha. */
   M.openEdit = (path, r) => {
     const hash = '#/' + path + '/' + r.id, edit = () => M.editRecord(r.kind, r.id);
-    // Si se abre desde Plan, al cerrar la ficha se vuelve a Plan
-    M.backTo = location.hash.startsWith('#/cronograma') ? { id: r.id, from: location.hash } : null;
     if (location.hash === hash) return edit();
     // Después del cambio de página, que cierra los formularios abiertos
     window.addEventListener('hashchange', edit, { once: true });
@@ -2726,6 +2724,7 @@ window.M = window.M || {};
   }
 
   let slide = 0, timer = null;
+  const todayAt = rec => { const x = M.planOn(today()).find(x => x.courses.some(c => c.id === rec.id)); return x ? 'Hoy a las ' + x.start_time : null; };
 
   /** Cartelera: rota entre lo último en lo que avanzaste. */
   function billboard(featured, alerts) {
@@ -2737,7 +2736,7 @@ window.M = window.M || {};
       stage.replaceChildren(...(rec ? [rec.cover_path || rec.isbn ? h('div.bb-cover', M.cover(rec)) : h('div.bb-mark', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 130)), h('div.bb-text',
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
-        h('p', [byOf(rec), detail(i), idleText(i)].filter(Boolean).join(' · ')),
+        h('p', [byOf(rec), todayAt(rec), detail(i), idleText(i)].filter(Boolean).join(' · ')),
         i.ratio == null ? null : h('div.bb-progress', watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
         h('div.bb-actions', h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')))]
         : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Añade un libro o un curso, o cambia uno pendiente a en proceso, y aparecerá aquí.'), h('div.bb-actions',
@@ -3643,7 +3642,10 @@ window.M = window.M || {};
       try { store.replace(M.demoData()); } catch (e) { problem = e.message; }
     }
     store.listeners.push(render);
-    window.addEventListener('hashchange', () => {
+    window.addEventListener('hashchange', e => {
+      // Una ficha abierta desde Inicio o desde Plan vuelve allí al cerrarse
+      const from = new URL(e.oldURL).hash || '#/', { id } = route();
+      if (from === '#/' || from === '#/cronograma') M.backTo = id ? { id, from } : null;
       document.querySelectorAll('dialog').forEach(d => d.remove());
       render();
     });
