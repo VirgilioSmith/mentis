@@ -598,7 +598,12 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 @media (max-height:760px){.billboard{flex-basis:212px}.bb-text{gap:6px}.bb-text h2{font-size:30px}.nf-card{gap:4px;padding:10px 14px}.shelf-row{padding-top:8px;padding-bottom:12px}.flix-row{margin-top:2px}}
 @media (max-height:860px){.bb-text h2{font-size:34px}}
 @media (max-width:1280px){.bb-text h2{font-size:32px}.bb-mark,.bb-cover{right:50px}}
-.billboard .bb-text{width:66%;gap:5px;padding-bottom:12px}.billboard .bb-text h2{font-size:28px;-webkit-line-clamp:1}.billboard .bb-actions{margin-top:4px}.billboard .bb-main,.billboard .bb-alt{height:32px;padding:0 18px}.billboard .bb-mark{right:60px}.billboard .bb-mark svg{width:96px;height:96px}
+.billboard .bb-text{width:66%;gap:5px;justify-content:flex-end;padding-bottom:16px}.billboard .bb-text h2{font-size:28px;-webkit-line-clamp:1}.billboard .bb-actions{margin-top:4px}.billboard .bb-main,.billboard .bb-alt{height:32px;padding:0 18px}.billboard .bb-mark{right:60px}.billboard .bb-mark svg{width:96px;height:96px}
+/* Los horarios van en la misma línea que los botones; los puntos, arriba */
+.billboard .bb-foot{left:292px;top:14px;bottom:16px;flex-direction:column;align-items:flex-end;pointer-events:none}
+.billboard .bb-foot>*{pointer-events:auto}
+.billboard .bb-tools{flex-wrap:nowrap;max-width:100%;margin-top:auto}
+.billboard .bb-chip{height:32px;min-width:0;display:block;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Cifras que filtran, grupos por estado y competencias */
 .tilebar{flex:none}
