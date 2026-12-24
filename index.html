@@ -721,6 +721,9 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .foda-box li small{flex:none;color:var(--mute)}
 .foda-box>a,.foda-box>div{justify-content:space-between}
 .foda-box>a span,.foda-box>div span{font-size:12px;color:var(--ink-2);text-align:right}
+.table-wrap.books td{white-space:normal;line-height:1.3}
+.table-wrap.books col:first-child:not([style*=width]){width:auto}
+.table-wrap.books td span{white-space:normal}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -847,6 +850,8 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .foda-top>div{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;padding:12px 16px}
   .foda-top b{grid-row:span 2;font-size:40px;min-width:44px}
   .foda{grid-template-columns:1fr}
+  .billboard .bb-foot:not(:has(.bb-chip)){padding:0}
+  .billboard .bb-tools:empty{display:none}
 }
 </style>
 </head>
@@ -1550,7 +1555,7 @@ window.M = window.M || {};
         return st.dir * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es'));
       });
     }
-    const wrap = h('div.table-wrap', { tabindex: -1 });
+    const wrap = h('div.table-wrap' + (id === 'book' ? '.books' : ''), { tabindex: -1 });
     const draw = () => wrap.replaceWith(table(id, cols, original, onRow, emptyText, group));
     let last = null;
     const heading = r => {
@@ -2040,12 +2045,10 @@ window.M = window.M || {};
       filter: ['status', E.bookStatus],
       columns: () => [
         { label: 'Título', get: r => h('b', r.title), sort: r => r.title },
-        { label: 'Autor', get: authorNames },
-        { label: 'Disciplina', get: topicName },
-        { label: 'Estado', width: '110px', get: r => badge(E.bookStatus[r.status], tone[r.status]), sort: r => r.status },
-        { label: '¿Dónde está?', width: '250px', get: M.whereCell, sort: r => (r.holding || 'z') + (r.holder || '') },
-        { label: 'Formato', width: '90px', get: r => E.bookFormat[r.format] || '—', sort: r => r.format || '' },
-        { label: 'Páginas', width: '90px', get: r => r.total_pages || '—', sort: r => r.total_pages || 0 },
+        { label: 'Autor', width: '140px', get: authorNames },
+        { label: 'Disciplina', width: '140px', get: topicName },
+        { label: 'Estado', width: '105px', get: r => badge(E.bookStatus[r.status], tone[r.status]), sort: r => r.status },
+        { label: '¿Dónde está?', width: '200px', get: r => r.format === 'digital' && !r.holder ? 'Digital' : M.whereCell(r), sort: r => (r.holding || 'z') + (r.holder || '') },
         { label: 'Empezado', width: '110px', get: r => r.started_on ? fdate(r.started_on) : '—', sort: r => r.started_on || '' },
         { label: 'Terminado', width: '110px', get: r => r.finished_on ? fdate(r.finished_on) : '—', sort: r => r.finished_on || '' },
         { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort },
@@ -2933,7 +2936,7 @@ window.M = window.M || {};
       return { rec, ratio, pending, tracked, last: on, idle: tracked && since ? Math.round((parse(t) - parse(since)) / 864e5) : null };
     };
     const all = [
-      ...store.records('book').filter(b => b.status === 'leyendo').map(b => ({ ...item(b, null, '—', true), text: [M.daysOf(b) && 'Llevas ' + plural(M.daysOf(b).n, 'día', 'días'), b.total_pages && plural(b.total_pages, 'página', 'páginas')].filter(Boolean).join(' · ') || null })),
+      ...store.records('book').filter(b => b.status === 'leyendo').map(b => ({ ...item(b, null, '—', true), text: [M.daysOf(b) && M.daysOf(b).n !== item(b, null, '—', true).idle && 'Llevas ' + plural(M.daysOf(b).n, 'día', 'días'), b.total_pages && plural(b.total_pages, 'página', 'páginas')].filter(Boolean).join(' · ') || null })),
       ...store.records('course').filter(c => c.status === 'en_curso').map(c => {
         const left = db.lessons.filter(l => l.course_id === c.id && !l.done_on).length;
         return item(c, metrics.courseProgress(db, c) / 100, left ? plural(left, 'lección', 'lecciones') : '—', true);
@@ -3047,7 +3050,7 @@ window.M = window.M || {};
       stage.replaceChildren(...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', { 'aria-hidden': 'true' }, M.cover(rec)) : null, h('div.bb-text',
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
-        h('p', [byOf(rec), todayAt(rec), detail(i), idleText(i)].filter(Boolean).join(' · ')),
+        h('p', [byOf(rec), todayAt(rec), i.text || i.pending !== '—' ? detail(i) : null, idleText(i)].filter(Boolean).join(' · ')),
         i.ratio == null ? null : h('div.bb-progress', watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
         h('div.bb-actions', h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')))]
         : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Añade un libro o un curso, o cambia uno pendiente a en proceso, y aparecerá aquí.'), h('div.bb-actions',
