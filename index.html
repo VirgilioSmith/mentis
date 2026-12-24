@@ -748,6 +748,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 :root:not([data-theme=dark]) .bar-nav a.on,:root:not([data-theme=dark]) .tabs button.on{background:#DED2BD;color:var(--ink);box-shadow:none}
 :root:not([data-theme=dark]) .washed::before{filter:blur(30px) sepia(.55) saturate(.9)}
 :root:not([data-theme=dark]) .bb-stage.washed::before{opacity:.35}
+.palette-close{display:none}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -877,6 +878,28 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .foda{grid-template-columns:1fr}
   .billboard .bb-foot:not(:has(.bb-chip)){padding:0}
   .billboard .bb-tools:empty{display:none}
+  /* Al alcance del dedo: nada que se toque mide menos de unos 36-40 px */
+  .icon-btn{min-width:40px;min-height:40px}
+  .wk-card .icon-btn{width:40px;height:40px}
+  .sections{align-items:center}
+  .sections a{display:inline-flex;align-items:center;min-height:40px;flex:none}
+  .tabs button{min-height:36px}
+  .nf-add{width:40px;height:40px}
+  .billboard .bb-dots button{position:relative}
+  .billboard .bb-dots button::after{content:'';position:absolute;inset:-16px -3px}
+  .plan-row>input{width:24px;height:24px;margin-right:4px}
+  .day-strip span{font-size:11px}
+  .plan-course,a.plan-where{padding-block:4px}
+  .page-head .tools input{flex:1 1 90px}
+  .page-head .tools.lib input{flex:1 1 30%}
+  .plan-head .tools>.btn.labeled{width:auto;padding:0 18px;font-size:13px;gap:6px}
+  .drawer .badge{white-space:normal}
+  .stats-view{overflow-x:auto}
+  .stats-view .stats-table{table-layout:auto}
+  .stats-view .stats-table th,.stats-view .stats-table td{min-width:24px;white-space:nowrap;overflow:visible;text-overflow:clip}
+  .stats-view .stats-table thead th:last-child{white-space:normal}
+  .palette-close{display:inline-flex;flex:none;min-height:40px;align-items:center}
+  .palette-input input{min-width:0;flex:1}
 }
 </style>
 </head>
@@ -2518,7 +2541,7 @@ window.M = window.M || {};
     const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const VIEWS = { mes: [1, MONTHS.map(m => m[0].toUpperCase() + m.slice(1))], tri: [3, ['T1', 'T2', 'T3', 'T4']], sem: [6, ['1.er semestre', '2.º semestre']], ano: [12, []] };
     const view = h('div.stats-view');
-    let mode = 'mes';
+    let mode = matchMedia('(max-width:700px)').matches ? 'tri' : 'mes';
     const paint = () => {
       const [size, names] = VIEWS[mode];
       const inYear = y => dated.filter(x => x.on.startsWith(String(y)));
@@ -3632,7 +3655,7 @@ window.M = window.M || {};
     return h('div.page',
       h('header.page-head.plan-head', h('h1', icon('calendar', 20), 'Plan'),
         h('div.tools', tabs([['horario', 'Horario'], ['ruta', 'Programa'], ['objetivos', 'Objetivos']], view, v => { view = v; inside = false; M.render(); }),
-          view === 'ruta' && inside && btn('Etapa', () => editStage(null), { kind: 'primary', icon: 'plus' }),
+          view === 'ruta' && inside && (b => (b.classList.add('labeled'), b))(btn('Etapa', () => editStage(null), { kind: 'primary', icon: 'plus' })),
           view !== 'objetivos' && view !== 'ruta' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
       body);
   }
@@ -3685,8 +3708,8 @@ window.M = window.M || {};
     if (document.querySelector('dialog.palette')) return;
     let results = [], at = 0;
     const list = h('ul.rows', { role: 'listbox' });
-    const input = h('input', { type: 'search', placeholder: 'Buscar libros, ideas, autores, citas, etiquetas…', 'aria-label': 'Búsqueda global' });
-    const dlg = h('dialog.modal.palette', h('div.palette-input', icon('search'), input), list);
+    const input = h('input', { type: 'search', placeholder: matchMedia('(max-width:700px)').matches ? 'Buscar…' : 'Buscar libros, ideas, autores, citas, etiquetas…', 'aria-label': 'Búsqueda global' });
+    const dlg = h('dialog.modal.palette', h('div.palette-input', icon('search'), input, h('button.btn.palette-close', { type: 'button', onclick: () => close() }, 'Cerrar')), list);
     const close = () => { dlg.close(); dlg.remove(); };
     const go = n => { close(); open(n.id); };
     const recent = () => {
@@ -4049,6 +4072,8 @@ window.M = window.M || {};
     head.querySelector('h1').classList.add('sr-only');
     head.prepend(h('nav.sections', { 'aria-label': 'Secciones de ' + group[0] }, group[1].filter(p => isOn(p[0])).map(([p, label]) =>
       h('a' + (p === path ? '.on' : ''), { href: '#/' + p, 'aria-current': p === path ? 'page' : null }, label))));
+    const nav = head.querySelector('.sections'), on = nav.querySelector('.on');
+    requestAnimationFrame(() => { if (on) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2; });
   }
 
   let lastPath = null;
