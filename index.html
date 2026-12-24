@@ -692,10 +692,13 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
-  .bar-nav{position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));justify-content:space-around;z-index:21;border:1px solid var(--line)}
-  .bar-nav a{flex:1;text-align:center;padding:11px 6px}
+  /* Barra clásica: fina, recta, pegada al borde; la sección activa lleva una raya arriba */
+  .bar-nav{position:fixed;left:0;right:0;bottom:0;gap:0;z-index:21;padding:0 0 env(safe-area-inset-bottom);border-radius:0;border-top:1px solid var(--line-strong);background:var(--surface);box-shadow:none}
+  .bar-nav a{flex:1;text-align:center;height:44px;line-height:44px;padding:0;border-radius:0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+  .bar-nav a:hover{background:none}
+  .bar-nav a.on,.bar-nav a.on:hover{background:none;color:var(--ink);box-shadow:inset 0 2px 0 var(--ink)}
   .brand{font-size:23px}
-  #main{position:static;padding:60px 10px 88px}
+  #main{position:static;padding:60px 10px 60px}
   .page,.page.nf{height:auto;overflow:visible;padding-left:0;padding-right:0}
   .page>.fill,.page>.two-col,.page>.cal-layout,.page>.settings,.page>div:not([class]){flex:none;overflow:visible}
   .page-head,.page-head:has(.sections a:nth-child(6)){flex-wrap:wrap;height:auto;min-height:0;gap:8px;padding:0 2px}
@@ -755,7 +758,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .plan-head h1{display:none}
   .plan-head .tools .tabs{flex:1}
   .plan-head .tools .tabs button{flex:1;padding-block:9px}
-  .plan-head .tools>.btn{position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;height:46px;padding:0 18px;border-radius:999px;box-shadow:var(--shadow-lg)}
+  .plan-head .tools>.btn{position:fixed;right:14px;bottom:calc(58px + env(safe-area-inset-bottom));z-index:6;height:46px;padding:0 18px;border-radius:999px;box-shadow:var(--shadow-lg)}
   .plan-course,.wk-open b{font-size:14px}
   .plan-where{font-size:12px}
   .plan-row>input{width:20px;height:20px}
@@ -780,7 +783,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .modal.palette{margin:0 0 auto;border-radius:0 0 22px 22px}
   /* Zonas seguras: la muesca arriba y la barra de gestos */
   #bar{padding-top:env(safe-area-inset-top);height:calc(56px + env(safe-area-inset-top));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
-  #main{padding-top:calc(60px + env(safe-area-inset-top));padding-bottom:calc(88px + env(safe-area-inset-bottom));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  #main{padding-top:calc(60px + env(safe-area-inset-top));padding-bottom:calc(60px + env(safe-area-inset-bottom));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
   .drawer{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
   /* Cursos de una ruta: el detalle va debajo del nombre y la papelera a su lado */
   .drawer li:has(>input[type=checkbox]){display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;row-gap:0}
