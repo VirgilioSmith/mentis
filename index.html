@@ -811,6 +811,14 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .modal.side{margin:12px 12px 12px auto;width:560px;height:calc(100vh - 24px);max-height:none;border-radius:24px}
   .modal.side .modal-body{flex:1;padding:18px 20px}
 }
+.bar-add,.bar-lib,.bb-emblem{display:none}
+.tools>.btn.ic{width:40px;height:40px;padding:0;justify-content:center;border:0;border-radius:999px;background:var(--surface);box-shadow:var(--shadow)}
+body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:#EBD9B4;color:#2E2922}
+.page:has(.sections) .tilebar.keep .stat.zero{display:flex}
+.fsheet h4{margin:4px 0 8px;font:700 12px 'Open Sans',system-ui,sans-serif;color:var(--mute)}
+.fsheet .fchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.fsheet .fchips button{height:38px;padding:0 16px;border:0;border-radius:999px;background:var(--bg);font:600 13px 'Open Sans',system-ui,sans-serif;color:var(--ink)}
+.fsheet .fchips button.on{background:var(--solid);color:var(--on-solid)}
 .bar-add{display:none}
 /* Filtros: una sola fila de etiquetas pequeñas; las que están en cero no estorban */
 .page:has(.sections) .tilebar .stats.pick{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
@@ -1044,6 +1052,44 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   :root:root .billboard .bb-dots button{background:rgba(255,255,255,.28)}
   :root:root .billboard .bb-dots button.on{background:#F7F2E8}
   :root[data-theme=dark] .billboard .bb-stage{background:linear-gradient(150deg,#3A342B,#242019 70%)}
+  .bar-tools>.bar-lib{display:grid}
+  .bar-tools{gap:6px}
+  .page-head:has(.sections) .tools>.btn.ic{display:none}
+  /* Inicio como cartelera: un póster grande, el fondo teñido con su color y filas de pósters */
+  :root{--h0:#7A5A3A;--h1:#4F6354;--h2:#8A6248;--h3:#7A4C43;--h4:#5C6140}
+  :root[data-hero='0']{--hero:var(--h0)}:root[data-hero='1']{--hero:var(--h1)}:root[data-hero='2']{--hero:var(--h2)}:root[data-hero='3']{--hero:var(--h3)}:root[data-hero='4']{--hero:var(--h4)}
+  :root:has(.page.nf) #bar{background:transparent}
+  .page.nf{position:relative;isolation:isolate}
+  .page.nf::before{content:'';position:absolute;z-index:-1;left:-12px;right:-12px;top:calc(-64px - env(safe-area-inset-top));height:420px;background:linear-gradient(180deg,color-mix(in srgb,var(--hero,#7A5A3A) 55%,var(--bg)),var(--bg));transition:background .6s}
+  :root:root .page.nf .billboard{flex:none;container-type:normal;background:none;box-shadow:none;overflow:visible;border-radius:0}
+  :root:root .page.nf .billboard .bb-stage{position:relative;inset:auto;display:flex;min-height:min(62vh,500px);border-radius:24px;overflow:hidden;box-shadow:0 22px 44px rgba(50,38,22,.34),inset 0 0 0 1px rgba(255,255,255,.14)}
+  :root:root .page.nf .billboard .bb-stage:is(.h0,.h1,.h2,.h3,.h4){background:radial-gradient(120% 80% at 70% 8%,rgba(255,236,200,.28),transparent 60%),linear-gradient(175deg,var(--c),#1C1813 92%)}
+  .bb-stage.h0,.nf-card.h0{--c:var(--h0)}.bb-stage.h1,.nf-card.h1{--c:var(--h1)}.bb-stage.h2,.nf-card.h2{--c:var(--h2)}.bb-stage.h3,.nf-card.h3{--c:var(--h3)}.bb-stage.h4,.nf-card.h4{--c:var(--h4)}
+  :root:root .page.nf .billboard .bb-text{position:relative;flex:1;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;gap:8px;padding:20px 18px 18px}
+  .billboard .bb-emblem{display:block;margin:auto;color:rgba(255,246,230,.3)}
+  :root:root .page.nf .billboard .bb-text h2{font-size:34px;line-height:1.12;-webkit-line-clamp:3;text-shadow:0 3px 18px rgba(0,0,0,.45)}
+  :root:root .page.nf .billboard .bb-text small{padding:0;letter-spacing:.14em;text-transform:uppercase}
+  :root:root .page.nf .billboard .bb-progress{width:70%;justify-content:center}
+  :root:root .page.nf .billboard .bb-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:10px}
+  :root:root .page.nf .billboard .bb-actions>*{height:46px;justify-content:center;display:flex;align-items:center;border-radius:12px;font-size:14px}
+  :root:root .page.nf .billboard .bb-actions>:only-child{grid-column:1/-1}
+  :root:root .page.nf .billboard .bb-dots{position:absolute;top:14px;left:0;right:0;justify-content:center;display:flex}
+  :root:root .page.nf .billboard .bb-foot{background:none;padding:0}
+  .page.nf .billboard .bb-tools{padding:0;margin-top:22px}
+  .page.nf .billboard .bb-tools:has(.bb-time)::before{content:'Hoy';font:400 20px var(--serif);color:var(--ink);padding:0 2px}
+  :root:root .page.nf .billboard .bb-chip:not(.alert){background:var(--surface);box-shadow:var(--shadow);border-radius:16px}
+  .page.nf .flix-row h2{font:400 20px var(--serif)}
+  .page.nf .flix-row[aria-label='Seguir aprendiendo'] .shelf-row{gap:10px}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card{flex:0 0 136px;max-width:136px;height:204px;padding:10px;border-radius:14px;justify-content:flex-end;gap:6px;position:relative;overflow:hidden;background:linear-gradient(170deg,var(--c),#211C16 96%);color:#FBF6EC;box-shadow:0 10px 22px rgba(50,38,22,.26)}
+  .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card :is(small,.nf-by,.nf-info,.badge){display:none}
+  .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card>a{flex:1;justify-content:center;text-align:center;color:inherit}
+  .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card b{font-size:16px;line-height:1.22;-webkit-line-clamp:5;color:inherit}
+  .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-pic{position:absolute;inset:0;width:100%;opacity:.35}
+  .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card>:not(.nf-pic){position:relative;z-index:1}
+  .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-foot{min-height:30px;gap:6px}
+  .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-foot em{color:inherit;min-width:0}
+  .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-foot .watch{background:rgba(255,255,255,.25)}
+  .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-add{width:30px;height:30px;border-radius:999px;margin-left:auto;background:#F1E9DA;color:#2E2922}
   /* Inicio: las clases de hoy, con hora, nombre y su marca */
   .billboard .bb-chip:has(.bb-time){display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 10px 8px 14px;border:2px solid transparent;white-space:normal}
   .billboard .bb-time{flex:none;width:40px;font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px}
@@ -1654,6 +1700,12 @@ window.M = window.M || {};
   };
   const svgNS = 'http://www.w3.org/2000/svg';
   function icon(name, size = 18) {
+    if (name === 'filter' || name === 'chart' || name === 'foda') {
+      const box = document.createElement('span');
+      box.innerHTML = '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        { filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', chart: '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>', foda: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>' }[name] + '</svg>';
+      return box.firstChild;
+    }
     const s = document.createElementNS(svgNS, 'svg');
     for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
     s.innerHTML = PATHS[name] || ''; // constantes de este archivo
@@ -2887,6 +2939,28 @@ window.M = window.M || {};
     return box;
   }
 
+  /* Filtrar, estadísticas y FODA: tres iconos, iguales en todas las secciones */
+  const areaList = () => store.all('taxonomy').filter(t => t.level === 1).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  function filterSheet(s, draw) {
+    const box = h('div.fsheet');
+    const paint = () => {
+      const group = (title, key, options) => [h('h4', title), h('div.fchips', options.map(([v, label]) => h('button' + ((s[key] || '') === v ? '.on' : ''),
+        { type: 'button', 'aria-pressed': String((s[key] || '') === v), onclick: () => { s[key] = v; paint(); draw(); } }, label)))];
+      const areas = areaList();
+      box.replaceChildren(...group('Estado', 'status', [['', 'Todos'], ['curso', 'En curso'], ['pendiente', 'Pendientes'], ['hecho', 'Terminados']]),
+        ...(areas.length ? group('Clasificación', 'area', [['', 'Todas'], ...areas.map(a => [a.id, a.name])])
+          : [h('h4', 'Clasificación'), h('p.muted', 'Todavía no tienes clasificaciones: se ponen al editar un libro o un curso.')]));
+    };
+    paint();
+    M.ui.modal('Filtrar', box, close => [btn('Quitar filtros', () => { s.status = ''; s.area = ''; paint(); draw(); }), btn('Listo', close, { kind: 'primary' })]);
+  }
+  function libIcons(kind, s, draw) {
+    const one = (cls, ic, label, onclick) => h('button.btn.ic.' + cls, { type: 'button', 'aria-label': label, title: label, onclick }, icon(ic, 18));
+    return [s ? one('ic-filter', 'filter', 'Filtrar', () => filterSheet(s, draw)) : null,
+      one('ic-stats', 'chart', 'Estadísticas', () => statsDialog(kind)),
+      one('ic-foda', 'foda', 'FODA', fodaDialog)];
+  }
+
   function allPage() {
     const s = allState;
     const all = ALL_KINDS.flatMap(k => store.records(k));
@@ -2907,27 +2981,24 @@ window.M = window.M || {};
     ], all);
     const draw = () => {
       const q = norm(s.q);
-      // Las cifras por tipo respetan los demás filtros
-      const base = all.filter(r => (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
+      const base = all.filter(r => (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
         (!q || norm([r.title, byWho(r), r.holder, r.tags.join(' '), M.topicName(r)].join(' ')).includes(q)));
-      const rows = base.filter(r => s.tile == null || r.kind === ALL_KINDS[s.tile])
+      const rows = base.filter(r => !s.status || stateOf(r) === s.status)
         .sort((a, b) => order[stateOf(a)] - order[stateOf(b)] || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
-      bar.replaceChildren(statTiles(ALL_KINDS.map(k => [KINDS[k].many, base.filter(r => r.kind === k).length]), s.tile, i => { s.tile = i; draw(); }));
+      const states = ['curso', 'pendiente', 'hecho'];
+      bar.replaceChildren(statTiles([['En curso', 'curso'], ['Pendientes', 'pendiente'], ['Terminados', 'hecho']].map(([label, k]) => [label, base.filter(r => stateOf(r) === k).length]),
+        states.indexOf(s.status) < 0 ? null : states.indexOf(s.status), i => { s.status = i == null ? '' : states[i]; draw(); }));
+      bar.classList.add('keep');
+      document.body.classList.toggle('filtered', !!(s.status || s.area));
       body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.') : !rows.length ? emptyState('Sin coincidencias') : shelf(rows, r => M.openEdit('todo', r), byState(rows)));
     };
     draw();
 
-    const pick = (key, label, options) => {
-      const el = h('select', { 'aria-label': label, onchange: e => { s[key] = e.target.value; draw(); } },
-        h('option', { value: '' }, label), options.map(([v, t]) => h('option', { value: v }, t)));
-      el.value = s[key];
-      return el;
-    };
     return h('div.page',
       h('header.page-head', h('h1', icon('book', 20), 'Todo'),
         h('div.tools.lib' + (s.open ? '.open' : ''),
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar toda la biblioteca', value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
-          areas.length ? pick('area', 'Clasificación', areas.map(a => [a.id, a.name])) : null,
+          ...libIcons('all', s, draw),
           btn('Registrar', addAny, { kind: 'primary', icon: 'plus' }))),
       bar,
       h('section.card.fill', body));
@@ -2949,6 +3020,7 @@ window.M = window.M || {};
     const draw = () => {
       const q = norm(s.q), test = s.tile == null ? null : tiles[s.tile][1];
       const rows = all.filter(r => (!test || test(r)) &&
+        (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
         (!q || norm([r.title, M.authorNames(r), r.holder, r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
         .sort((a, b) => STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || rank(a) - rank(b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       let content;
@@ -2957,6 +3029,7 @@ window.M = window.M || {};
       else if (kind === 'competency') content = competencyCards(rows);
       else content = shelf(rows, open, byState(rows), kind === 'book');
       body.replaceChildren(content);
+      document.body.classList.toggle('filtered', !!(s.status || s.area));
       bar.replaceChildren(statTiles(tiles.map(([label, fn]) => [label, fn ? all.filter(fn).length : all.length]), s.tile, i => { s.tile = i; draw(); }));
     };
     draw();
@@ -2965,6 +3038,7 @@ window.M = window.M || {};
       h('header.page-head', h('h1', icon(meta.icon, 20), meta.many),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar ' + meta.many, value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
+          ...(kind === 'competency' ? [] : libIcons(kind, s, draw)),
           btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }))),
       bar,
       h('section.card.fill', body));
@@ -3079,7 +3153,7 @@ window.M = window.M || {};
       h('div.drawer-body', content));
   }
 
-  Object.assign(M, { thumb, shelfLine, views: { ...(M.views || {}), listPage, todo: allPage }, drawer, cover, historyList, statsDialog });
+  Object.assign(M, { libIcons, thumb, shelfLine, views: { ...(M.views || {}), listPage, todo: allPage }, drawer, cover, historyList, statsDialog });
 })(window.M);
 </script>
 <script>
@@ -3150,6 +3224,7 @@ window.M = window.M || {};
       h('header.page-head', h('h1', 'Documentación'),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar documentos', value: state.q, oninput: e => { state.q = e.target.value; draw(); } }),
+          ...M.libIcons('document'),
           btn('Documento', create, { kind: 'primary', icon: 'plus' }))),
       bar,
       body);
@@ -3249,7 +3324,7 @@ window.M = window.M || {};
   /** La tarjeta de siempre: color del tema, qué falta, avance y su acción. */
   function card({ rec, line, note, warn, ratio, button, flag, tap }) {
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
-    return h('li.nf-card.' + tone(rec.topic_id) + (rec.cover_path || rec.cover_url || rec.isbn ? '.pic' : ''),
+    return h('li.nf-card.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + tone(rec.topic_id) + (rec.cover_path || rec.cover_url || rec.isbn ? '.pic' : ''),
       (rec.cover_path || rec.cover_url || rec.isbn) && h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)),
       h('a', { href: link(rec), onclick: tap },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
@@ -3322,9 +3397,12 @@ window.M = window.M || {};
     const dots = h('div.bb-dots');
     const paint = () => {
       const i = featured[slide], rec = i && i.rec;
-      stage.className = 'bb-stage ' + (rec ? tone(rec.topic_id) : 'tn');
+      const hue = rec ? [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 : 0;
+      stage.className = 'bb-stage h' + hue + ' ' + (rec ? tone(rec.topic_id) : 'tn');
+      document.documentElement.dataset.hero = hue;
       stage.classList.remove('washed');
       stage.replaceChildren(...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', { 'aria-hidden': 'true' }, M.cover(rec)) : null, h('div.bb-text',
+        h('span.bb-emblem', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 84)),
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
         h('p', [byOf(rec), todayAt(rec), i.text || i.pending !== '—' ? detail(i) : null, idleText(i)].filter(Boolean).join(' · ')),
@@ -3379,7 +3457,8 @@ window.M = window.M || {};
     const alerts = [
       behind ? h('a.bb-chip.alert', { href: '#/cronograma', onclick: () => M.openPlan('objetivos') }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
       late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null,
-      ...todayChips(t)];
+      // En el teléfono las clases se marcan en Plan: Inicio queda solo como cartelera
+      ...(matchMedia('(max-width:700px)').matches ? [] : todayChips(t))];
 
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
@@ -4363,7 +4442,9 @@ window.M = window.M || {};
       })),
       h('button.bar-find', { type: 'button', 'aria-label': findLabel(path), onclick: () => find(route().path) }, icon('search', 22)),
       h('div.bar-tools', tool('search', 'Buscar (⌘K)', { onclick: () => M.palette() }),
-        // En el teléfono, registrar va arriba: no tapa ninguna tarjeta
+        // En el teléfono los tres iconos y el «+» van arriba: no tapan ninguna tarjeta
+        ...(inLibrary(path) ? [['filter', 'Filtrar'], ['stats', 'Estadísticas'], ['foda', 'FODA']].map(([k, label]) => (path === 'documentacion' && k === 'filter') ? null :
+          h('button.bar-tool.bar-lib.bar-' + k, { type: 'button', 'aria-label': label, onclick: () => document.querySelector('#main .tools>.ic-' + k)?.click() }, icon(k === 'stats' ? 'chart' : k, 18))) : []),
         inLibrary(path) ? h('button.bar-tool.bar-add', { type: 'button', 'aria-label': 'Registrar',
           onclick: () => document.querySelector('#main .page-head .tools>.btn.primary')?.click() }, icon('plus', 20)) : null,
         tool('settings', 'Ajustes', { href: '#/ajustes' })));
