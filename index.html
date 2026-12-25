@@ -817,6 +817,8 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .kind-pick .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--bg)}
 .kind-pick .seg button{height:38px;border:0;border-radius:11px;background:none;color:var(--ink-2);font-weight:700;font-size:12.5px;cursor:pointer}
 .kind-pick .seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.two-col>*{min-width:0}
+@media (max-width:700px){.page>.two-col{display:flex;flex-direction:column;gap:12px}.two-col>.card>header{flex-wrap:wrap;gap:8px}.two-col>.card>header h3{flex:1 1 auto;font-size:16px}}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .add-kinds .btn{flex-direction:column;justify-content:center;gap:10px;height:108px;border:0;border-radius:20px;background:var(--bg);font-size:13.5px;font-weight:700}
 .add-kinds .btn svg{width:46px;height:46px;padding:11px;border-radius:999px;background:var(--p0);color:var(--c0)}
@@ -3182,7 +3184,8 @@ window.M = window.M || {};
   }
 
   const TABLE_NAMES = { cases: 'Caso', documents: 'Documento', doc_updates: 'Actualización', nodes: 'Ficha', books: 'Libro', courses: 'Curso', certifications: 'Certificación', research: 'Investigación', insights: 'Enseñanza', competencies: 'Competencia', sessions: 'Sesión', quotes: 'Cita', lessons: 'Lección', assessments: 'Evaluación', renewals: 'Renovación', links: 'Conexión', practices: 'Aplicación', competency_levels: 'Nivel', book_reads: 'Lectura anterior', activities: 'Actividad', routes: 'Ruta', timetable: 'Horario', goals: 'Objetivo', taxonomy: 'Clasificación' };
-  const FIELD_NAMES = { title: 'título', status: 'estado', current_page: 'página', progress: 'progreso', level: 'nivel', finished_on: 'finalización', started_on: 'inicio', rating: 'valoración', impact: 'impacto', notes: 'apuntes', reflection: 'reflexión', tags: 'etiquetas', topic_id: 'clasificación', done_on: 'completada', due_on: 'fecha', expires_on: 'vencimiento' };
+  const FIELD_NAMES = { title: 'título', status: 'estado', current_page: 'página', progress: 'progreso', level: 'nivel', finished_on: 'finalización', started_on: 'inicio', rating: 'valoración', impact: 'impacto', notes: 'apuntes', reflection: 'reflexión', tags: 'etiquetas', topic_id: 'clasificación', done_on: 'completada', due_on: 'fecha', expires_on: 'vencimiento', institution: 'institución', platform: 'plataforma', instructor: 'instructor', url: 'página web', duration_hours: 'horas', plan_time: 'hora', plan_minutes: 'minutos al día', plan_from: 'en horario desde', plan_to: 'en horario hasta', total_pages: 'páginas', holding: 'dónde está', holder: 'lo tiene', format: 'formato', study_status: 'estado', doc_type: 'tipo de documento', issuer: 'emisor', issued_on: 'obtenida', review_on: 'revisar el', review_every: 'revisar cada', title: 'título', disambiguator: 'autor o institución', kind: 'tipo' };
+  const FILE_FIELDS = { cover_url: 'portada', cover_path: 'portada', document_path: 'archivo', progress_on: null };
   const OPS = { INSERT: ['Creado', 'pos'], UPDATE: ['Cambiado', 'info'], DELETE: ['Eliminado', 'neg'] };
   const shown = v => v === null || v === undefined || v === '' ? '—' : typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? fdate(v) : E.bookStatus[v] || E.courseStatus[v] || String(Array.isArray(v) ? v.join(', ') : v).slice(0, 80);
 
@@ -3192,7 +3195,7 @@ window.M = window.M || {};
       h('b', new Date(e.at).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' })),
       badge(OPS[e.op][0], OPS[e.op][1]), h('span', TABLE_NAMES[e.table_name]),
       h('span.grow.muted', e.op === 'UPDATE'
-        ? Object.keys(e.after).filter(k => k !== 'topic_id').map(k => (FIELD_NAMES[k] || k) + ': ' + shown(e.before[k]) + ' → ' + shown(e.after[k])).join(' · ') || 'clasificación'
+        ? Object.keys(e.after).filter(k => k !== 'topic_id' && FILE_FIELDS[k] !== null).map(k => FILE_FIELDS[k] ? FILE_FIELDS[k] + (e.after[k] ? ' cambiada' : ' quitada') : (FIELD_NAMES[k] || k.replace(/_/g, ' ')) + ': ' + shown(e.before[k]) + ' → ' + shown(e.after[k])).join(' · ') || (('topic_id' in e.after) ? 'clasificación' : 'actualizado')
         : shown((e.after || e.before).title || (e.after || e.before).name || (e.after || e.before).description || (e.after || e.before).body || '')))))
       : emptyState('Sin cambios registrados todavía.');
   }
@@ -3929,7 +3932,7 @@ window.M = window.M || {};
     const box = h('div.gcal-block');
     const paint = () => {
       const f = fRead();
-      box.replaceChildren(
+      box.replaceChildren(...[
         h('h3', 'URL para TickTick'),
         store.db.demo ? h('p.gcal-warn', 'Ahora tienes datos de prueba: la URL mostrará esos ejemplos.') : null,
         h('p', 'Los títulos y las fechas se guardan en un servidor. Quien tenga la URL puede verlos: no la compartas.'),
@@ -3939,7 +3942,7 @@ window.M = window.M || {};
           btn('Quitar URL', () => removeFeed().then(paint))
         ] : [btn('Crear URL', () => createFeed().then(paint), { kind: 'primary' })]),
         h('p.feed-status', { role: 'status' }, feed_.note),
-        f ? h('p', 'En TickTick: Configuración → Importar e integrar → Calendario → URL, y pega la dirección. TickTick la revisa cada cierto tiempo, así que un cambio puede tardar en verse.') : null);
+        f ? h('p', 'En TickTick: Configuración → Importar e integrar → Calendario → URL, y pega la dirección. TickTick la revisa cada cierto tiempo, así que un cambio puede tardar en verse.') : null].filter(Boolean));
     };
     feed_.note = '';
     paint();
