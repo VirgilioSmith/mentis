@@ -820,6 +820,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .two-col>*{min-width:0}
 @media (max-width:700px){.page>.two-col{display:flex;flex-direction:column;gap:12px}.two-col>.card>header{flex-wrap:wrap;gap:8px}.two-col>.card>header h3{flex:1 1 auto;font-size:16px}}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){:root dialog.modal>header{position:relative;touch-action:none}:root dialog.modal>header::before{content:'';position:absolute;top:7px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:5px;background:var(--line)}}
 .add-kinds .btn{flex-direction:column;justify-content:center;gap:10px;height:108px;border:0;border-radius:20px;background:var(--bg);font-size:13.5px;font-weight:700}
 .add-kinds .btn svg{width:46px;height:46px;padding:11px;border-radius:999px;background:var(--p0);color:var(--c0)}
 .add-kinds .btn:nth-child(2) svg{background:var(--p1);color:var(--c1)}.add-kinds .btn:nth-child(3) svg{background:var(--p2);color:var(--c2)}
@@ -1799,7 +1800,26 @@ window.M = window.M || {};
     dlg.addEventListener('cancel', e => { e.preventDefault(); dismiss(); });
     document.body.append(dlg);
     dlg.showModal();
+    if (matchMedia('(max-width:700px)').matches) {
+      swipeDown(dlg, dlg.firstElementChild, dismiss);
+      // al tocar no hace falta marcar la «×»: el foco queda en la ventana
+      if (document.activeElement?.closest('dialog>header')) { dlg.tabIndex = -1; dlg.style.outline = 'none'; dlg.focus(); }
+    }
     return close;
+  }
+  /** En el teléfono, la ventana se cierra tirando de su cabecera hacia abajo. */
+  function swipeDown(dlg, handle, dismiss) {
+    let from = null, by = 0;
+    const back = () => { from = null; dlg.style.transition = 'translate .2s'; dlg.style.translate = ''; };
+    handle.addEventListener('touchstart', e => { if (e.target.closest('button')) return; from = e.touches[0].clientY; by = 0; dlg.style.transition = 'none'; }, { passive: true });
+    handle.addEventListener('touchmove', e => {
+      if (from === null) return;
+      by = Math.max(0, e.touches[0].clientY - from);
+      dlg.style.translate = '0 ' + by + 'px';
+      e.preventDefault();
+    }, { passive: false });
+    handle.addEventListener('touchend', () => { if (from === null) return; const far = by > 90; back(); if (far) dismiss(); });
+    handle.addEventListener('touchcancel', back);
   }
   function confirmBox(title, message, label, onyes) {
     modal(title, h('p', message), close => [btn('Cancelar', close), btn(label, () => { close(); onyes(); }, { kind: 'danger' })]);
@@ -4058,7 +4078,7 @@ window.M = window.M || {};
         h('ul', steps.map(x => h('li', icon(KINDS[x.rec.kind].icon, 14),
           h('a' + (isDone(x.rec) ? '.done' : ''), { href: '#/' + KINDS[x.rec.kind].route + '/' + x.rec.id, onclick: e => { e.preventDefault(); M.openEdit(KINDS[x.rec.kind].route, { kind: x.rec.kind, id: x.rec.id }); } },
             h('span.stage-title', x.rec.title), h('small', x.rec.kind === 'course' ? x.rec.platform || x.rec.institution || '' : KINDS[x.rec.kind].one)),
-          iconBtn('x', 'Quitar de la etapa', () => attempt(() => store.apply([del('links', x.link.id)]), 'Quitado de la etapa'))))),
+          iconBtn('x', 'Quitar de la etapa', () => M.ui.confirmBox('Quitar de la etapa', '«' + x.rec.title + '» sale de esta etapa. No se borra de tu biblioteca.', 'Quitar', () => attempt(() => store.apply([del('links', x.link.id)]), 'Quitado de la etapa')))))),
         btn('Añadir', () => addStep(stage), { icon: 'plus' }));
     })));
   }
