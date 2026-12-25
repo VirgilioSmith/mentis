@@ -702,32 +702,6 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .billboard .bb-cover{display:none}
 .bb-stage.washed::before{filter:blur(30px) saturate(1.9)}
 .bb-stage.washed::after{opacity:1;background:linear-gradient(90deg,color-mix(in srgb,var(--surface) 86%,transparent) 0,color-mix(in srgb,var(--surface) 68%,transparent) 45%,color-mix(in srgb,var(--surface) 42%,transparent) 100%)}
-.foda-head>h3{font:400 30px/1.2 var(--serif);letter-spacing:-.01em;margin-bottom:14px}
-.foda-top{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
-.foda-top>div{display:flex;flex-direction:column;gap:4px;background:var(--p);border-radius:18px;padding:18px}
-.foda-top b{font:400 56px/1 var(--serif)}
-.foda-top strong{font-size:14px}
-.foda-top small{font-size:12px;color:var(--ink-2)}
-.foda-head>p{margin:14px 0 0;font-size:14px}
-.foda-all>summary{cursor:pointer;margin-top:16px;padding:10px 0;font-weight:700;font-size:13px}
-.foda-all[open]>summary{margin-bottom:6px}
-.foda{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.foda-box{background:var(--p);border-radius:18px;padding:14px 16px}
-.foda-box h3{display:flex;justify-content:space-between;align-items:baseline;font:400 20px/1.2 var(--serif)}
-.foda-box>p{font-size:12px;color:var(--ink-2);margin-bottom:8px}
-.foda-box summary,.foda-box>a,.foda-box>div{display:flex;align-items:center;gap:10px;min-height:36px;padding:6px 0;border-top:1px solid var(--line);color:var(--ink)}
-.foda-box summary{cursor:pointer;list-style:none}
-.foda-box summary::-webkit-details-marker{display:none}
-.foda-box b{font-size:13px}
-.foda-box summary b{flex:1 1 0;min-width:0}
-.foda-box summary>span{font-size:12px;color:var(--ink-2);min-width:52px;text-align:right}
-.foda-bar{flex:0 0 34%;height:7px;border-radius:7px;background:var(--surface);overflow:hidden}
-.foda-bar i{display:block;height:100%;background:var(--ink);border-radius:7px}
-.foda-box ul{list-style:none;margin:0 0 6px;padding:2px 10px;background:var(--surface);border-radius:12px}
-.foda-box li a{display:flex;justify-content:space-between;gap:10px;min-height:34px;align-items:center;color:var(--ink);font-size:12.5px}
-.foda-box li small{flex:none;color:var(--mute)}
-.foda-box>a,.foda-box>div{justify-content:space-between}
-.foda-box>a span,.foda-box>div span{font-size:12px;color:var(--ink-2);text-align:right}
 .table-wrap td{white-space:normal;line-height:1.3}
 .table-wrap.books col:first-child:not([style*=width]){width:auto}
 .table-wrap td span{white-space:normal}
@@ -810,7 +784,6 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .modal.side{margin:12px 12px 12px auto;width:560px;height:calc(100vh - 24px);max-height:none;border-radius:24px}
   .modal.side .modal-body{flex:1;padding:18px 20px}
 }
-.foda{margin-top:16px}
 .combo-list{display:flex;flex-direction:column;max-height:176px;overflow-y:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:4px}
 .combo-list[hidden]{display:none}
 .combo-list button{flex:none;min-height:40px;padding:8px 12px;text-align:left;border:0;border-radius:10px;background:none;color:var(--ink);font-size:13.5px;cursor:pointer}
@@ -821,6 +794,18 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .two-col>*{min-width:0}
 @media (max-width:700px){.page>.two-col{display:flex;flex-direction:column;gap:12px}.two-col>.card>header{flex-wrap:wrap;gap:8px}.two-col>.card>header h3{flex:1 1 auto;font-size:16px}}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* Fortalezas en araña */
+.radar-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.radar{width:100%;max-width:700px;height:auto;max-height:70vh;--radar:#5b63d6}
+:root[data-theme=dark] .radar{--radar:#8b92f0}
+.radar .ring{fill:none;stroke:var(--line-strong);stroke-width:1}
+.radar .area{fill:var(--radar);fill-opacity:.32;stroke:var(--radar);stroke-width:2;stroke-linejoin:round}
+.radar .dot{fill:var(--radar);stroke:var(--surface);stroke-width:2}
+.radar text{fill:var(--ink);font-family:'Open Sans',system-ui,sans-serif}
+.radar .name{font-size:12.5px}
+.radar .n{font-weight:700}
+.radar .scale{font-size:11px;fill:var(--mute)}
+@media (max-width:700px){.radar{max-height:none}.radar .name{font-size:10.5px}.radar .scale{font-size:9.5px}}
 /* En la computadora la ficha mide lo que tiene dentro: sin una columna vacía debajo */
 @media (min-width:701px) and (min-height:501px){:root .drawer{bottom:auto;max-height:calc(100% - 24px);min-height:min(360px,calc(100% - 24px))}}
 /* Ventana de la computadora a media pantalla: todo se ajusta, sin desplazar hacia los lados */
@@ -903,7 +888,6 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .add-kinds .btn:nth-child(2) svg{background:var(--p1);color:var(--c1)}.add-kinds .btn:nth-child(3) svg{background:var(--p2);color:var(--c2)}
 .add-kinds .btn:nth-child(4) svg{background:var(--p3);color:var(--c3)}.add-kinds .btn:nth-child(5) svg{background:var(--p4);color:var(--c4)}
 .add-kinds .btn:hover{background:color-mix(in srgb,var(--bg) 70%,#E6DAC4)}
-@media (max-width:700px){.foda{grid-template-columns:1fr}.foda-head>h3{font-size:24px}.foda-top b{font-size:38px}.foda-top>div{padding:12px}}
 .bar-add,.bar-lib,.bb-emblem{display:none}
 .tools>.btn.ic{width:40px;height:40px;padding:0;justify-content:center;border:0;border-radius:999px;background:var(--surface);box-shadow:var(--shadow)}
 body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:#EBD9B4;color:#2E2922}
@@ -1044,11 +1028,6 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   .page-head .tools.lib.open select{display:block}
   .page-head .tools.lib.open .btn:not(.ftoggle):not(.primary){display:inline-flex}
   .stats-view .stats-table th,.stats-view .stats-table td{padding-inline:5px}
-  .foda-head>h3{font-size:24px}
-  .foda-top{grid-auto-flow:row}
-  .foda-top>div{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;padding:12px 16px}
-  .foda-top b{grid-row:span 2;font-size:40px;min-width:44px}
-  .foda{grid-template-columns:1fr}
   .billboard .bb-foot:not(:has(.bb-chip)){padding:0}
   .billboard .bb-tools:empty{display:none}
   /* Al alcance del dedo: nada que se toque mide menos de unos 36-40 px */
@@ -1831,7 +1810,7 @@ window.M = window.M || {};
     if (name === 'filter' || name === 'chart' || name === 'foda') {
       const box = document.createElement('span');
       box.innerHTML = '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        { filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', chart: '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>', foda: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>' }[name] + '</svg>';
+        { filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', chart: '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>', foda: '<path d="M12 3l8.5 6.2-3.2 10H6.7l-3.2-10z"/><path d="M12 8l4 3.2-2 5h-4.5L8 11z"/>' }[name] + '</svg>';
       return box.firstChild;
     }
     const s = document.createElementNS(svgNS, 'svg');
@@ -3044,53 +3023,50 @@ window.M = window.M || {};
     M.ui.modal('Estadísticas de ' + many, view, c => [btn('Cerrar', c)], { wide: true });
   }
 
-  /** FODA por áreas, con lo que has terminado, lo que tienes abierto y lo que falta. */
+  /** Fortalezas en una araña: una punta por área, según lo que has terminado en ella. */
+  function radarChart(axes, small) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
+    const W = small ? 360 : 700, H = small ? 390 : 540, R = small ? 96 : 205, cx = W / 2, cy = H / 2;
+    const step = Math.max(1, Math.ceil(Math.max(...axes.map(a => a.done)) / 5)), max = step * 5;
+    const at = (i, r) => { const t = 2 * Math.PI * i / axes.length - Math.PI / 2; return [cx + r * Math.cos(t), cy + r * Math.sin(t), Math.cos(t), Math.sin(t)]; };
+    // Los nombres largos se parten en líneas para que quepan alrededor
+    const wrap = name => name.split(' ').reduce((lines, w) => { const last = lines[lines.length - 1]; if (last && (last + ' ' + w).length <= (small ? 12 : 18)) lines[lines.length - 1] += ' ' + w; else lines.push(w); return lines; }, []);
+    const points = axes.map((a, i) => at(i, R * a.done / max));
+    const tip = a => el('title', {}, a.name + ': ' + a.done + (a.done === 1 ? ' terminado de ' : ' terminados de ') + a.total);
+    return el('svg', { class: 'radar', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Terminados por área. ' + axes.map(a => a.name + ' ' + a.done).join(', ') },
+      ...[1, 2, 3, 4, 5].map(n => el('circle', { class: 'ring', cx, cy, r: R * n / 5 })),
+      ...axes.map((a, i) => { const [x, y] = at(i, R); return el('line', { class: 'ring', x1: cx, y1: cy, x2: x, y2: y }); }),
+      el('polygon', { class: 'area', points: points.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') }),
+      ...[1, 2, 3, 4, 5].map(n => el('text', { class: 'scale', x: cx + 4, y: cy - R * n / 5 - 3 }, String(step * n))),
+      ...points.map((q, i) => el('circle', { class: 'dot', cx: q[0], cy: q[1], r: axes[i].done ? (small ? 3 : 4) : 0 }, tip(axes[i]))),
+      ...axes.map((a, i) => {
+        const [x, y, c, sn] = at(i, R + (small ? 9 : 14)), lines = [...wrap(a.name), String(a.done)], lh = small ? 12 : 15;
+        const top = sn < -0.9 ? y - (lines.length - 1) * lh : sn > 0.9 ? y + lh * .7 : y - (lines.length - 1) * lh / 2 + lh * .3;
+        return el('text', { class: 'name', 'text-anchor': c > 0.2 ? 'start' : c < -0.2 ? 'end' : 'middle' }, tip(a),
+          ...lines.map((t, k) => el('tspan', { x, y: top + k * lh, ...(k === lines.length - 1 ? { class: 'n' } : {}) }, t)));
+      }));
+  }
+
   function fodaDialog() {
     const areas = new Map();
-    for (const r of ['book', 'course', 'certification'].flatMap(k => store.records(k))) {
-      // Sin clasificación se agrupa por lo que es, para que el cuadro nunca salga vacío
-      const name = store.discipline(r.topic_id)?.name || KINDS[r.kind].many;
-      const state = stateOf(r);
-      if (!name || !state) continue;
-      const a = areas.get(name) || areas.set(name, { name, done: 0, items: [], last: '' }).get(name);
-      a.items.push({ r, state });
-      if (state !== 'hecho') continue;
-      a.done++;
-      const end = r.finished_on || r.issued_on || '';
-      if (end > a.last) a.last = end;
+    const rows = ['book', 'course', 'certification', 'document'].flatMap(k => store.records(k));
+    // Con clasificación, cada punta es un área; sin ella, un tipo
+    const byArea = rows.filter(r => store.discipline(r.topic_id)).length > 0;
+    for (const r of rows) {
+      const name = byArea ? store.discipline(r.topic_id)?.name : KINDS[r.kind].many;
+      if (!name) continue;
+      const a = areas.get(name) || areas.set(name, { name, done: 0, total: 0 }).get(name);
+      a.total++;
+      if (stateOf(r) === 'hecho') a.done++;
     }
-    const all = [...areas.values()].sort((a, b) => b.done - a.done || b.items.length - a.items.length || a.name.localeCompare(b.name, 'es'));
-    const since = d => d ? Math.round((M.parse(today()) - M.parse(d)) / 864e5) : 0;
-    const order = { curso: 0, pendiente: 1, hecho: 2 };
-    const link = (r, ...kids) => h('a', { href: '#/todo/' + r.id }, ...kids);
-    // Cada área: cuánto llevas de lo que tienes; al tocarla, sus libros y cursos
-    const area = a => h('details', h('summary',
-      h('b', a.name), h('i.foda-bar', { 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.round(100 * a.done / a.items.length) + '%' })), h('span', a.done + ' de ' + a.items.length)),
-      h('ul', [...a.items].sort((x, y) => order[x.state] - order[y.state] || x.r.title.localeCompare(y.r.title, 'es'))
-        .map(({ r, state }) => h('li', link(r, h('span', r.title), h('small', STATES[state][0]))))));
-    const box = (tone, title, rule, rows) => h('section.foda-box.' + tone, h('h3', title, h('span', String(rows.length))), h('p', rule), rows.length ? rows : h('p', 'Ninguna por ahora.'));
-    const threats = [
-      ...all.flatMap(a => a.items.filter(x => x.state === 'curso').map(x => ({ a, r: x.r, days: M.daysOf(x.r)?.n || 0 }))).filter(x => x.days > 60)
-        .sort((x, y) => y.days - x.days).map(x => link(x.r, h('b', x.a.name), h('span', x.r.title + ' · ' + M.span(x.days)))),
-      ...all.filter(a => a.done >= 3 && since(a.last) > 365).map(a => h('div', h('b', a.name), h('span', 'Nada terminado desde ' + fdate(a.last))))
-    ];
-    // Arriba, la conclusión; el FODA completo queda detrás para cuando haga falta
-    const strong = all.filter(a => a.done >= 3);
-    const top = (strong.length ? strong : all.filter(a => a.done)).slice(0, 3);
-    const weak = all.filter(a => !a.done).slice(0, 3); // primero las que más material tienen esperando
-    const names = list => list.map(a => a.name).join(', ').replace(/, ([^,]*)$/, ' y $1');
-    const total = all.reduce((n, a) => n + a.done, 0);
-    const head = h('div.foda-head',
-      h('h3', top.length ? (strong.length ? 'Estás fuerte en ' : 'Vas mejor en ') + names(top) + '.' : 'Todavía no hay nada terminado.'),
-      h('div.foda-top', top.map((a, i) => h('div.t' + [1, 0, 2][i], h('b', String(a.done)), h('strong', a.name),
-        h('small', (a.done === 1 ? 'terminado' : 'terminados') + ' · ' + Math.round(100 * a.done / total) + '% de todo lo que has terminado')))),
-      weak.length ? h('p', 'Te toca reforzar ', h('strong', names(weak)), '.') : null);
-    const byArea = ['book', 'course', 'certification'].some(k => store.records(k).some(r => store.discipline(r.topic_id)));
-    M.ui.modal('Tus fortalezas', h('div', head, byArea ? null : h('p.muted', 'Agrupado por tipo. Si les pones clasificación, se agrupa por área.'), h('div.foda',
-      box('t1', 'Fortalezas', '3 o más terminados', all.filter(a => a.done >= 3).map(area)),
-      box('t3', 'Debilidades', 'Nada terminado todavía', all.filter(a => !a.done).map(area)),
-      box('t0', 'Oportunidades', '1 o 2 terminados: cerca de ser fortaleza', all.filter(a => a.done && a.done < 3).map(area)),
-      box('t2', 'Amenazas', 'Abierto hace más de 60 días, o un año sin terminar nada', threats))),
+    // Una araña necesita al menos tres puntas; con muchas áreas quedan las que más material tienen
+    if (!byArea) for (const k of ['book', 'course', 'certification']) if (!areas.has(KINDS[k].many)) areas.set(KINDS[k].many, { name: KINDS[k].many, done: 0, total: 0 });
+    for (let i = 1; areas.size < 3; i++) areas.set('·' + i, { name: '—', done: 0, total: 0 });
+    const axes = [...areas.values()].sort((a, b) => b.total - a.total).slice(0, 18)
+      .sort((a, b) => b.done - a.done || b.total - a.total || a.name.localeCompare(b.name, 'es')); // de más fuerte a menos, en el sentido del reloj
+    M.ui.modal('Tus fortalezas', h('div.radar-wrap', radarChart(axes, matchMedia('(max-width:700px)').matches),
+      h('p.muted', byArea ? 'Terminados por área.' : 'Terminados por tipo. Si les pones clasificación, se agrupa por área.')),
       c => [btn('Cerrar', c)], { wide: true });
   }
 
@@ -3166,11 +3142,11 @@ window.M = window.M || {};
     return box;
   }
 
-  /* Estadísticas y FODA: dos iconos, iguales en todas las secciones */
+  /* Estadísticas y fortalezas: dos iconos, iguales en todas las secciones */
   function libIcons(kind, s, draw) {
     const one = (cls, ic, label, onclick) => h('button.btn.ic.' + cls, { type: 'button', 'aria-label': label, title: label, onclick }, icon(ic, 18));
     return [one('ic-stats', 'chart', 'Estadísticas', () => statsDialog(kind)),
-      one('ic-foda', 'foda', 'FODA', fodaDialog)];
+      one('ic-foda', 'foda', 'Fortalezas', fodaDialog)];
   }
 
   function allPage() {
@@ -4641,7 +4617,7 @@ window.M = window.M || {};
       h('button.bar-find', { type: 'button', 'aria-label': findLabel(path), onclick: () => find(route().path) }, icon('search', 22)),
       h('div.bar-tools', tool('search', 'Buscar (⌘K)', { onclick: () => M.palette() }),
         // En el teléfono los tres iconos y el «+» van arriba: no tapan ninguna tarjeta
-        ...(inLibrary(path) ? [['stats', 'Estadísticas'], ['foda', 'FODA']].map(([k, label]) =>
+        ...(inLibrary(path) ? [['stats', 'Estadísticas'], ['foda', 'Fortalezas']].map(([k, label]) =>
           h('button.bar-tool.bar-lib.bar-' + k, { type: 'button', 'aria-label': label, onclick: () => document.querySelector('#main .tools>.ic-' + k)?.click() }, icon(k === 'stats' ? 'chart' : k, 18))) : []),
         inLibrary(path) ? h('button.bar-tool.bar-add', { type: 'button', 'aria-label': 'Registrar',
           onclick: () => document.querySelector('#main .page-head .tools>.btn.primary')?.click() }, icon('plus', 20)) : null,
