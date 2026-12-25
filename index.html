@@ -121,6 +121,9 @@ textarea{height:auto;resize:vertical}
 .site-ic{width:15px;height:15px;border-radius:4px;vertical-align:-3px;margin-right:6px;object-fit:contain;background:#fff;flex:none}
 .site-ic.letter{display:inline-grid;place-items:center;font:700 9px/1 var(--sans,sans-serif);color:#333;border:1px solid var(--line)}
 .site-row{display:flex;align-items:center;margin:4px 0 0;font-size:12.5px;font-weight:700}
+.drawer-logo{flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:16px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+.drawer-logo .site-ic{width:64px;height:64px;margin:0;border-radius:0;padding:3px;box-sizing:border-box}
+.drawer-logo .site-ic.letter{font-size:30px;border:0}
 #tour{position:fixed;inset:0;z-index:120}
 #tour.dim{background:rgb(10 12 18 / .6)}
 .tour-spot{position:fixed;border-radius:16px;box-shadow:0 0 0 2px #8b92f0,0 0 0 200vmax rgb(10 12 18 / .6);transition:left .25s,top .25s,width .25s,height .25s;pointer-events:none}
@@ -772,6 +775,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .shelf.covers h4{grid-column:1/-1;margin-bottom:-4px}
   .shelf.covers .shelf-item{flex-direction:column;align-items:stretch;gap:7px;padding:0;background:none;box-shadow:none}
   .shelf.covers .cover{width:100%;height:auto;aspect-ratio:2/3;border-radius:12px;box-shadow:0 6px 16px rgba(50,38,22,.2)}
+  :is(.shelf,.finder) .cover>svg{display:block}
   .shelf.covers .cover svg{display:none}
   :is(.shelf,.finder) .tile.mark{width:72px;height:72px;border-radius:16px;overflow:hidden;align-content:center}
   .tile.mark svg{width:42px;height:42px;stroke-width:1.5}
@@ -1295,6 +1299,17 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 @keyframes sheet{from{transform:translateY(8%);opacity:.3}}
 @keyframes pop{40%{transform:scale(1.35)}}
 @keyframes drop{from{transform:scale(.3);opacity:0}}
+/* Inicio: el logo de la página ocupa el sitio de la portada */
+.nf-card.pic.site .nf-pic{display:grid;place-items:center}
+.nf-card.pic.site .nf-pic .site-ic{width:84px;height:84px;margin:0;border-radius:18px;padding:4px;box-sizing:border-box;box-shadow:0 6px 16px rgb(0 0 0 / .16)}
+.nf-card.pic.site .nf-pic .site-ic.letter{font-size:40px;background:#fff;border:0}
+.bb-emblem .site-ic{width:96px;height:96px;margin:0;border-radius:22px;padding:5px;box-sizing:border-box;opacity:1}
+.bb-emblem .site-ic.letter{font-size:46px;background:#fff;border:0}
+@media (max-width:700px){
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.pic.site .nf-pic{position:static;width:auto;opacity:1;flex:none;margin-top:10px}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.pic.site .nf-pic .site-ic{width:72px;height:72px}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.pic.site b{font-size:13px;-webkit-line-clamp:4}
+}
 </style>
 </head>
 <body>
@@ -3514,10 +3529,10 @@ window.M = window.M || {};
     const path = store.topicPath(rec.topic_id).map(t => t.name).join(' › ');
     return h('aside.drawer.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + M.ui.tone(rec.topic_id), { 'aria-label': meta.one + ': ' + rec.title },
       h('header',
-        h('div.drawer-id', (rec.kind === 'book' || rec.cover_path) && cover(rec), h('div',
+        h('div.drawer-id', rec.kind === 'book' || rec.cover_path ? cover(rec) : M.siteOf(rec) ? h('span.drawer-logo', M.siteIcon(rec)) : null, h('div',
           h('small', icon(meta.icon, 14), meta.one + (path ? ' · ' + path : '')),
           h('h2', rec.title),
-          M.siteOf(rec) ? h('p.site-row', M.siteIcon(rec), M.siteOf(rec).name) : null)),
+          M.siteOf(rec) ? h('p.site-row', M.siteOf(rec).name) : null)),
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
           iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), iconBtn('x', 'Cerrar', close))),
       stateSwitch(rec),
@@ -3696,8 +3711,9 @@ window.M = window.M || {};
   /** La tarjeta de siempre: color del tema, qué falta, avance y su acción. */
   function card({ rec, line, note, warn, ratio, button, flag, tap }) {
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
-    return h('li.nf-card.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + tone(rec.topic_id) + (rec.cover_path || rec.cover_url || rec.isbn ? '.pic' : ''),
-      (rec.cover_path || rec.cover_url || rec.isbn) && h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)),
+    const pic = rec.cover_path || rec.cover_url || rec.isbn, site = !pic && rec.kind !== 'book' && M.siteOf(rec);
+    return h('li.nf-card.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + tone(rec.topic_id) + (pic ? '.pic' : site ? '.pic.site' : ''),
+      pic ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)) : site ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.siteIcon(rec)) : null,
       h('a', { href: link(rec), onclick: tap },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
         h('b', rec.title),
@@ -3774,7 +3790,7 @@ window.M = window.M || {};
       document.documentElement.dataset.hero = hue;
       stage.classList.remove('washed');
       stage.replaceChildren(...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', { 'aria-hidden': 'true' }, M.cover(rec)) : null, h('div.bb-text',
-        h('span.bb-emblem', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 84)),
+        h('span.bb-emblem', { 'aria-hidden': 'true' }, (rec.kind !== 'book' && M.siteIcon(rec)) || icon(KINDS[rec.kind].icon, 84)),
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
         M.siteOf(rec) ? h('p.site-row', M.siteIcon(rec), M.siteOf(rec).name) : null,
