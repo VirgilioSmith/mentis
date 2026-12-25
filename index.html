@@ -1310,6 +1310,21 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.pic.site .nf-pic .site-ic{width:72px;height:72px}
   :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.pic.site b{font-size:13px;-webkit-line-clamp:4}
 }
+/* Portada del enlace: de fondo, con sombra para que el texto se lea */
+:root:root .page.nf .nf-card.web,:root:root .nf-card.web{position:relative}
+:root:root .page.nf .nf-card.web,:root:root .nf-card.web,:root:root .bb-stage.web,:root:root .page.nf .bb-stage.web{overflow:hidden;isolation:isolate;background:#17161a}
+:root:root .page.nf .nf-card.web>img.web,:root:root .nf-card.web>img.web,:root:root .bb-stage.web>img.web{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;margin:0}
+:root:root .page.nf .nf-card.web>.web-shade,:root:root .nf-card.web>.web-shade,:root:root .bb-stage.web>.web-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgb(10 10 14 / .9),rgb(10 10 14 / .62) 60%,rgb(10 10 14 / .35))}
+:root:root .page.nf .nf-card.web::before,:root:root .page.nf .nf-card.web::after,:root:root .bb-stage.web::before,:root:root .bb-stage.web::after{display:none}
+:root:root .page.nf .nf-card.web :is(small,b,.nf-by,.nf-info span,em),:root:root .nf-card.web :is(small,b,.nf-by,.nf-info span,em),:root:root .bb-stage.web .bb-text :is(small,h2,p,b){color:#fff}
+.bb-stage.web :is(.bb-cover,.bb-emblem){display:none}
+@media (max-width:700px){
+  :root:root .page.nf .nf-card.web>.web-shade,:root:root .bb-stage.web>.web-shade{background:linear-gradient(180deg,rgb(10 10 14 / .15),rgb(10 10 14 / .55) 45%,rgb(10 10 14 / .94))}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>a{justify-content:flex-end}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web b{font-size:13px;-webkit-line-clamp:4;visibility:visible}
+}
+.drawer-web{display:block;width:100%;height:180px;flex:none;object-fit:cover}
+@media (max-width:700px){.drawer-web{height:150px}}
 </style>
 </head>
 <body>
@@ -3528,6 +3543,7 @@ window.M = window.M || {};
     const spec = SPECS[rec.kind], meta = KINDS[rec.kind];
     const path = store.topicPath(rec.topic_id).map(t => t.name).join(' › ');
     return h('aside.drawer.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + M.ui.tone(rec.topic_id), { 'aria-label': meta.one + ': ' + rec.title },
+      M.portada?.(rec) ? h('img.drawer-web', { src: M.portada(rec), alt: '', referrerpolicy: 'no-referrer', onerror: e => e.target.remove() }) : null,
       h('header',
         h('div.drawer-id', rec.kind === 'book' || rec.cover_path ? cover(rec) : M.siteOf(rec) ? h('span.drawer-logo', M.siteIcon(rec)) : null, h('div',
           h('small', icon(meta.icon, 14), meta.one + (path ? ' · ' + path : '')),
@@ -3709,10 +3725,20 @@ window.M = window.M || {};
     if (i.review) M.logUpdate(i.rec.id); else M.logSession(i.rec.id);
   };
   /** La tarjeta de siempre: color del tema, qué falta, avance y su acción. */
+  /** La portada que publica la página; si no carga, la tarjeta vuelve a su aspecto normal. */
+  const webImage = src => {
+    const img = h('img.web', { src, alt: '', referrerpolicy: 'no-referrer' });
+    img.addEventListener('error', () => {
+      const host = img.closest('.nf-card, .bb-stage');
+      host?.classList.remove('web'); host?.querySelector('.web-shade')?.remove(); img.remove();
+    });
+    return img;
+  };
   function card({ rec, line, note, warn, ratio, button, flag, tap }) {
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
-    const pic = rec.cover_path || rec.cover_url || rec.isbn, site = !pic && rec.kind !== 'book' && M.siteOf(rec);
-    return h('li.nf-card.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + tone(rec.topic_id) + (pic ? '.pic' : site ? '.pic.site' : ''),
+    const pic = rec.cover_path || rec.cover_url || rec.isbn, web = M.portada?.(rec), site = !pic && !web && rec.kind !== 'book' && M.siteOf(rec);
+    return h('li.nf-card.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + tone(rec.topic_id) + (pic ? '.pic' : web ? '.web' : site ? '.pic.site' : ''),
+      web ? webImage(web) : null, web ? h('span.web-shade') : null,
       pic ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)) : site ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.siteIcon(rec)) : null,
       h('a', { href: link(rec), onclick: tap },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
@@ -3789,7 +3815,9 @@ window.M = window.M || {};
       stage.className = 'bb-stage h' + hue + ' ' + (rec ? tone(rec.topic_id) : 'tn');
       document.documentElement.dataset.hero = hue;
       stage.classList.remove('washed');
-      stage.replaceChildren(...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', { 'aria-hidden': 'true' }, M.cover(rec)) : null, h('div.bb-text',
+      const web = rec && M.portada?.(rec);
+      if (web) stage.classList.add('web');
+      stage.replaceChildren(...(web ? [webImage(web), h('span.web-shade')] : []), ...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', { 'aria-hidden': 'true' }, M.cover(rec)) : null, h('div.bb-text',
         h('span.bb-emblem', { 'aria-hidden': 'true' }, (rec.kind !== 'book' && M.siteIcon(rec)) || icon(KINDS[rec.kind].icon, 84)),
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
@@ -4879,7 +4907,7 @@ window.M = window.M || {};
       if (!there.has(path)) await authed('/storage/v1/object/mentis/' + s.uid + '/' + encodeURIComponent(path), { method: 'POST', body: f.blob, raw: true, headers: { 'Content-Type': f.blob.type, 'x-upsert': 'true' } });
     }
     const version = (s.version || 0) + 1;
-    const row = { user_id: s.uid, data: { db, names, feed: feedKeys(), theme: M.theme.chosen() }, version, updated_at: new Date().toISOString() };
+    const row = { user_id: s.uid, data: { db, names, feed: feedKeys(), theme: M.theme.chosen(), covers }, version, updated_at: new Date().toISOString() };
     const headers = { Prefer: 'return=representation' };
     let saved;
     try {
@@ -4917,6 +4945,7 @@ window.M = window.M || {};
     try {
       if ('feed' in row.data) M.feedStore.set(row.data.feed);
       M.theme.apply(row.data.theme);
+      covers = { ...covers, ...row.data.covers };
       store.replace(db);
     } finally { state.applying = false; }
     patch({ version: row.version, dirty: false });
@@ -4980,6 +5009,34 @@ window.M = window.M || {};
   }
   const sync = () => enqueue(step);
   function later() { clearTimeout(state.timer); state.timer = setTimeout(sync, 400); }
+
+  /* Portadas de los enlaces: la función del servidor lee la imagen que publica cada página.
+     Las encontradas se recuerdan en la cuenta; las que no, solo mientras la página está abierta. */
+  let covers = {};
+  const wanted = new Set(), asked = new Set();
+  let fetching = false;
+  M.portada = rec => {
+    if (!rec || rec.kind === 'book' || rec.cover_path || rec.cover_url) return null;
+    const url = rec.url || rec.verify_url;
+    if (!/^https:\/\//i.test(url || '')) return null;
+    if (covers[url]) return covers[url];
+    if (read() && !asked.has(url)) { asked.add(url); wanted.add(url); setTimeout(fetchCovers, 0); }
+    return null;
+  };
+  async function fetchCovers() {
+    if (fetching || !wanted.size) return;
+    fetching = true;
+    let found = false;
+    for (const url of wanted) {
+      wanted.delete(url);
+      try {
+        const { image } = await (await authed('/functions/v1/mentis-portada', { method: 'POST', body: { url } })).json();
+        if (image) { covers[url] = image; found = true; }
+      } catch (e) { if (e.offline) asked.delete(url); }
+    }
+    fetching = false;
+    if (found) { touch(); if (!document.querySelector('dialog') && !document.getElementById('gate')) M.render(); }
+  }
 
   function touch() {
     const s = read();
