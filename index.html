@@ -4862,15 +4862,25 @@ window.M = window.M || {};
   const APIKEY = 'sb_publishable_wIrRFESN9sJttjLVHGjPCw_n5vromxC';
   const KEY = 'mentis.cloud';
 
-  // La sesión vive en memoria: al cerrar la página hay que volver a entrar
+  // La sesión queda abierta en este navegador hasta que la persona la cierra. Solo la sesión: los datos viven en la cuenta.
+  const SESSION = 'mentis-sesion';
+  const stored = () => { try { return JSON.parse(localStorage.getItem(SESSION)); } catch (e) { return null; } };
   let session = null;
   try {
     session = JSON.parse(localStorage.getItem(KEY));
     // Sesión antigua sin sus datos en este navegador: manda la cuenta
     if (session && !localStorage.getItem('mentis.db')) session = { ...session, version: 0, dirty: false };
   } catch (e) { /* sin sesión antigua */ }
+  const kept = !session && stored();
+  if (kept?.refresh) session = { ...kept, version: 0, dirty: false, changes: 0 };
   const read = () => session;
-  const write = s => { session = s; };
+  const write = s => {
+    session = s;
+    try {
+      if (s) localStorage.setItem(SESSION, JSON.stringify({ email: s.email, uid: s.uid, access: s.access, refresh: s.refresh, until: s.until }));
+      else localStorage.removeItem(SESSION);
+    } catch (e) { /* sin almacén: habrá que volver a entrar */ }
+  };
   const patch = v => { const s = read(); if (s) write({ ...s, ...v }); };
   const state = { note: '', timer: null, queue: Promise.resolve(), applying: false, asking: false, asked: false };
   const say = note => { state.note = note; const el = document.querySelector('.cloud-status'); if (el) el.textContent = note; };
@@ -4899,6 +4909,9 @@ window.M = window.M || {};
   async function authed(path, opts = {}) {
     let s = read();
     if (!s) throw new Error('No has entrado.');
+    // Otra pestaña pudo haber renovado ya la sesión
+    const other = stored();
+    if (other?.uid === s.uid && other.until > s.until) write(s = { ...s, ...other });
     if (Date.now() > s.until) {
       try {
         const data = await (await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh } })).json();
@@ -5154,6 +5167,26 @@ window.M = window.M || {};
     email.focus();
   }
 
+  /* Al abrir la página con la sesión guardada: se traen los datos antes de dejar tocar nada. */
+  async function resume() {
+    for (const id of ['bar', 'main']) document.getElementById(id)?.setAttribute('inert', '');
+    const status = h('p.gate-status', { role: 'status' }, 'Abriendo tu cuenta…');
+    const actions = h('div.actions');
+    document.body.append(h('div', { id: 'gate' }, h('div.gate-card', h('h1', 'mentis'), status, actions)));
+    let failed = null;
+    await (state.queue = state.queue.then(step).catch(e => { failed = e; }));
+    if (failed && read()) {
+      status.textContent = failed.message;
+      actions.replaceChildren(
+        btn('Reintentar', () => { hideGate(); resume(); }, { kind: 'primary' }),
+        btn('Cerrar sesión', () => { write(null); hideGate(); showGate(); }));
+      return;
+    }
+    hideGate();
+    if (failed) return showGate('La sesión caducó. Entra otra vez.');
+    M.render();
+  }
+
   function changePassword() {
     const field = label => h('input', { type: 'password', autocomplete: 'new-password', minLength: 8, required: true, 'aria-label': label });
     const one = field('Contraseña nueva'), two = field('Repítela');
@@ -5186,7 +5219,9 @@ window.M = window.M || {};
   window.addEventListener('online', sync);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { state.asked = false; sync(); } });
   setInterval(() => { if (!document.hidden) sync(); }, 60000);
-  if (read()) sync();
+  // Si se cierra la sesión en otra pestaña, se cierra aquí también
+  addEventListener('storage', e => { if (e.key === SESSION && !e.newValue && session) { session = null; location.reload(); } });
+  if (read()) resume();
   else if (location.protocol !== 'file:') showGate();
   if (location.hash.startsWith('#/ajustes')) M.render();
 })(window.M);
