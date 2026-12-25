@@ -820,6 +820,37 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .two-col>*{min-width:0}
 @media (max-width:700px){.page>.two-col{display:flex;flex-direction:column;gap:12px}.two-col>.card>header{flex-wrap:wrap;gap:8px}.two-col>.card>header h3{flex:1 1 auto;font-size:16px}}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* Buscador de la computadora: miniatura, fechas y lo escrito resaltado */
+@media (min-width:701px){
+  :root .palette{width:640px}
+  :root .palette ul{max-height:62vh}
+  :root .palette li:not(.head):not(.none){display:flex;align-items:center;gap:12px;padding:8px 14px}
+  .pal-thumb{flex:none;width:36px;height:46px;display:grid}
+  .pal-thumb .cover{width:36px;height:46px;border-radius:8px;overflow:hidden;display:grid;place-content:center;padding:0;aspect-ratio:auto}
+  .pal-thumb .cover img{width:100%;height:100%;object-fit:cover}
+  .pal-thumb .cover-title{display:none}
+  .pal-thumb .cover svg{width:18px;height:18px}
+  .pal-thumb .cover:is(.k0,.k1,.k2,.k3,.k4){color:#FBF6EC}
+  .pal-thumb .cover.k0{background:linear-gradient(155deg,#A5825A,#6E5234)}
+  .pal-thumb .cover.k1{background:linear-gradient(155deg,#738876,#475749)}
+  .pal-thumb .cover.k2{background:linear-gradient(155deg,#B28B6D,#80604A)}
+  .pal-thumb .cover.k3{background:linear-gradient(155deg,#A06D61,#6C463D)}
+  .pal-thumb .cover.k4{background:linear-gradient(155deg,#858A62,#565A3D)}
+  .pal-thumb .tile{display:grid;place-content:center;justify-items:center;width:36px;height:46px;border-radius:8px;line-height:1.05}
+  .pal-thumb .tile b{font:400 17px var(--serif)}
+  .pal-thumb .tile small{font-size:9px;font-weight:700}
+  .pal-thumb .tile.k0{background:var(--p0);color:var(--c0)}
+  .pal-thumb .tile.k1{background:var(--p1);color:var(--c1)}
+  .pal-thumb .tile.k2{background:var(--p2);color:var(--c2)}
+  .pal-thumb .tile.k3{background:var(--p3);color:var(--c3)}
+  .pal-thumb .tile.k4{background:var(--p4);color:var(--c4)}
+  .palette mark{background:#EBD9B4;color:inherit;border-radius:3px}
+  :root[data-theme=dark] .palette mark{background:#5A4A28}
+  .pal-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .pal-text b{font-size:13.5px}
+  .pal-text small{font-size:12px;color:var(--ink-2)}
+}
+:root[data-theme=dark] .kind-pick .seg button.on{background:var(--ink);color:var(--bg)}
 /* En la computadora, las clases de hoy se leen enteras: hora arriba y nombre en dos líneas */
 @media (min-width:701px) and (min-height:501px){
   :root .billboard .bb-chip:has(.bb-time){display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;height:52px;line-height:1.25;padding:0 14px;border-radius:14px;white-space:normal;text-align:left}
@@ -4225,7 +4256,7 @@ window.M = window.M || {};
     const fits = n => !only || n.kind === only;
     let results = [], at = 0;
     const list = h('ul.rows', { role: 'listbox' });
-    const input = h('input', { type: 'search', placeholder: only === 'course' ? 'Buscar un curso…' : matchMedia('(max-width:700px)').matches ? 'Buscar…' : 'Buscar libros, ideas, autores, citas, etiquetas…', 'aria-label': 'Búsqueda global' });
+    const input = h('input', { type: 'search', placeholder: only === 'course' ? 'Buscar un curso…' : matchMedia('(max-width:700px)').matches ? 'Buscar…' : 'Buscar libros, cursos, autores, citas…', 'aria-label': 'Búsqueda global' });
     const dlg = h('dialog.modal.palette', h('div.palette-input', icon('search'), input, h('button.btn.palette-close', { type: 'button', onclick: () => close() }, 'Cerrar')), list);
     const close = () => { dlg.close(); dlg.remove(); };
     const go = n => { close(); open(n.id); };
@@ -4235,8 +4266,15 @@ window.M = window.M || {};
       return [...new Set([...ids, ...nodes.map(n => n.id)])].map(id => id && store.get('nodes', id)).filter(n => n && fits(n)).slice(0, 6);
     };
     const draw = () => {
-      list.replaceChildren(...(!input.value && results.length ? [h('li.head', { role: 'presentation' }, 'Recientes')] : []), ...results.map((n, i) => h('li' + (i === at ? '.on' : ''), { role: 'option', 'aria-selected': String(i === at), onclick: () => go(n) },
-        icon(KINDS[n.kind].icon, 16), h('span.grow', n.title), h('small.muted', KINDS[n.kind].one))),
+      const words = norm(input.value.trim()).split(' ').filter(Boolean);
+      const row = (n, i) => {
+        const rec = store.record(n.id), line = M.shelfLine(rec);
+        return h('li' + (i === at ? '.on' : ''), { role: 'option', 'aria-selected': String(i === at), onclick: () => go(n) },
+          h('span.pal-thumb', { 'aria-hidden': 'true' }, M.thumb(rec)),
+          h('span.grow.pal-text', h('b', lit(rec.title, words)), line && line !== KINDS[n.kind].one ? h('small', line) : null),
+          h('small.muted', KINDS[n.kind].one));
+      };
+      list.replaceChildren(...(!input.value && results.length ? [h('li.head', { role: 'presentation' }, 'Recientes')] : []), ...results.map(row),
         ...(!results.length ? [h('li.none', input.value ? 'Sin resultados' : 'Escribe para buscar en todo tu conocimiento')] : []));
       list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
     };
