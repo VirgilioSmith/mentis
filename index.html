@@ -825,10 +825,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 @media (min-width:701px) and (max-width:1100px){
   :root .page .page-head{flex-wrap:wrap;row-gap:10px}
   :root .page .sections{flex:1 1 100%;min-width:0;overflow-x:auto;scrollbar-width:none}
-  :root .billboard .bb-tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;justify-content:flex-start}
-  :root .billboard .bb-tools>.bb-chip:has(.bb-time){flex:0 0 172px}
-  :root .billboard .bb-tools>.bb-chip.alert{flex:none;align-self:center}
-  :root .billboard .bb-foot{left:262px;align-items:stretch}
+  :root .billboard .bb-tools{flex-wrap:wrap}
   :root .billboard .bb-text{width:100%}
   :root .billboard .bb-text h2,:root .billboard .bb-text>p{max-width:92%}
   :root .page .wk{overflow-x:auto;gap:6px}
@@ -882,13 +879,6 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .pal-text small{font-size:12px;color:var(--ink-2)}
 }
 :root[data-theme=dark] .kind-pick .seg button.on{background:var(--ink);color:var(--bg)}
-/* En la computadora, las clases de hoy se leen enteras: hora arriba y nombre en dos líneas */
-@media (min-width:701px) and (min-height:501px){
-  :root .billboard .bb-chip:has(.bb-time){display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;height:52px;line-height:1.25;padding:0 14px;border-radius:14px;white-space:normal;text-align:left}
-  :root .billboard .bb-chip .bb-time{font-weight:600;opacity:.62}
-  :root .billboard .bb-chip .bb-sep,:root .billboard .bb-chip .cut{display:none}
-  :root .billboard .bb-chip .full{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-}
 /* Ajustes en el teléfono: filas, como en los ajustes del propio aparato */
 @media (max-width:700px){
   :root:root .page .settings{gap:12px}
@@ -3634,21 +3624,6 @@ window.M = window.M || {};
     return box;
   }
 
-  /* Las clases de hoy. En el teléfono cada una se puede marcar sin salir de Inicio. */
-  function todayChips(t) {
-    const now = new Date(), minute = now.getHours() * 60 + now.getMinutes();
-    const slots = M.planOn(t), next = slots.find(x => Number(x.start_time.slice(0, 2)) * 60 + Number(x.start_time.slice(3)) + x.minutes > minute && !x.courses.every(c => M.markToday.done(c.id)));
-    return slots.map(x => {
-      const c = x.courses[0], one = x.courses.length === 1, done = x.courses.every(k => M.markToday.done(k.id));
-      const check = one ? h('span.bb-check' + (M.markToday.popped(c.id) ? '.pop' : ''), { role: 'checkbox', tabindex: 0, 'aria-checked': String(done), 'aria-label': 'Ya lo hice: ' + c.title,
-        onclick: e => { e.preventDefault(); e.stopPropagation(); M.markToday.toggle(c, x.minutes); } }) : null;
-      return h('a.bb-chip' + (done ? '.done' : '') + (x === next ? '.next' : ''), { href: '#/cronograma', title: x.courses.map(k => k.title).join('\n') },
-        h('span.bb-time', x.start_time), h('span.bb-sep', ' · '),
-        h('span.cut', c.title.length > 24 ? c.title.slice(0, 23).trim() + '…' : c.title), h('span.full', c.title),
-        one ? null : ' +' + (x.courses.length - 1), check);
-    });
-  }
-
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
     const goals = db.goals.filter(g => g.metric !== 'ensenanzas' && g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
@@ -3659,9 +3634,7 @@ window.M = window.M || {};
     const recent = [...active].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
     const alerts = [
       behind ? h('a.bb-chip.alert', { href: '#/cronograma', onclick: () => M.openPlan('objetivos') }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
-      late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null,
-      // En el teléfono las clases se marcan en Plan: Inicio queda solo como cartelera
-      ...(matchMedia('(max-width:700px)').matches ? [] : todayChips(t))];
+      late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null];  // las clases del día se ven y se marcan en Plan
 
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
