@@ -1334,8 +1334,13 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 @media (min-width:701px){:is(.shelf,.finder){align-items:start}}
 :is(.shelf,.finder) .shelf-item:has(.tile.pic)>:not(.tile){margin-inline:14px}
 :is(.shelf,.finder) .shelf-item:has(.tile.pic)>.badge{align-self:flex-start}
-.drawer-web{display:block;width:100%;height:180px;flex:none;object-fit:cover}
-@media (max-width:700px){.drawer-web{height:150px}}
+.link-add{display:flex;flex-direction:column;gap:3px;padding:14px;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.link-add small,.link-state{color:var(--muted,inherit);opacity:.75;font-size:12px}
+.link-add>div{display:flex;gap:8px;margin-top:8px}
+.link-add input{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.link-add .btn{height:42px}
+.link-state{margin:0}
+.drawer-web{display:block;width:100%;height:auto;aspect-ratio:1200/630;max-height:36vh;flex:none;object-fit:contain;background:#17161a}
 /* La portada en la biblioteca */
 :is(.shelf,.finder) .tile.mark.pic{position:relative;width:100%;height:auto;aspect-ratio:1200/630;border-radius:0;box-shadow:none}
 :is(.shelf,.finder) .tile.mark.pic>img.tile-web{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -3592,7 +3597,27 @@ window.M = window.M || {};
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
           iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), iconBtn('x', 'Cerrar', close))),
       stateSwitch(rec),
-      h('div.drawer-body', spec.summary(rec)));
+      h('div.drawer-body', linkBox(rec), spec.summary(rec)));
+  }
+
+  /** Sin enlace no hay portada: se pega aquí mismo, sin abrir el formulario. */
+  const LINK_KEY = { course: 'url', certification: 'verify_url', research: 'url', document: 'url' };
+  function linkBox(rec) {
+    const key = LINK_KEY[rec.kind];
+    if (!key || rec.cover_path || rec.cover_url) return null;
+    if (rec[key]) {
+      const state = M.portadaEstado?.(rec);
+      return state && h('p.link-state', { role: 'status' }, state === 'buscando' ? 'Buscando la portada…' : 'Esta página no entrega imagen: se queda con su logo.');
+    }
+    const input = h('input', { type: 'text', inputMode: 'url', autocomplete: 'off', placeholder: 'https://…', 'aria-label': 'Enlace de ' + rec.title, required: true });
+    return h('form.link-add', { onsubmit: e => {
+      e.preventDefault();
+      let url = input.value.trim();
+      if (url && !/^[a-z]+:\/\//i.test(url)) url = 'https://' + url;
+      input.blur();
+      M.ui.attempt(() => store.apply([M.ops.upd(KINDS[rec.kind].table, { id: rec.id, [key]: url })]), 'Enlace guardado');
+    } }, h('b', 'Ponle portada'), h('small', 'Pega el enlace de la página y la imagen aparece sola.'),
+      h('div', input, h('button.btn.primary', { type: 'submit' }, 'Guardar')));
   }
 
   Object.assign(M, { libIcons, thumb, shelf, shelfLine, views: { ...(M.views || {}), listPage, todo: allPage }, drawer, cover, historyList, statsDialog });
@@ -5072,11 +5097,16 @@ window.M = window.M || {};
   let covers = {};
   const wanted = new Set(), asked = new Set();
   let fetching = false;
+  const linkOf = rec => String(rec.url || rec.verify_url || '').trim().replace(/^http:\/\//i, 'https://');
+  const none = new Set();
+  M.portadaEstado = rec => {
+    const url = linkOf(rec);
+    return !read() || covers[url] ? null : none.has(url) ? 'nada' : asked.has(url) ? 'buscando' : null;
+  };
   M.portada = rec => {
     if (!rec || rec.kind === 'book' || rec.cover_path || rec.cover_url) return null;
     // Un enlace con «http://» también vale
-    let url = String(rec.url || rec.verify_url || '').trim();
-    if (/^http:\/\//i.test(url)) url = 'https://' + url.slice(7);
+    const url = linkOf(rec);
     if (!/^https:\/\//i.test(url)) return null;
     if (covers[url]) return covers[url];
     if (read() && !asked.has(url)) { asked.add(url); wanted.add(url); setTimeout(fetchCovers, 0); }
@@ -5091,11 +5121,13 @@ window.M = window.M || {};
     await Promise.all(batch.map(async url => {
       try {
         const { image } = await (await authed('/functions/v1/mentis-portada', { method: 'POST', body: { url } })).json();
-        if (image) { covers[url] = image; found = true; }
+        if (image) { covers[url] = image; found = true; } else none.add(url);
       } catch (e) { if (e.offline) asked.delete(url); }
     }));
     fetching = false;
-    if (found) { touch(); if (!document.querySelector('dialog') && !document.getElementById('gate')) M.render(); }
+    if (found) touch();
+    // Se repinta también sin imagen, para quitar el «Buscando…»; nunca mientras se escribe
+    if (!document.querySelector('dialog') && !document.getElementById('gate') && !document.activeElement?.matches('input,textarea,select')) M.render();
     if (wanted.size) fetchCovers();
   }
 
