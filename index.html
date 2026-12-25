@@ -106,18 +106,20 @@ textarea{height:auto;resize:vertical}
 .gcal-block{display:flex;flex-direction:column;gap:10px}
 .feed-status:empty{display:none}
 .gcal-warn{color:#b45309;font-weight:700}
-#gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:var(--bg,#f4f4f7);overflow:auto}
-.gate-card{width:min(400px,100%);display:flex;flex-direction:column;gap:12px;padding:34px;border-radius:26px;background:var(--card,#fff);border:1px solid var(--line)}
-.gate-card h1{margin:0;font-size:36px;font-weight:400}
-.gate-card p{margin:0;font-size:13px;color:var(--mute)}
-.gate-card label,.gcal label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--mute)}
-.gate-card input{width:100%}
-.gate-card .btn{justify-content:center;padding:12px}
-.gate-tabs{display:flex;gap:6px;padding:4px;border-radius:14px;background:var(--bg,#efeff2)}
-.gate-tabs button{flex:1;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;font-weight:700;padding:9px;border-radius:11px;cursor:pointer}
-.gate-tabs button[aria-pressed=true]{background:var(--card,#fff);color:var(--ink,#13151c);box-shadow:0 1px 4px rgb(0 0 0 / .12)}
-.gate-skip{border:0;background:none;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
-.gate-status{min-height:1.4em;font-weight:700}
+#gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;padding-bottom:max(20px,env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);overflow:auto}
+.gate-card{width:min(400px,100%);display:flex;flex-direction:column;gap:14px;padding:36px 32px 26px;border-radius:28px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg)}
+.gate-card h1{margin:0;font:400 44px/1 var(--serif);letter-spacing:-.01em;text-align:center;color:var(--ink)}
+.gate-card p{margin:0;font-size:13.5px;color:var(--ink-2);text-align:center}
+.gate-card label,.gcal label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--ink-2)}
+.gate-card input{width:100%;height:48px;padding:0 14px;border-radius:14px;font-size:16px}
+.gate-card .btn{justify-content:center;height:50px;border-radius:999px;font-size:15px}
+.gate-tabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--bg);margin-top:6px}
+.gate-tabs button{flex:1;height:40px;border:0;background:none;color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:700;border-radius:999px;cursor:pointer}
+.gate-tabs button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 5px rgb(0 0 0 / .14)}
+:root[data-theme=dark] .gate-tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.gate-skip{min-height:40px;border:0;background:none;color:var(--mute);cursor:pointer;font:inherit;font-size:12.5px;font-weight:700}
+.gate-status{font-weight:700}
+.gate-card p.gate-status:empty{display:none}
 .stages{flex:1;min-height:0;overflow:auto;padding:2px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));grid-auto-rows:max-content;gap:10px;align-content:start}
 .paths{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
 .path-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -806,6 +808,15 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .radar .ring,.radar .spoke{fill:none;stroke:var(--grid);stroke-width:1;pointer-events:none}
 .radar .spoke.on{stroke:var(--ink-r);stroke-width:2}
 .radar .area{fill:var(--fill)}
+.radar .have{fill:none;stroke:#5b63d6;stroke-width:1.8;stroke-dasharray:5 5;stroke-linejoin:round}
+:root[data-theme=dark] .radar .have{stroke:#8b92f0}
+.radar-key{display:flex;gap:20px;font-size:13px;color:var(--ink-2)}
+.radar-key span{display:flex;align-items:center;gap:7px}
+.radar-key i{width:15px;height:12px;border-radius:4px}
+.radar-key i.done{background:#5b63d6}
+.radar-key i.have{border:1.5px dashed #5b63d6}
+:root[data-theme=dark] .radar-key i.done{background:#8b92f0}
+:root[data-theme=dark] .radar-key i.have{border-color:#8b92f0}
 .radar .axis{cursor:pointer;outline:none}
 .radar .axis:focus-visible .name,.radar .axis.on .name{font-weight:700;text-decoration:underline}
 @media (hover:hover){.radar .axis:hover .name{text-decoration:underline}}
@@ -3127,8 +3138,8 @@ window.M = window.M || {};
   }
 
   /** Fortalezas en una araña: una punta por habilidad, según lo que has terminado. */
-  // Nivel de 0 a 20: cada libro o curso terminado suma 4
-  const TOP = 20, levelOf = done => Math.min(TOP, done * 4);
+  // Nivel de 0 a 20: lo primero es lo que más sube (10, 14, 16, 18 y 20 desde el quinto)
+  const TOP = 20, levelOf = count => [0, 10, 14, 16, 18, 20][Math.min(count, 5)];
   function radarChart(axes, small, pick, chosen) {
     const NS = 'http://www.w3.org/2000/svg';
     const el = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
@@ -3146,6 +3157,7 @@ window.M = window.M || {};
       return g;
     };
     return el('svg', { class: 'radar', viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': 'Terminados por habilidad. ' + axes.map(a => a.name + ' ' + a.done).join(', ') },
+      el('polygon', { class: 'have grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px', points: axes.map((a, i) => at(i, R * levelOf(a.total) / TOP)).map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') }),
       el('polygon', { class: 'area grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px', points: points.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') }),
       ...[1, 2, 3, 4, 5].map(n => el('circle', { class: 'ring', cx, cy, r: R * n / 5 })),
       ...axes.map((a, i) => { const [x, y] = at(i, R); return el('line', { class: 'spoke' + (a.name === chosen ? ' on' : ''), x1: cx, y1: cy, x2: x, y2: y }); }),
@@ -3162,18 +3174,18 @@ window.M = window.M || {};
     const rules = skillRules(), small = matchMedia('(max-width:700px)').matches;
     const rows = ['book', 'course', 'certification', 'document'].flatMap(k => store.records(k))
       .map(r => ({ r, state: stateOf(r), skills: skillsOf(r, rules) }));
-    // General: una punta por grupo. Dentro de un grupo: las habilidades con algo terminado (cinco como mínimo)
+    // Cada punta es una habilidad. General reúne las que ya tienen algo terminado (de 12 a 18), así la
+    // figura se llena; dentro de un grupo son las suyas (cinco como mínimo) y debajo se nombra lo que falta
     const axesOf = view => {
-      const all = (view === 'general'
-        ? rules.map(([key, label]) => [label, s => s.group === key, key])
-        : rules.find(g => g[0] === view)[2].map(([name]) => [name, s => s.group === view && s.name === name]))
-        .map(([name, is, key]) => { const mine = rows.filter(x => x.skills.some(is)), done = mine.filter(x => x.state === 'hecho').length; return { name, key, mine, total: mine.length, done, level: levelOf(done) }; });
-      if (view === 'general') return { shown: all, rest: [] };
+      const all = rules.filter(g => view === 'general' || g[0] === view).flatMap(([group, , list]) => list.map(([name]) => {
+        const mine = rows.filter(x => x.skills.some(k => k.group === group && k.name === name)), done = mine.filter(x => x.state === 'hecho').length;
+        return { name, mine, total: mine.length, done, level: levelOf(done) };
+      }));
+      const [min, max] = view === 'general' ? [12, 18] : [5, all.length];
       const best = [...all].sort((a, b) => b.done - a.done || b.total - a.total);
-      const keep = new Set(best.slice(0, Math.max(5, all.filter(a => a.done).length)));
-      return { shown: all.filter(a => keep.has(a)), rest: all.filter(a => !a.done) };
+      const keep = new Set(best.slice(0, Math.min(max, Math.max(min, all.filter(a => a.done).length))));
+      return { shown: all.filter(a => keep.has(a)), rest: view === 'general' ? [] : all.filter(a => !a.done) };
     };
-    const unknown = rows.filter(x => !x.skills.length).length;
     const order = { curso: 0, pendiente: 1, hecho: 3 };
     const body = h('div.radar-wrap');
     let close;
@@ -3184,15 +3196,16 @@ window.M = window.M || {};
           h('span', r.title), h('small' + (state === 'hecho' ? '.ok' : ''), STATES[state]?.[0] || KINDS[r.kind].one))))) : null);
     const draw = (view, chosen) => {
       const { shown: axes, rest } = axesOf(view), at = [...axes, ...rest].find(a => a.name === chosen);
-      // En General, tocar un grupo entra en él; dentro, tocar una habilidad enseña qué cuenta
-      const pick = a => view === 'general' ? draw(a.key) : draw(view, a.name === chosen ? null : a.name);
+      // Tocar una habilidad enseña qué cuenta
+      const pick = a => draw(view, a.name === chosen ? null : a.name);
       const chart = radarChart(axes, small, pick, chosen);
       if (chosen !== undefined) chart.classList.add('still'); // la entrada solo se anima al cambiar de vista
       body.replaceChildren(...[
         tabs([['general', 'General'], ...rules.map(([key, label]) => [key, label])], view, v => draw(v)),
         chart,
+        h('div.radar-key', h('span', h('i.done'), 'Terminado'), h('span', h('i.have'), 'En tu biblioteca')),
         rest.length ? h('p.radar-rest', 'Aún sin terminar: ', rest.flatMap((a, i) => [i ? ', ' : '', h('button', { type: 'button', class: a.name === chosen ? 'on' : '', onclick: () => pick(a) }, a.name)])) : null,
-        at ? list(at) : h('p.muted', 'Nivel de 0 a 20: cada terminado suma 4. ' + (view === 'general' ? 'Toca un grupo para ver sus habilidades.' : 'Toca una habilidad para ver qué cuenta.') + (unknown ? ' Sin reconocer: ' + unknown + '.' : ''))
+        at ? list(at) : null
       ].filter(Boolean));
       if (at) body.querySelector('.radar-list').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
