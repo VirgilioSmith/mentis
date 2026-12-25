@@ -904,32 +904,49 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .palette-input input{min-width:0;flex:1}
   /* Barra de vidrio con las tres secciones y, aparte, el botón de buscar */
   .bar-tools>.bar-tool:first-child{display:none}
-  :root #bar .bar-nav,:root #bar .bar-find{bottom:max(8px,calc(env(safe-area-inset-bottom) - 12px));height:58px;border-radius:999px;
+  :root #bar .bar-nav,:root #bar .bar-find{bottom:max(6px,calc(env(safe-area-inset-bottom) - 22px));height:50px;border-radius:999px;
     background:color-mix(in srgb,var(--surface) 58%,transparent);-webkit-backdrop-filter:blur(18px) saturate(190%);backdrop-filter:blur(18px) saturate(190%);
     border:1px solid rgba(255,255,255,.65);border-top-color:rgba(255,255,255,.95);box-shadow:0 8px 26px rgba(50,38,22,.2),inset 0 1px 1px rgba(255,255,255,.9)}
-  :root #bar .bar-nav{left:14px;right:82px;width:auto;translate:none;padding:4px;gap:2px;align-items:center}
-  :root #bar .bar-nav a{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:48px;padding:0;border-radius:999px;background:none;box-shadow:none;font-size:11px;font-weight:700;line-height:1.15;letter-spacing:0;text-transform:none;color:var(--mute);-webkit-tap-highlight-color:transparent}
+  :root #bar .bar-nav{left:calc(50% - 146px);right:auto;width:234px;translate:none;padding:3px;gap:0;align-items:center}
+  :root #bar .bar-nav a{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;height:42px;padding:0;border-radius:999px;background:none;box-shadow:none;font-size:10px;font-weight:700;line-height:1.15;letter-spacing:0;text-transform:none;color:var(--mute);-webkit-tap-highlight-color:transparent}
   :root #bar .bar-nav a>*{position:relative;pointer-events:none}
-  .bar-nav svg{display:block;width:20px;height:20px}
+  .bar-nav svg{display:block;width:18px;height:18px}
   :root #bar .bar-nav a.on{color:var(--ink)}
   :root #bar .bar-nav a.on::before{content:'';position:absolute;inset:0;border-radius:999px;background:rgba(222,210,189,.8);box-shadow:inset 0 1px 1px rgba(255,255,255,.95)}
-  :root #bar .bar-find{display:grid;place-items:center;position:fixed;right:14px;width:58px;padding:0;z-index:21;color:var(--ink);-webkit-tap-highlight-color:transparent}
+  :root #bar .bar-find{display:grid;place-items:center;position:fixed;left:calc(50% + 96px);width:50px;padding:0;z-index:21;color:var(--ink);-webkit-tap-highlight-color:transparent}
   :root #bar .bar-nav a:active,:root #bar .bar-find:active{transform:scale(.94)}
   :root[data-theme=dark] #bar .bar-nav,:root[data-theme=dark] #bar .bar-find{border-color:rgba(255,255,255,.12);border-top-color:rgba(255,255,255,.22);box-shadow:0 8px 26px rgba(0,0,0,.5)}
   :root[data-theme=dark] #bar .bar-nav a.on::before{background:rgba(255,255,255,.14);box-shadow:none}
   .bar-tools>.bar-stats{display:grid}
   .page-head:has(.sections) .tools:not(.lib)>.btn:not(.primary){display:none}
-  .page-head:has(.sections) .tools:not(.lib):has(input.filter:placeholder-shown:not(.find)){height:0;margin-top:-8px}
+  .page-head:has(.sections) .tools:not(.lib){height:0;margin-top:-8px}
   .page-head:has(.sections) .tools>.btn.primary,.plan-head .tools>.btn{transition:translate .25s ease,opacity .2s}
   body.scrolled-down .page-head .tools>.btn.primary,body.scrolled-down .plan-head .tools>.btn{translate:0 24px;opacity:0;pointer-events:none}
   /* En la biblioteca el filtro aparece al tocar buscar y se queda mientras tenga texto */
-  .page-head:has(.sections) .tools input.filter:placeholder-shown:not(.find){display:none}
+  .page-head:has(.sections) .tools input.filter{display:none}
+  dialog.finder{position:fixed;inset:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:env(safe-area-inset-top) 0 0;border:0;background:var(--bg);color:var(--ink);flex-direction:column}
+  dialog.finder[open]{display:flex}
+  .finder-head{display:flex;gap:10px;align-items:center;padding:10px 12px}
+  .finder-head label{display:flex;flex:1;align-items:center;gap:9px;height:44px;padding:0 14px;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);color:var(--mute)}
+  .finder-head input{flex:1;min-width:0;height:100%;border:0;outline:0;padding:0;background:none;box-shadow:none;color:var(--ink)}
+  .finder-close{border:0;background:none;padding:8px 2px;font-weight:600;color:var(--ink)}
+  .finder-chips{display:flex;flex:none;gap:6px;overflow-x:auto;padding:0 12px 10px;scrollbar-width:none}
+  .finder-chips button{display:flex;flex:none;gap:6px;align-items:center;height:34px;padding:0 13px;border:0;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);font-size:13px;font-weight:600;color:var(--mute)}
+  .finder-chips button.on{background:var(--solid);color:var(--on-solid)}
+  .finder-chips small{font-size:11px;opacity:.7}
+  .finder-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:0 12px calc(24px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+  .finder-list>*{flex:none}
+  .finder-list h4{margin:4px 2px 0;font:400 17px var(--serif)}
+  .finder-list p{margin:40px 16px;text-align:center;color:var(--mute)}
+  .finder-list .shelf-item{width:100%;border:0;text-align:left;font:inherit;color:var(--ink)}
+  .finder-list mark{background:#EBD9B4;color:inherit;border-radius:3px}
+  :root[data-theme=dark] .finder-list mark{background:#5A4A28}
   /* Biblioteca: estantería */
   .page-head:has(.sections) .sections{gap:6px;padding:2px 0}
   .page-head:has(.sections) .sections a{flex:none;padding:0 14px;min-height:36px;border-radius:999px;background:var(--surface);font:600 13px var(--sans,inherit);color:var(--mute);box-shadow:var(--shadow)}
   .page-head:has(.sections) .sections a.on{background:var(--solid);color:var(--on-solid);font-size:13px}
   .page-head:has(.sections) .tools input{border-radius:999px;padding-inline:16px;height:42px}
-  .page-head:has(.sections) .tools>.btn.primary{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:6;width:50px;height:50px;padding:0;justify-content:center;font-size:0;border-radius:999px;box-shadow:var(--shadow-lg)}
+  .page-head:has(.sections) .tools>.btn.primary{position:fixed;right:16px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:6;width:50px;height:50px;padding:0;justify-content:center;font-size:0;border-radius:999px;box-shadow:var(--shadow-lg)}
   .page-head:has(.sections) .tools>.btn.primary svg{width:22px;height:22px}
   .page .card:has(>.page-body>.shelf){background:none;border:0;box-shadow:none;padding:0}
   .page-body:has(>.shelf){padding:0;overflow:visible}
@@ -937,24 +954,24 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .shelf h4{margin:14px 2px 2px;font:400 19px var(--serif);color:var(--ink)}
   .shelf-item{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 10px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink);text-decoration:none;transition:transform .12s;-webkit-tap-highlight-color:transparent}
   .shelf-item:active{transform:scale(.975)}
-  .shelf .cover{flex:none;width:50px;height:66px;border-radius:11px;overflow:hidden;display:grid;place-content:center;padding:0}
-  .shelf .cover img{width:100%;height:100%;object-fit:cover}
-  .shelf .cover-title{display:none}
-  .shelf .cover svg{width:22px;height:22px;opacity:.9}
-  .shelf .cover:is(.k0,.k1,.k2,.k3,.k4){color:#FBF6EC}
-  .shelf .cover.k0{background:linear-gradient(155deg,#A5825A,#6E5234)}
-  .shelf .cover.k1{background:linear-gradient(155deg,#738876,#475749)}
-  .shelf .cover.k2{background:linear-gradient(155deg,#B28B6D,#80604A)}
-  .shelf .cover.k3{background:linear-gradient(155deg,#A06D61,#6C463D)}
-  .shelf .cover.k4{background:linear-gradient(155deg,#858A62,#565A3D)}
-  .shelf .tile{flex:none;display:grid;place-content:center;justify-items:center;width:50px;height:58px;border-radius:14px;line-height:1.05}
-  .shelf .tile b{font:400 22px var(--serif)}
-  .shelf .tile small{font-size:10px;font-weight:700}
-  .shelf .tile.k0{background:var(--p0);color:var(--c0)}
-  .shelf .tile.k1{background:var(--p1);color:var(--c1)}
-  .shelf .tile.k2{background:var(--p2);color:var(--c2)}
-  .shelf .tile.k3{background:var(--p3);color:var(--c3)}
-  .shelf .tile.k4{background:var(--p4);color:var(--c4)}
+  :is(.shelf,.finder) .cover{flex:none;width:50px;height:66px;border-radius:11px;overflow:hidden;display:grid;place-content:center;padding:0}
+  :is(.shelf,.finder) .cover img{width:100%;height:100%;object-fit:cover}
+  :is(.shelf,.finder) .cover-title{display:none}
+  :is(.shelf,.finder) .cover svg{width:22px;height:22px;opacity:.9}
+  :is(.shelf,.finder) .cover:is(.k0,.k1,.k2,.k3,.k4){color:#FBF6EC}
+  :is(.shelf,.finder) .cover.k0{background:linear-gradient(155deg,#A5825A,#6E5234)}
+  :is(.shelf,.finder) .cover.k1{background:linear-gradient(155deg,#738876,#475749)}
+  :is(.shelf,.finder) .cover.k2{background:linear-gradient(155deg,#B28B6D,#80604A)}
+  :is(.shelf,.finder) .cover.k3{background:linear-gradient(155deg,#A06D61,#6C463D)}
+  :is(.shelf,.finder) .cover.k4{background:linear-gradient(155deg,#858A62,#565A3D)}
+  :is(.shelf,.finder) .tile{flex:none;display:grid;place-content:center;justify-items:center;width:50px;height:58px;border-radius:14px;line-height:1.05}
+  :is(.shelf,.finder) .tile b{font:400 22px var(--serif)}
+  :is(.shelf,.finder) .tile small{font-size:10px;font-weight:700}
+  :is(.shelf,.finder) .tile.k0{background:var(--p0);color:var(--c0)}
+  :is(.shelf,.finder) .tile.k1{background:var(--p1);color:var(--c1)}
+  :is(.shelf,.finder) .tile.k2{background:var(--p2);color:var(--c2)}
+  :is(.shelf,.finder) .tile.k3{background:var(--p3);color:var(--c3)}
+  :is(.shelf,.finder) .tile.k4{background:var(--p4);color:var(--c4)}
   .shelf-text{display:grid;gap:3px;flex:1;min-width:0}
   .shelf-text b{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .shelf-text small{font-size:12px;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -968,8 +985,8 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .shelf.covers .cover-title{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font:400 13px/1.25 var(--serif);text-align:center;padding:0 8px}
   .shelf.covers .shelf-text b{font-size:12px}
   .shelf.covers .shelf-text small{font-size:11px}
-  #main{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
-  .plan-head .tools>.btn{bottom:calc(78px + env(safe-area-inset-bottom))}
+  #main{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  .plan-head .tools>.btn{bottom:calc(66px + env(safe-area-inset-bottom))}
   /* La tarjeta de arriba: compacta, color café sólido y texto crema, a juego con el resto */
   :root:root .billboard{border-radius:22px;overflow:hidden}
   :root:root .billboard .bb-stage{background:linear-gradient(150deg,#4A4034,#2E2922 70%);color:#F7F2E8}
@@ -1016,7 +1033,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .wk-day.tracked>header{flex-wrap:wrap;row-gap:10px}
   .wk-day.tracked>header::after{content:'';flex:0 0 100%;height:6px;border-radius:9px;background:linear-gradient(90deg,var(--c1) calc(var(--done) * 100%),var(--surface-3) 0)}
   .day-strip .full::after{content:'✓';width:auto;height:auto;bottom:0;background:none;font-size:10px;font-weight:700}
-  #toasts{bottom:calc(78px + env(safe-area-inset-bottom))}
+  #toasts{bottom:calc(66px + env(safe-area-inset-bottom))}
   #toasts .toast:not(:last-child){display:none}
   .btn:active,.stat:active,.day-strip button:active,.billboard .bb-chip:active,.program:active,.flix-row .card:active{transform:scale(.97)}
 }
@@ -2181,7 +2198,6 @@ window.M = window.M || {};
     const day = M.planDates?.().get(r.id)?.from || r.plan_from || r.started_on;
     return day ? fdate(day) + (r.plan_time ? ' · ' + r.plan_time : '') : '—';
   };
-  const stageName = id => { const l = M.store.db.links.find(x => x.relation === 'paso_de_ruta' && x.target_id === id); return l ? M.store.get('nodes', l.source_id)?.title : null; };
   /** Los cursos de una ruta, con su check. */
   /** El avance se sube desde la ficha. Con lecciones o ya completado, lo marcan ellas o el estado. */
   function progressSteps(rec) {
@@ -2311,7 +2327,6 @@ window.M = window.M || {};
       filter: ['status', E.courseStatus],
       columns: () => [
         { label: 'Curso', get: r => h('b', r.title), sort: r => r.title },
-        { label: 'Etapa', width: '110px', get: r => stageName(r.id) || '—', sort: r => stageName(r.id) || 'zz' },
         { label: 'Institución o plataforma', get: r => r.institution || r.platform },
         { label: 'Empieza', width: '150px', get: M.startCell, sort: r => (r.plan_from || r.started_on || '9999') + (r.plan_time || '') },
         { label: 'Termina', width: '150px', get: M.endCell, sort: r => M.planDates?.().get(r.id)?.to || '9999' },
@@ -2780,27 +2795,15 @@ window.M = window.M || {};
 
   const bySchedule = (a, b) => (a.plan_from || '9999').localeCompare(b.plan_from || '9999') || (a.plan_time || '').localeCompare(b.plan_time || '');
 
-  /** «Ahora», luego cada etapa del programa en orden y al final lo terminado. Sin etapas, no hay grupos. */
-  function byStage(rows) {
-    const stages = store.records('route').sort((a, b) => (a.starts_on || '9999').localeCompare(b.starts_on || '9999') || a.title.localeCompare(b.title, 'es', { numeric: true }));
-    const many = new Set(stages.map(x => x.disambiguator)).size > 1;
-    const of = new Map();
-    for (const l of store.all('links')) {
-      const i = l.relation === 'paso_de_ruta' ? stages.findIndex(x => x.id === l.source_id) : -1;
-      if (i >= 0 && (!of.has(l.target_id) || i < of.get(l.target_id))) of.set(l.target_id, i);
-    }
-    if (!rows.some(r => of.has(r.id))) return null;
-    const day = d => d && parse(d).getDate() + ' ' + M.MONTHS[parse(d).getMonth()];
-    const rank = r => stateOf(r) === 'curso' ? -1 : stateOf(r) === 'hecho' ? stages.length + 1 : of.has(r.id) ? of.get(r.id) : stages.length;
-    const label = r => {
-      const n = rank(r);
-      if (n < 0) return 'Ahora';
-      if (n >= stages.length) return n === stages.length ? 'Sin etapa' : 'Terminados';
-      const x = stages[n];
-      return [many && x.disambiguator, x.title, [day(x.starts_on), day(x.ends_on)].filter(Boolean).join(' – ')].filter(Boolean).join(' · ');
-    };
-    return { rank, label };
-  }
+  /** En la biblioteca el orden es siempre el mismo: en curso, pendientes y terminados, con cuántos hay. */
+  const STATE_ORDER = { curso: 0, pendiente: 1, '': 2, hecho: 3 };
+  const byState = rows => {
+    const name = { curso: 'En curso', pendiente: 'Pendientes', hecho: 'Terminados', '': 'Otros' };
+    if (!rows.some(r => stateOf(r))) return null;
+    const count = {};
+    for (const r of rows) count[stateOf(r)] = (count[stateOf(r)] || 0) + 1;
+    return r => name[stateOf(r)] + ' · ' + count[stateOf(r)];
+  };
   /** Fuera las columnas que no tienen nada en ningún registro. */
   const filled = (cols, rows) => cols.filter(c => rows.some(r => (c.get(r) ?? '—') !== '—'));
   const progressCell = r => {
@@ -2829,7 +2832,7 @@ window.M = window.M || {};
     const box = h('div.shelf' + (covers ? '.covers' : ''));
     let last = null;
     for (const r of rows) {
-      const state = STATES[stateOf(r)], g = group ? group(r) : covers && state?.[0];
+      const state = STATES[stateOf(r)], g = group?.(r);
       if (g && g !== last) { last = g; box.append(h('h4', g)); }
       const bar = progressCell(r);
       box.append(h('a.shelf-item', { href: '#/' + KINDS[r.kind].route + '/' + r.id, onclick: e => { e.preventDefault(); open(r); } },
@@ -2847,8 +2850,7 @@ window.M = window.M || {};
     if (s.area && !areas.some(a => a.id === s.area)) s.area = '';
     const body = h('div.page-body');
     const bar = h('div.tilebar');
-    const order = { curso: 0, pendiente: 1, '': 2, hecho: 3 };
-    const groups = byStage(all);
+    const order = STATE_ORDER;
     const cols = filled([
       { label: 'Título', get: r => h('b', r.title), sort: r => r.title },
       ...(new Set(all.map(r => r.kind)).size > 1 ? [{ label: 'Tipo', width: '130px', get: r => KINDS[r.kind].one, sort: r => KINDS[r.kind].one }] : []),
@@ -2865,10 +2867,10 @@ window.M = window.M || {};
       const base = all.filter(r => (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
         (!q || norm([r.title, byWho(r), r.holder, r.tags.join(' '), M.topicName(r)].join(' ')).includes(q)));
       const rows = base.filter(r => s.tile == null || r.kind === ALL_KINDS[s.tile])
-        .sort((a, b) => (groups ? groups.rank(a) - groups.rank(b) : order[stateOf(a)] - order[stateOf(b)]) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
+        .sort((a, b) => order[stateOf(a)] - order[stateOf(b)] || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       bar.replaceChildren(statTiles(ALL_KINDS.map(k => [KINDS[k].many, base.filter(r => r.kind === k).length]), s.tile, i => { s.tile = i; draw(); }));
-      body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.') : isPhone() && rows.length ? shelf(rows, r => M.openEdit('todo', r), groups?.label)
-        : table('todo', cols, rows, r => M.openEdit('todo', r), 'Sin coincidencias', groups?.label));
+      body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.') : isPhone() && rows.length ? shelf(rows, r => M.openEdit('todo', r), byState(rows))
+        : table('todo', cols, rows, r => M.openEdit('todo', r), 'Sin coincidencias', byState(rows)));
     };
     draw();
 
@@ -2904,18 +2906,17 @@ window.M = window.M || {};
     const open = r => r.kind ? M.openEdit(meta.route, r) : (location.hash = '#/' + meta.route + '/' + r.id);
 
     const rank = rankOf(kind);
-    const groups = kind === 'course' ? byStage(all) : null;
-    const cols = () => kind === 'course' || kind === 'book' ? filled(spec.columns().filter(c => !(groups && c.label === 'Etapa')), all) : spec.columns();
+    const cols = () => kind === 'course' || kind === 'book' ? filled(spec.columns(), all) : spec.columns();
     const draw = () => {
       const q = norm(s.q), test = s.tile == null ? null : tiles[s.tile][1];
       const rows = all.filter(r => (!test || test(r)) &&
         (!q || norm([r.title, M.authorNames(r), r.holder, r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
-        .sort((a, b) => (groups ? groups.rank(a) - groups.rank(b) : rank(a) - rank(b)) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
+        .sort((a, b) => STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || rank(a) - rank(b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       let content;
       if (!all.length) content = emptyState('Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
       else if (!rows.length) content = emptyState('Sin coincidencias');
       else if (kind === 'competency') content = competencyCards(rows);
-      else content = isPhone() ? shelf(rows, open, groups?.label, kind === 'book') : table(kind, cols(), rows, open, 'Sin coincidencias', groups?.label);
+      else content = isPhone() ? shelf(rows, open, byState(rows), kind === 'book') : table(kind, cols(), rows, open, 'Sin coincidencias', byState(rows));
       body.replaceChildren(content);
       bar.replaceChildren(statTiles(tiles.map(([label, fn]) => [label, fn ? all.filter(fn).length : all.length]), s.tile, i => { s.tile = i; draw(); }));
     };
@@ -2933,7 +2934,8 @@ window.M = window.M || {};
 
   /* ── Conexiones ── */
   function connections(rec) {
-    const links = store.linksOf(rec.id);
+    // Las etapas se ven en el Plan; en la ficha de la biblioteca no
+    const links = store.linksOf(rec.id).filter(x => x.link.relation !== 'paso_de_ruta' || rec.kind === 'route');
     const openAdd = () => {
       const linked = new Set(links.map(x => x.other.id));
       const options = store.all('nodes').filter(n => n.id !== rec.id && !['route', 'insight', 'competency'].includes(n.kind) && !linked.has(n.id))
@@ -3035,11 +3037,11 @@ window.M = window.M || {};
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
           iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), iconBtn('x', 'Cerrar', close))),
       stateSwitch(rec),
-      tabs([['ficha', 'Ficha'], ...(work.length ? [['seguimiento', 'Seguimiento']] : []), ['conexiones', 'Conexiones · ' + store.linksOf(id).length], ['historico', 'Histórico']], tab, t => { tab = t; M.renderDrawer(); }),
+      tabs([['ficha', 'Ficha'], ...(work.length ? [['seguimiento', 'Seguimiento']] : []), ['conexiones', 'Conexiones · ' + store.linksOf(id).filter(x => x.link.relation !== 'paso_de_ruta' || rec.kind === 'route').length], ['historico', 'Histórico']], tab, t => { tab = t; M.renderDrawer(); }),
       h('div.drawer-body', content));
   }
 
-  Object.assign(M, { views: { ...(M.views || {}), listPage, todo: allPage }, drawer, cover, historyList, statsDialog });
+  Object.assign(M, { thumb, shelfLine, views: { ...(M.views || {}), listPage, todo: allPage }, drawer, cover, historyList, statsDialog });
 })(window.M);
 </script>
 <script>
@@ -3900,7 +3902,63 @@ window.M = window.M || {};
       .slice(0, limit).map(x => x.node);
   }
 
+  /* Buscador del teléfono: ocupa la pantalla y muestra lo que encuentra mientras se escribe */
+  const HIDDEN = ['author', 'route', 'insight', 'competency'];
+  /** Resalta lo escrito dentro del texto, sin que importen las tildes. */
+  function lit(text, words) {
+    const chars = [...text], plain = chars.map(c => c === ' ' ? ' ' : norm(c) || c);
+    if (!words.length || plain.some(c => c.length !== 1)) return text;
+    const hay = plain.join(''), on = new Array(chars.length).fill(false);
+    for (const w of words) for (let i = hay.indexOf(w); i >= 0; i = hay.indexOf(w, i + w.length)) on.fill(true, i, i + w.length);
+    const out = [];
+    for (let i = 0, j; i < chars.length; i = j) {
+      for (j = i + 1; j < chars.length && on[j] === on[i]; j++);
+      const part = chars.slice(i, j).join('');
+      out.push(on[i] ? h('mark', part) : part);
+    }
+    return out;
+  }
+  function finder(only) {
+    if (document.querySelector('dialog.finder')) return;
+    const all = store.all('nodes').filter(n => !HIDDEN.includes(n.kind));
+    let kind = all.some(n => n.kind === only) ? only : null;
+    const list = h('div.finder-list'), chips = h('div.finder-chips');
+    const input = h('input', { type: 'search', placeholder: 'Escribe lo que buscas…', 'aria-label': 'Buscar', enterkeyhint: 'search', autocomplete: 'off', oninput: () => draw() });
+    const dlg = h('dialog.finder', { 'aria-label': 'Buscar' },
+      h('div.finder-head', h('label', icon('search', 18), input), h('button.finder-close', { type: 'button', onclick: () => close() }, 'Cancelar')), chips, list);
+    const close = () => { dlg.close(); dlg.remove(); };
+    const item = (n, words) => {
+      const rec = store.record(n.id);
+      return h('button.shelf-item', { type: 'button', onclick: () => { close(); open(n.id); } }, M.thumb(rec),
+        h('span.shelf-text', h('b', lit(rec.title, words)), h('small', M.shelfLine(rec))));
+    };
+    const recent = () => {
+      const ids = [...store.all('sessions')].sort((a, b) => b.on_date.localeCompare(a.on_date)).map(x => x.node_id);
+      const newest = [...all].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).map(n => n.id);
+      return [...new Set([...ids, ...newest])].map(id => id && store.get('nodes', id)).filter(n => n && !HIDDEN.includes(n.kind) && (!kind || n.kind === kind)).slice(0, 8);
+    };
+    function draw() {
+      const q = input.value.trim(), words = norm(q).split(' ').filter(Boolean);
+      const found = q ? search(q, 200).filter(n => !HIDDEN.includes(n.kind)) : [];
+      const kinds = [...new Set(all.map(n => n.kind))];
+      chips.replaceChildren(...[null, ...kinds].map(k => {
+        const n = q ? found.filter(x => !k || x.kind === k).length : 0;
+        return h('button' + (k === kind ? '.on' : ''), { type: 'button', onclick: () => { kind = k; draw(); input.focus(); } }, k ? KINDS[k].many : 'Todo', q ? h('small', n) : null);
+      }));
+      const rows = q ? found.filter(n => !kind || n.kind === kind) : recent();
+      list.replaceChildren(...(rows.length
+        ? [h('h4', q ? rows.length + (rows.length === 1 ? ' resultado' : ' resultados') : 'Recientes'), ...rows.map(n => item(n, words))]
+        : [h('p', q ? 'Nada con «' + q + '»' + (kind && found.length ? ' en ' + KINDS[kind].many.toLowerCase() + '. Toca «Todo».' : '') : 'Escribe para buscar')]));
+    }
+    dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+    document.body.append(dlg);
+    dlg.showModal();
+    draw();
+    input.focus();
+  }
+
   function palette(only) {
+    if (matchMedia('(max-width:700px)').matches) return finder(only);
     if (document.querySelector('dialog.palette')) return;
     const fits = n => !only || n.kind === only;
     let results = [], at = 0;
@@ -4300,13 +4358,8 @@ window.M = window.M || {};
   const inLibrary = path => NAV[1][1].some(p => p[0] === path);
   const findLabel = path => inLibrary(path) ? 'Buscar en ' + ROUTES[path].label : path === 'cronograma' ? 'Buscar en tu plan' : 'Buscar';
   function find(path) {
-    const input = inLibrary(path) && document.querySelector('#main .tools input.filter');
-    if (!input) return M.palette(path === 'cronograma' ? 'course' : null);
-    // Se muestra y se enfoca en el mismo toque, para que el teléfono abra el teclado
-    input.classList.add('find');
-    input.onblur = () => input.classList.remove('find');
-    window.scrollTo({ top: 0 });
-    input.focus();
+    // Entra por la sección en la que estás; las etiquetas de arriba permiten ampliar
+    M.palette(path === 'cronograma' ? 'course' : inLibrary(path) ? NAV[1][1].find(p => p[0] === path)[2] : null);
   }
 
   /** Las secciones del grupo actual hacen de título de la página. */
