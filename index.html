@@ -1389,12 +1389,15 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 .link-row:has(.link-inline){display:flex}
 /* Seguir aprendiendo, computadora: libros y cursos con la misma tarjeta */
 @media (min-width:701px){
-  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .shelf-row>li.nf-card{height:176px;min-height:0;align-self:flex-start}
-  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .shelf-row>li.nf-card.web{width:360px;max-width:360px;flex:0 0 360px;padding:14px 16px 14px 184px;gap:4px}
-  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.web-art{position:absolute;left:0;top:0;bottom:0;width:168px;overflow:hidden;display:grid;place-items:center}
-  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.web-art>img.web-glow{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(20px) saturate(1.25) brightness(.7);transform:scale(1.5)}
-  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.web-art>img.web{position:relative;z-index:1;width:152px;height:auto;aspect-ratio:1200/630;border-radius:8px;box-shadow:0 8px 16px -6px rgb(0 0 0 / .6)}
-  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>a,:root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.nf-foot{padding:0}
+  :root:root .page.nf .flix-row:is([aria-label='Seguir aprendiendo'],[aria-label='Por empezar']) .shelf-row>li.nf-card{height:176px;min-height:0;align-self:flex-start}
+  :root:root .page.nf .flix-row:is([aria-label='Seguir aprendiendo'],[aria-label='Por empezar']) .shelf-row>li.nf-card.web{width:360px;max-width:360px;flex:0 0 360px;padding:14px 16px 14px 184px;gap:4px}
+  :root:root .page.nf .flix-row:is([aria-label='Seguir aprendiendo'],[aria-label='Por empezar']) .nf-card.web>.web-art{position:absolute;left:0;top:0;bottom:0;width:168px;overflow:hidden;display:grid;place-items:center}
+  :root:root .page.nf .flix-row:is([aria-label='Seguir aprendiendo'],[aria-label='Por empezar']) .nf-card.web>.web-art>img.web-glow{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(20px) saturate(1.25) brightness(.7);transform:scale(1.5)}
+  :root:root .page.nf .flix-row:is([aria-label='Seguir aprendiendo'],[aria-label='Por empezar']) .nf-card.web>.web-art>img.web{position:relative;z-index:1;width:152px;height:auto;aspect-ratio:1200/630;border-radius:8px;box-shadow:0 8px 16px -6px rgb(0 0 0 / .6)}
+  :root:root .page.nf .flix-row:is([aria-label='Seguir aprendiendo'],[aria-label='Por empezar']) .nf-card.web>a,:root:root .page.nf .flix-row:is([aria-label='Seguir aprendiendo'],[aria-label='Por empezar']) .nf-card.web>.nf-foot{padding:0}
+  :root:root .page.nf .flix-row:is([aria-label='Seguir aprendiendo'],[aria-label='Por empezar']) .shelf-row>li.nf-card{width:360px;max-width:360px;flex:0 0 360px}
+  :root:root .page.nf .flix-row:is([aria-label='Seguir aprendiendo'],[aria-label='Por empezar']) .shelf-row>li.nf-card.pic.site{padding-left:184px}
+  :root:root .page.nf .flix-row:is([aria-label='Seguir aprendiendo'],[aria-label='Por empezar']) .nf-card.pic.site>.nf-pic{width:168px}
 }
 /* Seguir aprendiendo, teléfono: el curso es un cartel como el del libro, con su portada sobre su color */
 @media (max-width:700px){
@@ -1411,6 +1414,27 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   :root:root .drawer>header .drawer-logo{background:rgba(255,255,255,.14);box-shadow:none}
   :root:root .drawer>header .drawer-logo .site-ic{background:transparent;padding:10px;border-radius:16px;color:#FBF6EC}
   :root:root .drawer>header .site-row .site-ic{background:transparent}
+}
+/* Biblioteca, computadora: todas las tarjetas del mismo tamaño y alineadas; los libros siguen en su estante */
+@media (min-width:701px){
+  #main .shelf:not(.covers){grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:16px;align-items:stretch}
+  #main .shelf:not(.covers)>.shelf-item{flex-direction:column;align-items:stretch;align-self:stretch;gap:0;padding:0;min-height:0;overflow:hidden;position:relative}
+  #main .shelf:not(.covers)>.shelf-item>:is(.tile,.cover){flex:none;width:100%;height:auto;aspect-ratio:1200/630;margin:0;border-radius:0;box-shadow:none}
+  #main .shelf:not(.covers)>.shelf-item>.tile.mark:not(.pic){display:grid;place-items:center;align-content:center}
+  #main .shelf:not(.covers)>.shelf-item>.tile.mark:not(.pic)>.site-ic{width:64px;height:64px;border-radius:14px}
+  #main .shelf:not(.covers)>.shelf-item>.cover{display:grid;place-items:center;overflow:hidden}
+  #main .shelf:not(.covers)>.shelf-item>.cover{position:relative}
+  #main .shelf:not(.covers)>.shelf-item>.cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:8px 0;box-sizing:border-box}
+  #main .shelf:not(.covers)>.shelf-item>.tile.mark:not(.pic):has(.site-ic.letter){background:color-mix(in srgb,var(--ink) 6%,var(--surface));box-shadow:none}
+  #main .shelf:not(.covers)>.shelf-item>.tile.mark:not(.pic)>.site-ic.letter{background:transparent}
+  #main .shelf:not(.covers)>.shelf-item>.shelf-text{flex:1;margin:0;padding:11px 14px 6px}
+  #main .shelf:not(.covers) .shelf-text>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2.5em;line-height:1.25}
+  #main .shelf:not(.covers) .shelf-text>small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #main .shelf:not(.covers)>.shelf-item>.badge{align-self:flex-start;margin:auto 14px 12px}
+  /* Los cursos van numerados en su orden */
+  #main .shelf.numbered{counter-reset:curso}
+  #main .shelf.numbered>.shelf-item{counter-increment:curso}
+  #main .shelf.numbered>.shelf-item::after{content:counter(curso);position:absolute;top:8px;left:8px;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;display:grid;place-items:center;border-radius:13px;background:rgb(20 18 16 / .78);color:#fff;font:700 12px/1 var(--sans,inherit);box-shadow:0 0 0 1px rgb(255 255 255 / .35)}
 }
 </style>
 </head>
@@ -3456,7 +3480,7 @@ window.M = window.M || {};
     return box;
   }
   function shelf(rows, open, group, covers) {
-    const box = h('div.shelf' + (covers ? '.covers' : ''));
+    const box = h('div.shelf' + (covers ? '.covers' : rows.every(r => r.kind === 'course') ? '.numbered' : ''));
     let last = null;
     for (const r of rows) {
       const state = STATES[stateOf(r)], g = group?.(r);
