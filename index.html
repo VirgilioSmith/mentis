@@ -1371,7 +1371,7 @@ window.M = window.M || {};
     competencies: { area: {}, level: { r: true, n: [1, 5] }, target_level: { n: [1, 5] }, description: {} },
     competency_levels: { competency_id: nodeFk, level: { r: true, n: [1, 5] }, on_date: { r: true, d: 1 }, evidence: {} },
     routes: { description: {}, starts_on: { d: 1 }, ends_on: { d: 1 } },
-    documents: { cover_path: {}, doc_type: { r: true, e: E.docType }, study_status: { e: E.studyStatus }, progress: { n: [0, 100] }, issuer: {}, dated_on: { d: 1 }, review_on: { d: 1 }, url: { url: 1 }, document_path: {}, notes: {} },
+    documents: { cover_path: {}, plan_from: { d: 1 }, plan_to: { d: 1 }, plan_time: {}, plan_minutes: { n: [1, 1440] }, doc_type: { r: true, e: E.docType }, study_status: { e: E.studyStatus }, progress: { n: [0, 100] }, issuer: {}, dated_on: { d: 1 }, review_on: { d: 1 }, url: { url: 1 }, document_path: {}, notes: {} },
     cases: { cover_path: {}, subject: { r: true, e: E.caseSubject }, outcome: { r: true, e: E.caseOutcome }, study_status: { e: E.studyStatus }, industry: {}, period: {}, story: {}, decisions: {}, causes: {}, lessons: {}, application: {}, url: { url: 1 } },
     doc_updates: { document_id: nodeFk, on_date: { r: true, d: 1 }, learned: { r: true } },
     links: { source_id: nodeFk, target_id: nodeFk, relation: { r: true, e: E.relation }, note: {}, position: { n: [0, 100000] } },
@@ -2336,8 +2336,11 @@ window.M = window.M || {};
       h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': String(k === kind), onclick: () => k !== kind && to(k) }, KINDS[k].one)))));
   }
 
-  const MOVABLE = ['course', 'document', 'book'];
-  const STATE_OF = { course: ['pendiente', 'en_curso', 'completado'], document: ['pendiente', 'aprendiendo', 'aprendido'], book: ['pendiente', 'leyendo', 'terminado'] };
+  const MOVABLE = ['course', 'document', 'book', 'certification', 'research', 'case'];
+  // Pendiente, en marcha, terminado; la investigación no lleva estado
+  const STATE_OF = { course: ['pendiente', 'en_curso', 'completado'], document: ['pendiente', 'aprendiendo', 'aprendido'], book: ['pendiente', 'leyendo', 'terminado'],
+    certification: ['en_proceso', 'en_proceso', 'obtenida'], case: ['pendiente', 'aprendiendo', 'aprendido'], research: [] };
+  const HAS_PLAN = ['course', 'document'];
 
   /** La ficha es la misma (título, clasificación, sesiones, conexiones); cambia lo propio de cada tipo. */
   function moveKind(rec, kind, done, unsaved) {
@@ -2345,23 +2348,29 @@ window.M = window.M || {};
     const lessons = rec.kind === 'course' ? lessonsOf(rec.id) : [];
     const lost = [
       unsaved && 'Lo que escribiste sin guardar se descarta.',
-      rec.kind === 'course' && rec.plan_time && 'Sale de tu horario.',
+      rec.plan_time && !HAS_PLAN.includes(kind) && 'Sale de tu horario.',
       lessons.length && 'Su lista de cursos (' + lessons.length + ') se borra y no vuelve.',
       (lessons.length ? 'Lo demás se recupera' : 'Sus datos se recuperan') + ' si lo devuelves a ' + KINDS[rec.kind].one + '.'
     ].filter(Boolean).join(' ');
     confirmBox('Pasar a ' + KINDS[kind].one, '«' + rec.title + '» pasará de ' + KINDS[rec.kind].one + ' a ' + KINDS[kind].one + '. ' + lost, 'Pasar', () => {
-      const status = rec.kind === 'document' ? rec.study_status : rec.status;
+      const status = rec.kind === 'document' || rec.kind === 'case' ? rec.study_status : rec.status;
       const step = Math.max(0, STATE_OF[rec.kind].indexOf(status));
-      // Si ya fue de ese tipo, se recuperan sus datos de entonces
+      const fields = M.TABLES[to];
+      // Si ya fue de ese tipo, se recuperan sus datos de entonces; encima va lo que tiene hoy y el nuevo tipo admite
       const before = [...store.all('history')].reverse().find(e => e.table_name === to && e.row_id === rec.id && e.op === 'DELETE')?.before || {};
       const row = { ...before, id: rec.id, cover_path: rec.cover_path || null };
-      if (to === 'documents') Object.assign(row, { doc_type: before.doc_type || 'manual', study_status: STATE_OF.document[step], progress: rec.progress || 0, issuer: rec.institution || rec.platform || before.issuer || null, url: rec.url || rec.cover_url || null, notes: rec.notes || before.notes || null });
-      else {
-        Object.assign(row, { status: STATE_OF[kind][step] });
-        if (step === 2) row.finished_on = rec.finished_on || before.finished_on || today();
-        else row.finished_on = null;
-        if (kind === 'course') Object.assign(row, { institution: rec.issuer || before.institution || null, url: rec.url || before.url || null, notes: rec.notes || before.notes || null, progress: step === 2 ? 100 : rec.progress || before.progress || 0 });
-      }
+      for (const k of Object.keys(fields)) if (k !== 'status' && k !== 'study_status' && rec[k] != null && rec[k] !== '') row[k] = rec[k];
+      const by = rec.issuer || rec.institution || rec.platform || rec.source || null, link = rec.url || rec.verify_url || rec.cover_url || null;
+      const put = (k, v) => { if (k in fields && v != null && v !== '' && (row[k] == null || row[k] === '')) row[k] = v; };
+      put('issuer', by); put('institution', by); put('source', by); put('url', link); put('verify_url', link);
+      put('notes', rec.summary); put('summary', rec.notes);
+      const end = rec.finished_on || rec.issued_on || before.finished_on || before.issued_on || today();
+      if (kind === 'document') Object.assign(row, { doc_type: row.doc_type || 'manual', study_status: STATE_OF.document[step], progress: rec.progress || 0 });
+      if (kind === 'course' || kind === 'book') Object.assign(row, { status: STATE_OF[kind][step], finished_on: step === 2 ? end : null });
+      if (kind === 'course') row.progress = step === 2 ? 100 : rec.progress || before.progress || 0;
+      if (kind === 'certification') Object.assign(row, { status: STATE_OF.certification[step], issued_on: step === 2 ? end : row.issued_on || null });
+      if (kind === 'research') row.conserved_on = row.conserved_on || today();
+      if (kind === 'case') Object.assign(row, { subject: row.subject || 'empresa', outcome: row.outcome || 'exito', study_status: STATE_OF.case[step] });
       if (row.started_on && row.finished_on && row.finished_on < row.started_on) row.started_on = row.finished_on;
       const node = store.all('nodes').find(n => n.id === rec.id);
       if (!attempt(() => store.apply([...lessons.map(l => del('lessons', l.id)), del(from, rec.id), upd('nodes', { id: node.id, kind }), add(to, row)]), 'Ahora está en ' + KINDS[kind].many)) return;
@@ -2837,7 +2846,11 @@ window.M = window.M || {};
         { k: 'issuer', label: 'Origen o emisor' },
         { k: 'document', label: 'Archivo (PDF o imagen)', type: 'file', accept: 'application/pdf,image/png,image/jpeg,image/webp', store: 'document_path', wide: true },
         { k: 'url', label: 'Enlace', type: 'url', wide: true },
-        { k: 'notes', label: 'Notas', type: 'textarea' }
+        { k: 'notes', label: 'Notas', type: 'textarea' },
+        { k: 'plan_time', label: 'Horario diario: hora', type: 'time', more: true },
+        { k: 'plan_minutes', label: 'Minutos al día', type: 'number', min: 1, max: 1440, more: true },
+        { k: 'plan_from', label: 'En horario desde', type: 'date', more: true },
+        { k: 'plan_to', label: 'Hasta', type: 'date', more: true }
       ],
       actions: rec => [btn('Actualizar', () => logUpdate(rec.id))],
       summary: rec => [facts([['Tipo', E.docType[rec.doc_type]], ['Estudio', E.studyStatus[rec.study_status]], ['Avance', rec.progress != null && progress(rec.progress / 100)], ['Estado', badge(...M.DOC_STATUS[M.docState(rec)])], ['Próxima revisión', rec.review_on && fdate(rec.review_on)], ['Origen', rec.issuer], ['Fecha', rec.dated_on && fdate(rec.dated_on)], ['Archivo', fileLink(rec.document_path, 'Descargar')], ['Enlace', extLink(rec.url)]]), prose('Notas', rec.notes)],
@@ -3123,7 +3136,7 @@ window.M = window.M || {};
   const isPhone = () => matchMedia('(max-width:700px)').matches;
   const short = d => fdate(d).replace(/ \d{4}$/, '');
   function shelfLine(r) {
-    const real = r.kind === 'course' && r.status !== 'completado' && r.plan_time ? M.planDates().get(r.id) : null;
+    const real = r.plan_time && r.status !== 'completado' && r.study_status !== 'aprendido' ? M.planDates().get(r.id) : null;
     const done = stateOf(r) === 'hecho' && (r.finished_on || r.obtained_on);
     if (done) return 'Terminado ' + fdate(done) + (byWho(r) ? ' · ' + byWho(r) : '');
     return real ? short(real.from) + ' → ' + short(real.to) : byWho(r) || KINDS[r.kind].one;
@@ -3132,7 +3145,7 @@ window.M = window.M || {};
   const slotTone = t => Number(t.slice(0, 2)) < 9 ? 0 : Number(t.slice(0, 2)) < 12 ? 1 : Number(t.slice(0, 2)) < 18 ? 2 : Number(t.slice(0, 2)) < 20 ? 3 : 4;
   const nameTone = title => [...title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5;
   function thumb(r, covers) {
-    if (!covers && r.kind === 'course' && r.plan_time && r.status !== 'completado')
+    if (!covers && r.plan_time && r.status !== 'completado' && r.study_status !== 'aprendido')
       return h('span.tile.k' + slotTone(r.plan_time), h('b', r.plan_time.slice(0, 2)), h('small', ':' + r.plan_time.slice(3)));
     const box = cover(r);
     box.classList.add('k' + nameTone(r.title));
@@ -3723,6 +3736,9 @@ window.M = window.M || {};
 
   /** Semana en siete columnas: horario fijo y actividades, en orden de hora. */
   /* Horario diario de los cursos: uno por franja, con todos los que la comparten */
+  // En el horario van los cursos y las lecturas (documentos) que tengan hora
+  const timed = () => [...store.records('course'), ...store.records('document')];
+  const over = x => x.status === 'completado' || x.study_status === 'aprendido';
   /* El cronograma no se toca: cada día se puede marcar hasta el siguiente. Si no, ese día se suma al final
      del curso y corre los que van después a esa misma hora. Se calcula siempre; no cambia lo guardado. */
   function planDates() {
@@ -3731,13 +3747,13 @@ window.M = window.M || {};
     const out = new Map(), before = [];
     const start = c => { const [h, m] = c.plan_time.split(':').map(Number); return h * 60 + m; };
     const clash = (a, b) => start(a) < start(b) + (b.plan_minutes || 60) && start(b) < start(a) + (a.plan_minutes || 60);
-    const list = store.records('course').filter(c => c.plan_time && c.plan_from && c.plan_to).sort((a, b) => a.plan_from.localeCompare(b.plan_from));
+    const list = timed().filter(c => c.plan_time && c.plan_from && c.plan_to).sort((a, b) => a.plan_from.localeCompare(b.plan_from));
     for (const c of list) {
       // Hereda el atraso de los cursos anteriores que comparten sus horas
       const moved = Math.max(0, ...before.filter(p => p.c.plan_to < c.plan_from && clash(p.c, c)).map(p => p.late));
       const from = addDays(c.plan_from, moved);
       let to = addDays(c.plan_to, moved), missed = 0;
-      if (c.status !== 'completado') {
+      if (!over(c)) {
         for (let d = from, left = days(c.plan_from, c.plan_to) + 1, n = 0; left > 0 && n < 2000; d = addDays(d, 1), n++) {
           if (d < limit && !marked.has(c.id + '|' + d)) missed++; else left--;
           to = d;
@@ -3757,9 +3773,9 @@ window.M = window.M || {};
 
   function planOn(date) {
     const slots = new Map(), dates = planDates();
-    for (const c of store.records('course')) {
+    for (const c of timed()) {
       const real = dates.get(c.id), from = real ? real.from : c.plan_from, to = real ? real.to : c.plan_to;
-      if (c.status === 'completado' || !c.plan_time || !from || from > date || (to && to < date)) continue;
+      if (over(c) || !c.plan_time || !from || from > date || (to && to < date)) continue;
       const key = c.plan_time + '|' + (c.plan_minutes || 60);
       if (!slots.has(key)) slots.set(key, { start_time: c.plan_time, minutes: c.plan_minutes || 60, courses: [] });
       slots.get(key).courses.push(c);
@@ -3777,6 +3793,7 @@ window.M = window.M || {};
     if (list.length && !mine.length) { M.ui.toast('Ese día tiene una sesión registrada a mano: bórrala desde la ficha del curso'); return M.render(); }
     const ops = mine.length ? mine.map(s => del('sessions', s.id)) : [add('sessions', { node_id: c.id, on_date: date, minutes, note: 'Horario' })];
     if (!mine.length && c.status === 'pendiente') ops.push(upd('courses', { id: c.id, status: 'en_curso', started_on: c.started_on || date }));
+    if (!mine.length && c.kind === 'document' && (c.study_status || 'pendiente') === 'pendiente') ops.push(upd('documents', { id: c.id, study_status: 'aprendiendo' }));
     const rest = planOn(date).flatMap(x => x.courses).filter(x => x.id !== c.id && !studiedOn(x.id, date).length).length;
     if (!mine.length) { justMarked = c.id + '|' + date; setTimeout(() => { justMarked = null; }, 600); navigator.vibrate?.(rest ? 12 : [14, 60, 24]); }
     attempt(() => store.apply(ops), mine.length ? 'Marca quitada' : rest ? 'Hecho' : 'Día completo ✓');
@@ -3791,7 +3808,7 @@ window.M = window.M || {};
     const done = studiedOn(c.id, date).length > 0, share = Math.max(1, Math.round(x.minutes / x.courses.length));
     return h('div.plan-row' + (done ? '.done' : '') + (justMarked === c.id + '|' + date ? '.pop' : ''),
       h('input', { type: 'checkbox', checked: done, disabled: date > today() || date < addDays(today(), -1), title: date > today() ? 'Se marca cuando llegue el día' : date < addDays(today(), -1) ? (done ? 'Hecho' : 'Pasó el plazo: el día se sumó al final') : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
-      h('div', h('a.plan-course', { href: '#/cursos/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit('cursos', { kind: 'course', id: c.id }); } }, c.title),
+      h('div', h('a.plan-course', { href: '#/' + KINDS[c.kind].route + '/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit(KINDS[c.kind].route, { kind: c.kind, id: c.id }); } }, c.title),
         c.url ? h('a.plan-where', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, (c.platform || c.institution || 'Abrir curso') + ' ↗')
           : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null,
         nextPart(c.id)));
@@ -3913,8 +3930,8 @@ window.M = window.M || {};
       while (weekday(first) !== x.weekday) first = addDays(first, 1);
       push(x.id, x.title, first, x.start_time, x.minutes, true);
     }
-    for (const c of store.records('course')) {
-      if (c.status === 'completado' || !c.plan_time || !c.plan_from) continue;
+    for (const c of timed()) {
+      if (over(c) || !c.plan_time || !c.plan_from) continue;
       const real = dates.get(c.id), from = real ? real.from : c.plan_from;
       const count = real ? Math.round((Date.parse(real.to) - Date.parse(from)) / 864e5) + 1 : 0;
       push('plan-' + c.id, c.title, from, c.plan_time, c.plan_minutes, false, count, !c.plan_to);
