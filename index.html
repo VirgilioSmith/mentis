@@ -1325,6 +1325,27 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 }
 .drawer-web{display:block;width:100%;height:180px;flex:none;object-fit:cover}
 @media (max-width:700px){.drawer-web{height:150px}}
+/* La portada en la biblioteca */
+:is(.shelf,.finder) .tile.mark.pic{position:relative;width:104px}
+:is(.shelf,.finder) .tile.mark.pic>img.tile-web{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+:is(.shelf,.finder) .tile.mark.pic>.site-ic{position:absolute;left:5px;bottom:5px;width:24px;height:24px;padding:2px;border-radius:7px;box-shadow:0 2px 6px rgb(0 0 0 / .3)}
+:is(.shelf,.finder) .tile.mark.pic>.site-ic.letter{font-size:12px}
+:is(.shelf,.finder) .tile.mark.pic>svg{display:none}
+.pal-thumb .tile.mark.pic{width:100%}
+/* Inicio: todo se puede tocar y responde al pasar el mouse */
+.bb-stage.tap,.nf-card{cursor:pointer}
+@media (hover:hover){
+  .bb-stage.web>img.web,.nf-card.web>img.web{transition:transform .5s cubic-bezier(.2,.7,.2,1),filter .3s}
+  .bb-stage.tap.web:hover>img.web,.nf-card.web:hover>img.web{transform:scale(1.05);filter:brightness(1.18)}
+  .bb-stage.tap:hover h2{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+}
+/* En la computadora la cartelera tiene sitio para que la portada se vea */
+@media (min-width:701px) and (min-height:600px){
+  :root:root .billboard{flex-basis:clamp(270px,40vh,420px)}
+  :root:root .billboard .bb-text{gap:9px;padding-bottom:28px}
+  :root:root .billboard .bb-text h2{font-size:clamp(30px,3vw,46px);-webkit-line-clamp:2}
+  :root:root .billboard .bb-main,:root:root .billboard .bb-alt{height:40px;padding:0 24px}
+}
 </style>
 </head>
 <body>
@@ -3338,8 +3359,16 @@ window.M = window.M || {};
   function thumb(r, covers) {
     if (r.kind !== 'book' && !r.cover_path) {
       const time = r.plan_time && r.status !== 'completado' && r.study_status !== 'aprendido' ? r.plan_time : null;
-      return h('span.tile.mark.k' + (time ? slotTone(time) : nameTone(r.title)),
+      const tile = h('span.tile.mark.k' + (time ? slotTone(time) : nameTone(r.title)),
         siteIcon(r) || icon(KINDS[r.kind].icon, 34));
+      const web = M.portada?.(r);
+      if (web) {
+        const img = h('img.tile-web', { src: web, alt: '', referrerpolicy: 'no-referrer', loading: 'lazy' });
+        img.addEventListener('error', () => { tile.classList.remove('pic'); img.remove(); });
+        tile.classList.add('pic');
+        tile.prepend(img);
+      }
+      return tile;
     }
     const box = cover(r);
     box.classList.add('k' + nameTone(r.title));
@@ -3719,11 +3748,6 @@ window.M = window.M || {};
     : i.tracked && h('button.' + cls, { type: 'button', 'aria-label': 'Registrar sesión de ' + i.rec.title, onclick: () => M.logSession(i.rec.id) }, icon('plus', 15), 'Sesión');
   const watch = ratio => ratio == null ? null : h('i.watch', h('i', { style: 'width:' + Math.round(100 * Math.min(1, ratio)) + '%' }));
   const phone = () => matchMedia('(max-width:700px)').matches;
-  const fill = i => e => {
-    if (!phone() || !(i.review || i.tracked)) return;
-    e.preventDefault();
-    if (i.review) M.logUpdate(i.rec.id); else M.logSession(i.rec.id);
-  };
   /** La tarjeta de siempre: color del tema, qué falta, avance y su acción. */
   /** La portada que publica la página; si no carga, la tarjeta vuelve a su aspecto normal. */
   const webImage = src => {
@@ -3737,7 +3761,7 @@ window.M = window.M || {};
   function card({ rec, line, note, warn, ratio, button, flag, tap }) {
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
     const pic = rec.cover_path || rec.cover_url || rec.isbn, web = M.portada?.(rec), site = !pic && !web && rec.kind !== 'book' && M.siteOf(rec);
-    return h('li.nf-card.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + tone(rec.topic_id) + (pic ? '.pic' : web ? '.web' : site ? '.pic.site' : ''),
+    const node = h('li.nf-card.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + tone(rec.topic_id) + (pic ? '.pic' : web ? '.web' : site ? '.pic.site' : ''),
       web ? webImage(web) : null, web ? h('span.web-shade') : null,
       pic ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)) : site ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.siteIcon(rec)) : null,
       h('a', { href: link(rec), onclick: tap },
@@ -3748,8 +3772,10 @@ window.M = window.M || {};
       (ratio != null || button) && h('div.nf-foot',
         ratio == null ? h('span.grow') : [watch(ratio), h('em', Math.round(100 * Math.min(1, ratio)) + '%')],
         button));
+    node.addEventListener('click', e => { if (!e.target.closest('a,button')) node.querySelector(':scope>a').click(); });
+    return node;
   }
-  const fromItem = i => card({ tap: fill(i), rec: i.rec, line: i.text || i.pending !== '—' ? detail(i) : null, note: idleText(i), warn: i.idle > STALE_DAYS, ratio: i.ratio,
+  const fromItem = i => card({ rec: i.rec, line: i.text || i.pending !== '—' ? detail(i) : null, note: idleText(i), warn: i.idle > STALE_DAYS, ratio: i.ratio,
     button: i.review ? h('button.nf-btn', { type: 'button', onclick: () => M.logUpdate(i.rec.id) }, 'Actualizar')
       : i.tracked && h('button.nf-add', { type: 'button', title: 'Registrar sesión', 'aria-label': 'Registrar sesión de ' + i.rec.title, onclick: () => M.logSession(i.rec.id) }, icon('plus', 16)) });
 
@@ -3817,6 +3843,8 @@ window.M = window.M || {};
       stage.classList.remove('washed');
       const web = rec && M.portada?.(rec);
       if (web) stage.classList.add('web');
+      stage.classList.toggle('tap', !!rec);
+      stage.onclick = rec ? e => { if (!e.target.closest('a,button')) location.hash = link(rec); } : null;
       stage.replaceChildren(...(web ? [webImage(web), h('span.web-shade')] : []), ...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', { 'aria-hidden': 'true' }, M.cover(rec)) : null, h('div.bb-text',
         h('span.bb-emblem', { 'aria-hidden': 'true' }, (rec.kind !== 'book' && M.siteIcon(rec)) || icon(KINDS[rec.kind].icon, 84)),
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
@@ -3824,7 +3852,7 @@ window.M = window.M || {};
         M.siteOf(rec) ? h('p.site-row', M.siteIcon(rec), M.siteOf(rec).name) : null,
         h('p', [byOf(rec), todayAt(rec), i.text || i.pending !== '—' ? detail(i) : null, idleText(i)].filter(Boolean).join(' · ')),
         i.ratio == null ? null : h('div.bb-progress' + (i.ratio ? '' : '.zero'), watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
-        h('div.bb-actions', h('a.bb-main', { href: link(rec), onclick: fill(i) }, '▶  Continuar'), action(i, 'bb-alt')))]
+        h('div.bb-actions', h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')))]
         : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Añade un libro o un curso, o cambia uno pendiente a en proceso, y aparecerá aquí.'), h('div.bb-actions',
           h('button.bb-main', { type: 'button', onclick: () => M.editRecord('book', null) }, '+  Libro'),
           h('button.bb-alt', { type: 'button', onclick: () => M.editRecord('course', null) }, '+  Curso')))]).filter(Boolean));
@@ -4996,6 +5024,7 @@ window.M = window.M || {};
   const done = async () => {
     state.asked = false;
     const pending = read()?.dirty;
+    for (const kind of ['course', 'certification', 'research', 'case', 'document']) for (const rec of store.records(kind)) M.portada(rec);
     say(pending ? 'Hay cambios por guardar.' : 'Guardado en tu cuenta.');
     if (pending) return;
     // Ya está en la cuenta: se trae a la memoria lo que hubiera en archivos antiguos y se limpia el navegador
@@ -5027,15 +5056,17 @@ window.M = window.M || {};
     if (fetching || !wanted.size) return;
     fetching = true;
     let found = false;
-    for (const url of wanted) {
-      wanted.delete(url);
+    const batch = [...wanted];
+    wanted.clear();
+    await Promise.all(batch.map(async url => {
       try {
         const { image } = await (await authed('/functions/v1/mentis-portada', { method: 'POST', body: { url } })).json();
         if (image) { covers[url] = image; found = true; }
       } catch (e) { if (e.offline) asked.delete(url); }
-    }
+    }));
     fetching = false;
     if (found) { touch(); if (!document.querySelector('dialog') && !document.getElementById('gate')) M.render(); }
+    if (wanted.size) fetchCovers();
   }
 
   function touch() {
