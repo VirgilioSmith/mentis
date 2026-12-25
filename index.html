@@ -92,8 +92,6 @@ textarea{height:auto;resize:vertical}
 .pick-stars{display:flex;gap:2px}
 .pick-stars button{border:0;background:none;padding:0 3px;font-size:24px;line-height:32px;color:var(--line);cursor:pointer}
 .pick-stars button.on{color:#e0a100}
-.pick-chips{display:flex;flex-wrap:wrap;gap:6px}
-.pick-chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:12px;cursor:pointer}
 .tools select{width:auto;max-width:220px;min-width:120px;flex:none}
 /* Si las pestañas y los filtros no caben en una línea, los filtros bajan a la siguiente */
 .page-head:has(.sections a:nth-child(6)){flex-wrap:wrap;height:auto;min-height:58px;row-gap:6px}
@@ -812,6 +810,13 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .modal.side .modal-body{flex:1;padding:18px 20px}
 }
 .foda{margin-top:16px}
+.combo-list{display:flex;flex-direction:column;max-height:176px;overflow-y:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:4px}
+.combo-list[hidden]{display:none}
+.combo-list button{flex:none;min-height:40px;padding:8px 12px;text-align:left;border:0;border-radius:10px;background:none;color:var(--ink);font-size:13.5px;cursor:pointer}
+.combo-list button:hover{background:var(--bg)}
+.kind-pick .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--bg)}
+.kind-pick .seg button{height:38px;border:0;border-radius:11px;background:none;color:var(--ink-2);font-weight:700;font-size:12.5px;cursor:pointer}
+.kind-pick .seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .add-kinds .btn{flex-direction:column;justify-content:center;gap:10px;height:108px;border:0;border-radius:20px;background:var(--bg);font-size:13.5px;font-weight:700}
 .add-kinds .btn svg{width:46px;height:46px;padding:11px;border-radius:999px;background:var(--p0);color:var(--c0)}
@@ -927,8 +932,6 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   .billboard .bb-chip{height:auto;min-height:42px;line-height:1.35;padding-block:12px;white-space:normal;border-radius:14px}
   .billboard .bb-chip .cut{display:none}
   .billboard .bb-chip .full{display:inline}
-  .pick-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-  .pick-chips button{flex:none;padding:7px 13px}
   .goals{grid-template-columns:1fr}
   .page .settings{grid-template-columns:1fr}
   /* Ficha y formularios a pantalla completa */
@@ -1840,12 +1843,29 @@ window.M = window.M || {};
         const paint = () => stars.forEach((b, i) => { b.classList.toggle('on', i < Number(input.value)); b.setAttribute('aria-pressed', String(i + 1 === Number(input.value))); });
         paint();
         extra = h('span.pick-stars', stars);
-      } else if (f.chips?.length) extra = h('span.pick-chips', f.chips.map(x => h('button', { type: 'button', onclick: () => set(x) }, x)));
-      const label = h(f.type === 'stars' || f.chips ? 'div.field' : 'label.field' + (f.wide || f.type === 'textarea' ? '.wide' : ''), f.type === 'stars' || f.chips ? {} : { for: input.id },
+      } else if (f.combo) {
+        const plain = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const list = h('span.combo-list', { hidden: true });
+        const show = q => {
+          const hits = f.combo.filter(x => plain(x).includes(plain(q.trim())));
+          list.replaceChildren(...hits.map(x => h('button', { type: 'button', onclick: () => { set(x); list.hidden = true; } }, x)));
+          list.hidden = !hits.length;
+        };
+        // al tocar se ve todo; al escribir, solo lo que coincide
+        input.setAttribute('autocomplete', 'off');
+        input.addEventListener('click', () => show(''));
+        input.addEventListener('input', e => { if (e.isTrusted) show(input.value); });
+        input.addEventListener('keydown', e => { if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); e.stopPropagation(); list.hidden = true; } });
+        // sin esto, tocar una opción quitaría el foco y cerraría la lista antes del clic
+        list.addEventListener('mousedown', e => e.preventDefault());
+        input.addEventListener('blur', () => { list.hidden = true; });
+        extra = list;
+      }
+      const label = h(f.type === 'stars' || f.combo ? 'div.field' : 'label.field' + (f.wide || f.type === 'textarea' ? '.wide' : ''), f.type === 'stars' || f.combo ? {} : { for: input.id },
         h('span', f.label, f.req && h('b', ' *')), input, extra,
         f.list && h('datalist', { id: 'dl-' + f.k }, f.list.map(x => h('option', { value: x }))),
         f.hint && h('small', f.hint));
-      if (f.wide && (f.type === 'stars' || f.chips)) label.classList.add('wide');
+      if (f.wide && (f.type === 'stars' || f.combo)) label.classList.add('wide');
       if (f.when) conditional.push([label, f.when]);
       if (f.more && !more) el.append(more = h('details.more.wide', h('summary', 'Más detalles'), h('div.form')));
       (f.more ? more.lastElementChild : el).append(label);
@@ -2161,17 +2181,17 @@ window.M = window.M || {};
     const specFields = () => [...spec.fields(rec), ...(['course', 'document', 'certification', 'research', 'case'].includes(kind)
       ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path', more: true }] : [])];
     const pathOf = tid => store.topicPath(tid).map(x => x.name).join(' › ');
-    const values = { ...rec, contents: kind === 'course' && id ? lessonsOf(id).map(l => l.title).join('\n') : '', is_path: kind === 'course' && !!id && lessonsOf(id).length > 0, tags: (rec.tags || []).join(', '), authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
+    const values = { ...rec, contents: kind === 'course' && id ? lessonsOf(id).map(l => l.title).join('\n') : '', is_path: kind === 'course' && !!id && lessonsOf(id).length > 0, authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
     const fields = [
       { k: 'title', label: kind === 'insight' ? 'Enseñanza en una frase' : kind === 'course' || kind === 'competency' || kind === 'route' || kind === 'author' || kind === 'case' ? 'Nombre' : 'Título', req: true, wide: true },
       ...(spec.authors ? [{ k: 'authors', label: 'Autores', hint: 'Separa varios con punto y coma', list: store.records('author').map(a => a.title) }] : []),
       ...(kind === 'author' ? [] : [{ k: 'topic', label: 'Clasificación', wide: true, placeholder: 'Ej. Salud, o Salud › Sueño',
-        list: topicOptions().map(o => o[1]), chips: store.all('taxonomy').filter(t => t.level === 1).map(t => t.name).sort((a, b) => a.localeCompare(b, 'es')),
-        hint: 'Elige una o escribe una nueva: se crea al guardar. Con › creas una subárea' }]),
+        combo: topicOptions().map(o => o[1]), hint: 'Toca para ver la lista o escribe una nueva: se crea al guardar' }]),
       ...specFields().filter(f => !f.more),
-      { k: 'tags', label: 'Etiquetas', hint: 'Separadas por comas', wide: true, more: true },
       ...specFields().filter(f => f.more)
     ];
+    let shut, changed;
+    const movable = !!id && MOVABLE.includes(kind);
     formModal((id ? 'Editar ' : 'Registrar ') + KINDS[kind].one.toLowerCase(), fields, values, async v => {
       const rid = id || uid();
       const detail = {};
@@ -2185,7 +2205,7 @@ window.M = window.M || {};
       }
       const topic = kind === 'author' ? { id: rec.topic_id ?? null, ops: [] } : topicFrom(v.topic);
       const node = {
-        id: rid, kind, title: v.title, topic_id: topic.id, tags: tagList(v.tags),
+        id: rid, kind, title: v.title, topic_id: topic.id, tags: rec.tags || [],
         disambiguator: spec.authors ? String(v.authors || '').split(';')[0].trim() : (spec.distinct ? detail[spec.distinct] || '' : '')
       };
       const ops = [...topic.ops, id ? upd('nodes', node) : add('nodes', node)];
@@ -2199,11 +2219,55 @@ window.M = window.M || {};
     }, from ? {
       // Abierto desde una lista: este es el único panel, y desde aquí se llega a lo demás
       extra: (close, dirty) => {
+        shut = close; changed = dirty;
         const leave = () => { close(); location.hash = '#/' + from + '/' + id; };
         return [btn('Eliminar', () => deleteRecord(rec, close), { icon: 'trash' }),
           btn('Ver ficha', () => dirty() ? confirmBox('Descartar lo escrito', 'Lo que escribiste no se ha guardado.', 'Descartar', leave) : leave())];
       }
     } : {});
+    if (!movable) return;
+    const box = [...document.querySelectorAll('dialog')].pop();
+    const to = kind_ => moveKind(rec, kind_, () => {
+      (shut || (() => box.querySelector('.modal-head button, header button')?.click()))();
+      const detail = location.hash.endsWith('/' + id);
+      if (detail) location.hash = '#/' + KINDS[kind_].route + '/' + id;
+      editRecord(kind_, id, {}, done, from);
+    }, changed?.() ?? false);
+    box.querySelector('form').prepend(h('div.field.wide.kind-pick', h('span', 'Tipo'), h('span.seg', MOVABLE.map(k =>
+      h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': String(k === kind), onclick: () => k !== kind && to(k) }, KINDS[k].one)))));
+  }
+
+  const MOVABLE = ['course', 'document', 'book'];
+  const STATE_OF = { course: ['pendiente', 'en_curso', 'completado'], document: ['pendiente', 'aprendiendo', 'aprendido'], book: ['pendiente', 'leyendo', 'terminado'] };
+
+  /** La ficha es la misma (título, clasificación, sesiones, conexiones); cambia lo propio de cada tipo. */
+  function moveKind(rec, kind, done, unsaved) {
+    const from = KINDS[rec.kind].table, to = KINDS[kind].table;
+    const lessons = rec.kind === 'course' ? lessonsOf(rec.id) : [];
+    const lost = [
+      unsaved && 'Lo que escribiste sin guardar se descarta.',
+      rec.kind === 'course' && rec.plan_time && 'Sale de tu horario.',
+      lessons.length && 'Su lista de cursos (' + lessons.length + ') se borra y no vuelve.',
+      (lessons.length ? 'Lo demás se recupera' : 'Sus datos se recuperan') + ' si lo devuelves a ' + KINDS[rec.kind].one + '.'
+    ].filter(Boolean).join(' ');
+    confirmBox('Pasar a ' + KINDS[kind].one, '«' + rec.title + '» pasará de ' + KINDS[rec.kind].one + ' a ' + KINDS[kind].one + '. ' + lost, 'Pasar', () => {
+      const status = rec.kind === 'document' ? rec.study_status : rec.status;
+      const step = Math.max(0, STATE_OF[rec.kind].indexOf(status));
+      // Si ya fue de ese tipo, se recuperan sus datos de entonces
+      const before = [...store.all('history')].reverse().find(e => e.table_name === to && e.row_id === rec.id && e.op === 'DELETE')?.before || {};
+      const row = { ...before, id: rec.id, cover_path: rec.cover_path || null };
+      if (to === 'documents') Object.assign(row, { doc_type: before.doc_type || 'manual', study_status: STATE_OF.document[step], progress: rec.progress || 0, issuer: rec.institution || rec.platform || before.issuer || null, url: rec.url || rec.cover_url || null, notes: rec.notes || before.notes || null });
+      else {
+        Object.assign(row, { status: STATE_OF[kind][step] });
+        if (step === 2) row.finished_on = rec.finished_on || before.finished_on || today();
+        else row.finished_on = null;
+        if (kind === 'course') Object.assign(row, { institution: rec.issuer || before.institution || null, url: rec.url || before.url || null, notes: rec.notes || before.notes || null, progress: step === 2 ? 100 : rec.progress || before.progress || 0 });
+      }
+      if (row.started_on && row.finished_on && row.finished_on < row.started_on) row.started_on = row.finished_on;
+      const node = store.all('nodes').find(n => n.id === rec.id);
+      if (!attempt(() => store.apply([...lessons.map(l => del('lessons', l.id)), del(from, rec.id), upd('nodes', { id: node.id, kind }), add(to, row)]), 'Ahora está en ' + KINDS[kind].many)) return;
+      done();
+    });
   }
 
   function deleteRecord(rec, done) {
