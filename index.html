@@ -820,6 +820,13 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .two-col>*{min-width:0}
 @media (max-width:700px){.page>.two-col{display:flex;flex-direction:column;gap:12px}.two-col>.card>header{flex-wrap:wrap;gap:8px}.two-col>.card>header h3{flex:1 1 auto;font-size:16px}}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* En la computadora, las clases de hoy se leen enteras: hora arriba y nombre en dos líneas */
+@media (min-width:701px) and (min-height:501px){
+  :root .billboard .bb-chip:has(.bb-time){display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;height:52px;line-height:1.25;padding:0 14px;border-radius:14px;white-space:normal;text-align:left}
+  :root .billboard .bb-chip .bb-time{font-weight:600;opacity:.62}
+  :root .billboard .bb-chip .bb-sep,:root .billboard .bb-chip .cut{display:none}
+  :root .billboard .bb-chip .full{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+}
 /* Ajustes en el teléfono: filas, como en los ajustes del propio aparato */
 @media (max-width:700px){
   :root:root .page .settings{gap:12px}
@@ -3280,7 +3287,7 @@ window.M = window.M || {};
         h('div.drawer-id', (rec.kind === 'book' || rec.cover_path) && cover(rec), h('div',
           h('small', icon(meta.icon, 14), meta.one + (path ? ' · ' + path : '')),
           h('h2', rec.title),
-          rec.tags.length ? h('div.tags', rec.tags.map(t => h('a.tag', { href: '#/conocimiento', onclick: () => M.exploreTag(t) }, '#' + t))) : null)),
+          null)),
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
           iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), iconBtn('x', 'Cerrar', close))),
       stateSwitch(rec),
@@ -4287,13 +4294,10 @@ window.M = window.M || {};
   const nodeTable = (rows, id) => table(id, [
     { label: 'Título', get: n => h('b', n.title), sort: n => n.title },
     { label: 'Tipo', width: '150px', get: n => KINDS[n.kind].one },
-    { label: 'Etiquetas', width: '200px', get: n => n.tags.map(t => '#' + t).join(' ') || '—' },
     { label: 'Conexiones', width: '120px', num: true, get: n => store.linksOf(n.id).length || (matchMedia('(max-width:700px)').matches ? '' : 0), sort: n => store.linksOf(n.id).length }
   ], rows, n => open(n.id), 'Nada por aquí todavía.');
 
   function explorer() {
-    const tags = new Map();
-    for (const n of shown()) for (const t of n.tags) tags.set(t, (tags.get(t) || 0) + 1);
     const body = h('div.page-body');
     const draw = () => {
       let rows = q.startsWith('#') ? shown().filter(n => n.tags.includes(q.slice(1))) : q ? search(q, 500) : shown();
@@ -4303,8 +4307,7 @@ window.M = window.M || {};
     const input = h('input.filter', { type: 'search', placeholder: 'Buscar en todo…', 'aria-label': 'Buscar', value: q, oninput: e => { q = e.target.value; draw(); } });
     return h('section.card.fill', h('header',
       input,
-      h('select', { 'aria-label': 'Tipo', onchange: e => { kind = e.target.value; draw(); } }, h('option', { value: '' }, 'Todos los tipos'), Object.entries(KINDS).filter(([k]) => !['route', 'insight', 'competency'].includes(k)).map(([k, v]) => h('option', { value: k, selected: kind === k }, v.many))),
-      h('div.tags.grow', [...tags].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t, n]) => h('button.tag' + (q === '#' + t ? '.on' : ''), { type: 'button', onclick: () => { q = q === '#' + t ? '' : '#' + t; M.render(); } }, '#' + t + ' ' + n)))),
+      h('select', { 'aria-label': 'Tipo', onchange: e => { kind = e.target.value; draw(); } }, h('option', { value: '' }, 'Todos los tipos'), Object.entries(KINDS).filter(([k]) => !['route', 'insight', 'competency'].includes(k)).map(([k, v]) => h('option', { value: k, selected: kind === k }, v.many)))),
       body);
   }
 
