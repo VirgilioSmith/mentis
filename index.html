@@ -773,6 +773,14 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .shelf.covers .shelf-item{flex-direction:column;align-items:stretch;gap:7px;padding:0;background:none;box-shadow:none}
   .shelf.covers .cover{width:100%;height:auto;aspect-ratio:2/3;border-radius:12px;box-shadow:0 6px 16px rgba(50,38,22,.2)}
   .shelf.covers .cover svg{display:none}
+  :is(.shelf,.finder) .tile.mark{width:64px;height:80px;gap:7px}
+  .tile.mark svg{width:34px;height:34px;stroke-width:1.6}
+  .tile.mark .site-ic{width:38px;height:38px;border-radius:10px;margin:0;box-shadow:0 2px 8px rgb(0 0 0 / .12)}
+  .tile.mark .site-ic.letter{font-size:18px}
+  .pal-thumb .tile.mark{width:100%;height:100%;gap:0}
+  .pal-thumb .tile.mark small{display:none}
+  .pal-thumb .tile.mark svg,.pal-thumb .tile.mark .site-ic{width:20px;height:20px}
+  .shelf.covers .tile.mark{width:100%;height:auto;aspect-ratio:2/3;border-radius:12px}
   .shelf.covers .cover-title{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font:400 13px/1.25 var(--serif);text-align:center;padding:0 8px}
   .shelf.covers .shelf-text b{font-size:12px}
   .shelf.covers .shelf-text small{font-size:11px}
@@ -3242,7 +3250,7 @@ window.M = window.M || {};
   function siteIcon(r) {
     const site = siteOf(r);
     if (!site) return null;
-    const img = h('img.site-ic', { src: 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(site.host), alt: site.name, title: site.name, referrerpolicy: 'no-referrer', loading: 'lazy' });
+    const img = h('img.site-ic', { src: 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(site.host), alt: site.name, title: site.name, referrerpolicy: 'no-referrer', loading: 'lazy' });
     img.addEventListener('error', () => img.replaceWith(h('span.site-ic.letter', { title: site.name, 'aria-label': site.name }, site.name[0].toUpperCase())));
     return img;
   }
@@ -3295,9 +3303,13 @@ window.M = window.M || {};
   // Cada franja del día tiene su color; lo que no tiene hora toma uno fijo según su nombre
   const slotTone = t => Number(t.slice(0, 2)) < 9 ? 0 : Number(t.slice(0, 2)) < 12 ? 1 : Number(t.slice(0, 2)) < 18 ? 2 : Number(t.slice(0, 2)) < 20 ? 3 : 4;
   const nameTone = title => [...title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5;
+  /* Los libros tienen su portada; lo demás, el logo de su página en grande (o el icono de su tipo) */
   function thumb(r, covers) {
-    if (!covers && r.plan_time && r.status !== 'completado' && r.study_status !== 'aprendido')
-      return h('span.tile.k' + slotTone(r.plan_time), h('b', r.plan_time.slice(0, 2)), h('small', ':' + r.plan_time.slice(3)));
+    if (r.kind !== 'book' && !r.cover_path) {
+      const time = r.plan_time && r.status !== 'completado' && r.study_status !== 'aprendido' ? r.plan_time : null;
+      return h('span.tile.mark.k' + (time ? slotTone(time) : nameTone(r.title)),
+        siteIcon(r) || icon(KINDS[r.kind].icon, 34), time ? h('small', time) : null);
+    }
     const box = cover(r);
     box.classList.add('k' + nameTone(r.title));
     return box;
@@ -3311,7 +3323,7 @@ window.M = window.M || {};
       const bar = progressCell(r);
       box.append(h('a.shelf-item', { href: '#/' + KINDS[r.kind].route + '/' + r.id, onclick: e => { e.preventDefault(); open(r); } },
         thumb(r, covers),
-        h('span.shelf-text', h('b', r.title), shelfLine(r) === KINDS[r.kind].one && r.kind === 'book' ? null : h('small', siteLine(r, shelfLine(r))), bar instanceof Node ? bar : null),
+        h('span.shelf-text', h('b', r.title), shelfLine(r) === KINDS[r.kind].one && r.kind === 'book' ? null : h('small', r.kind === 'book' || r.cover_path ? siteLine(r, shelfLine(r)) : siteLine(r, shelfLine(r)).slice(-1)), bar instanceof Node ? bar : null),
         !covers && state ? badge(...state) : null));
     }
     return box;
