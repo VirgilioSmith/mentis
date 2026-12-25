@@ -751,6 +751,62 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .palette-close{display:none}
 .bar-nav svg{display:none}
 .bb-check,.bar-find,.bar-stats{display:none}
+  .page .card:has(>.page-body>.shelf){background:none;border:0;box-shadow:none;padding:0;border-radius:0}
+  .shelf{display:flex;flex-direction:column;gap:8px}
+  .shelf h4{margin:14px 2px 2px;font:400 19px var(--serif);color:var(--ink)}
+  .shelf-item{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 10px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink);text-decoration:none;transition:transform .12s;-webkit-tap-highlight-color:transparent}
+  .shelf-item:active{transform:scale(.975)}
+  :is(.shelf,.finder) .cover{flex:none;width:50px;height:66px;border-radius:11px;overflow:hidden;display:grid;place-content:center;padding:0}
+  :is(.shelf,.finder) .cover img{width:100%;height:100%;object-fit:cover}
+  :is(.shelf,.finder) .cover-title{display:none}
+  :is(.shelf,.finder) .cover svg{width:22px;height:22px;opacity:.9}
+  :is(.shelf,.finder) .cover:is(.k0,.k1,.k2,.k3,.k4){color:#FBF6EC}
+  :is(.shelf,.finder) .cover.k0{background:linear-gradient(155deg,#A5825A,#6E5234)}
+  :is(.shelf,.finder) .cover.k1{background:linear-gradient(155deg,#738876,#475749)}
+  :is(.shelf,.finder) .cover.k2{background:linear-gradient(155deg,#B28B6D,#80604A)}
+  :is(.shelf,.finder) .cover.k3{background:linear-gradient(155deg,#A06D61,#6C463D)}
+  :is(.shelf,.finder) .cover.k4{background:linear-gradient(155deg,#858A62,#565A3D)}
+  :is(.shelf,.finder) .tile{flex:none;display:grid;place-content:center;justify-items:center;width:50px;height:58px;border-radius:14px;line-height:1.05}
+  :is(.shelf,.finder) .tile b{font:400 22px var(--serif)}
+  :is(.shelf,.finder) .tile small{font-size:10px;font-weight:700}
+  :is(.shelf,.finder) .tile.k0{background:var(--p0);color:var(--c0)}
+  :is(.shelf,.finder) .tile.k1{background:var(--p1);color:var(--c1)}
+  :is(.shelf,.finder) .tile.k2{background:var(--p2);color:var(--c2)}
+  :is(.shelf,.finder) .tile.k3{background:var(--p3);color:var(--c3)}
+  :is(.shelf,.finder) .tile.k4{background:var(--p4);color:var(--c4)}
+  .shelf-text{display:grid;gap:3px;flex:1;min-width:0}
+  .shelf-text b{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .shelf-text small{font-size:12px;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .shelf-text .progress.zero{display:none}
+  .shelf-item>.badge{flex:none;font-size:10px}
+  .shelf.covers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px}
+  .shelf.covers h4{grid-column:1/-1;margin-bottom:-4px}
+  .shelf.covers .shelf-item{flex-direction:column;align-items:stretch;gap:7px;padding:0;background:none;box-shadow:none}
+  .shelf.covers .cover{width:100%;height:auto;aspect-ratio:2/3;border-radius:12px;box-shadow:0 6px 16px rgba(50,38,22,.2)}
+  .shelf.covers .cover svg{display:none}
+  .shelf.covers .cover-title{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font:400 13px/1.25 var(--serif);text-align:center;padding:0 8px}
+  .shelf.covers .shelf-text b{font-size:12px}
+  .shelf.covers .shelf-text small{font-size:11px}
+@media (min-width:701px){
+  .page-body:has(>.shelf){padding:2px 2px 24px}
+  .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;align-content:start}
+  .shelf h4{grid-column:1/-1;margin:18px 2px 0}
+  .shelf h4:first-child{margin-top:4px}
+  .shelf-item{padding:14px 16px 14px 14px;min-height:88px}
+  .shelf-item:hover{background:color-mix(in srgb,var(--surface) 82%,#E6DAC4)}
+  .shelf-item:active{transform:none}
+  .shelf-text b{font-size:14.5px}
+  .shelf.covers{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:22px 18px}
+  .shelf.covers .shelf-item{min-height:0;padding:0}
+  .shelf.covers .shelf-item:hover{background:none}
+  .shelf.covers .shelf-item:hover .cover{translate:0 -3px}
+  .shelf.covers .cover{transition:translate .15s}
+  .shelf.covers .cover-title{font-size:15px}
+  .shelf.covers .shelf-text b{font-size:13px}
+  .modal.side{margin:12px 12px 12px auto;width:560px;height:calc(100vh - 24px);max-height:none;border-radius:24px}
+  .modal.side .modal-body{flex:1;padding:18px 20px}
+}
+.modal-extra{display:flex;gap:8px;margin-right:auto}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
   #bar{position:fixed;top:0;left:0;right:0;height:56px;padding:0 10px;grid-template-columns:1fr auto;background:var(--bg)}
@@ -948,43 +1004,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .page-head:has(.sections) .tools input{border-radius:999px;padding-inline:16px;height:42px}
   .page-head:has(.sections) .tools>.btn.primary{position:fixed;right:16px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:6;width:50px;height:50px;padding:0;justify-content:center;font-size:0;border-radius:999px;box-shadow:var(--shadow-lg)}
   .page-head:has(.sections) .tools>.btn.primary svg{width:22px;height:22px}
-  .page .card:has(>.page-body>.shelf){background:none;border:0;box-shadow:none;padding:0}
   .page-body:has(>.shelf){padding:0;overflow:visible}
-  .shelf{display:flex;flex-direction:column;gap:8px}
-  .shelf h4{margin:14px 2px 2px;font:400 19px var(--serif);color:var(--ink)}
-  .shelf-item{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 10px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink);text-decoration:none;transition:transform .12s;-webkit-tap-highlight-color:transparent}
-  .shelf-item:active{transform:scale(.975)}
-  :is(.shelf,.finder) .cover{flex:none;width:50px;height:66px;border-radius:11px;overflow:hidden;display:grid;place-content:center;padding:0}
-  :is(.shelf,.finder) .cover img{width:100%;height:100%;object-fit:cover}
-  :is(.shelf,.finder) .cover-title{display:none}
-  :is(.shelf,.finder) .cover svg{width:22px;height:22px;opacity:.9}
-  :is(.shelf,.finder) .cover:is(.k0,.k1,.k2,.k3,.k4){color:#FBF6EC}
-  :is(.shelf,.finder) .cover.k0{background:linear-gradient(155deg,#A5825A,#6E5234)}
-  :is(.shelf,.finder) .cover.k1{background:linear-gradient(155deg,#738876,#475749)}
-  :is(.shelf,.finder) .cover.k2{background:linear-gradient(155deg,#B28B6D,#80604A)}
-  :is(.shelf,.finder) .cover.k3{background:linear-gradient(155deg,#A06D61,#6C463D)}
-  :is(.shelf,.finder) .cover.k4{background:linear-gradient(155deg,#858A62,#565A3D)}
-  :is(.shelf,.finder) .tile{flex:none;display:grid;place-content:center;justify-items:center;width:50px;height:58px;border-radius:14px;line-height:1.05}
-  :is(.shelf,.finder) .tile b{font:400 22px var(--serif)}
-  :is(.shelf,.finder) .tile small{font-size:10px;font-weight:700}
-  :is(.shelf,.finder) .tile.k0{background:var(--p0);color:var(--c0)}
-  :is(.shelf,.finder) .tile.k1{background:var(--p1);color:var(--c1)}
-  :is(.shelf,.finder) .tile.k2{background:var(--p2);color:var(--c2)}
-  :is(.shelf,.finder) .tile.k3{background:var(--p3);color:var(--c3)}
-  :is(.shelf,.finder) .tile.k4{background:var(--p4);color:var(--c4)}
-  .shelf-text{display:grid;gap:3px;flex:1;min-width:0}
-  .shelf-text b{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .shelf-text small{font-size:12px;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .shelf-text .progress.zero{display:none}
-  .shelf-item>.badge{flex:none;font-size:10px}
-  .shelf.covers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px}
-  .shelf.covers h4{grid-column:1/-1;margin-bottom:-4px}
-  .shelf.covers .shelf-item{flex-direction:column;align-items:stretch;gap:7px;padding:0;background:none;box-shadow:none}
-  .shelf.covers .cover{width:100%;height:auto;aspect-ratio:2/3;border-radius:12px;box-shadow:0 6px 16px rgba(50,38,22,.2)}
-  .shelf.covers .cover svg{display:none}
-  .shelf.covers .cover-title{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font:400 13px/1.25 var(--serif);text-align:center;padding:0 8px}
-  .shelf.covers .shelf-text b{font-size:12px}
-  .shelf.covers .shelf-text small{font-size:11px}
   #main{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
   .plan-head .tools>.btn{bottom:calc(66px + env(safe-area-inset-bottom))}
   /* La tarjeta de arriba: compacta, color café sólido y texto crema, a juego con el resto */
@@ -1649,7 +1669,7 @@ window.M = window.M || {};
   }
 
   function modal(title, body, actions, opts = {}) {
-    const dlg = h('dialog.modal' + (opts.wide ? '.wide' : ''));
+    const dlg = h('dialog.modal' + (opts.wide ? '.wide' : '') + (opts.side ? '.side' : ''));
     const close = () => { dlg.close(); dlg.remove(); };
     // Cerrar sin guardar: si hay algo escrito, pregunta antes de perderlo
     const dismiss = () => opts.guard?.() ? confirmBox('Descartar lo escrito', 'Lo que escribiste no se ha guardado.', 'Descartar', close) : close();
@@ -1734,7 +1754,8 @@ window.M = window.M || {};
     };
     f.el.addEventListener('submit', e => { e.preventDefault(); submit(); });
     f.el.append(h('button', { type: 'submit', hidden: true }));
-    close = modal(title, f.el, c => [btn('Cancelar', c), btn(opts.save || 'Guardar', submit, { kind: 'primary' })], { wide: fields.length > 6, guard: () => dirty });
+    close = modal(title, f.el, c => [opts.extra ? h('span.modal-extra', opts.extra(() => close(), () => dirty)) : null,
+      btn('Cancelar', c), btn(opts.save || 'Guardar', submit, { kind: 'primary' })], { wide: fields.length > 6, guard: () => dirty, side: !!opts.extra });
     if (!matchMedia('(pointer:coarse)').matches) f.el.querySelector('input,select,textarea')?.focus();
   }
 
@@ -2016,7 +2037,7 @@ window.M = window.M || {};
   }
 
   /** Alta y edición de cualquier registro. */
-  function editRecord(kind, id, preset = {}, done) {
+  function editRecord(kind, id, preset = {}, done, from) {
     const spec = SPECS[kind];
     const rec = id ? store.record(id) : { ...preset };
     const table_ = KINDS[kind].table;
@@ -2058,7 +2079,14 @@ window.M = window.M || {};
       catch (e) { if (uploaded) await M.files.remove(uploaded); throw e; }
       if (replaced) await M.files.remove(replaced);
       if (done) done(rid);
-    });
+    }, from ? {
+      // Abierto desde una lista: este es el único panel, y desde aquí se llega a lo demás
+      extra: (close, dirty) => {
+        const leave = () => { close(); location.hash = '#/' + from + '/' + id; };
+        return [btn('Eliminar', () => deleteRecord(rec, close), { icon: 'trash' }),
+          btn('Ver ficha', () => dirty() ? confirmBox('Descartar lo escrito', 'Lo que escribiste no se ha guardado.', 'Descartar', leave) : leave())];
+      }
+    } : {});
   }
 
   function deleteRecord(rec, done) {
@@ -2784,14 +2812,8 @@ window.M = window.M || {};
       onclick: () => { close(); M.editRecord(k, null, {}, id => { location.hash = '#/todo/' + id; }); } }, icon(KINDS[k].icon, 18), KINDS[k].one))));
   }
 
-  /** Un clic abre la ficha con el formulario encima: se cambia y se guarda; al cerrar queda la ficha. */
-  M.openEdit = (path, r) => {
-    const hash = '#/' + path + '/' + r.id, edit = () => M.editRecord(r.kind, r.id);
-    if (location.hash === hash) return edit();
-    // Después del cambio de página, que cierra los formularios abiertos
-    window.addEventListener('hashchange', edit, { once: true });
-    location.hash = hash;
-  };
+  /** Un clic abre un solo panel: se cambia y se guarda. La ficha queda a un botón. */
+  M.openEdit = (path, r) => M.editRecord(r.kind, r.id, {}, null, path);
 
   const bySchedule = (a, b) => (a.plan_from || '9999').localeCompare(b.plan_from || '9999') || (a.plan_time || '').localeCompare(b.plan_time || '');
 
@@ -2816,6 +2838,8 @@ window.M = window.M || {};
   const short = d => fdate(d).replace(/ \d{4}$/, '');
   function shelfLine(r) {
     const real = r.kind === 'course' && r.status !== 'completado' && r.plan_time ? M.planDates().get(r.id) : null;
+    const done = stateOf(r) === 'hecho' && (r.finished_on || r.obtained_on);
+    if (done) return 'Terminado ' + fdate(done) + (byWho(r) ? ' · ' + byWho(r) : '');
     return real ? short(real.from) + ' → ' + short(real.to) : byWho(r) || KINDS[r.kind].one;
   }
   // Cada franja del día tiene su color; lo que no tiene hora toma uno fijo según su nombre
@@ -2837,7 +2861,7 @@ window.M = window.M || {};
       const bar = progressCell(r);
       box.append(h('a.shelf-item', { href: '#/' + KINDS[r.kind].route + '/' + r.id, onclick: e => { e.preventDefault(); open(r); } },
         thumb(r, covers),
-        h('span.shelf-text', h('b', r.title), h('small', shelfLine(r)), bar instanceof Node ? bar : null),
+        h('span.shelf-text', h('b', r.title), covers && shelfLine(r) === KINDS[r.kind].one ? null : h('small', shelfLine(r)), bar instanceof Node ? bar : null),
         !covers && state ? badge(...state) : null));
     }
     return box;
@@ -2869,8 +2893,7 @@ window.M = window.M || {};
       const rows = base.filter(r => s.tile == null || r.kind === ALL_KINDS[s.tile])
         .sort((a, b) => order[stateOf(a)] - order[stateOf(b)] || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       bar.replaceChildren(statTiles(ALL_KINDS.map(k => [KINDS[k].many, base.filter(r => r.kind === k).length]), s.tile, i => { s.tile = i; draw(); }));
-      body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.') : isPhone() && rows.length ? shelf(rows, r => M.openEdit('todo', r), byState(rows))
-        : table('todo', cols, rows, r => M.openEdit('todo', r), 'Sin coincidencias', byState(rows)));
+      body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.') : !rows.length ? emptyState('Sin coincidencias') : shelf(rows, r => M.openEdit('todo', r), byState(rows)));
     };
     draw();
 
@@ -2916,7 +2939,7 @@ window.M = window.M || {};
       if (!all.length) content = emptyState('Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
       else if (!rows.length) content = emptyState('Sin coincidencias');
       else if (kind === 'competency') content = competencyCards(rows);
-      else content = isPhone() ? shelf(rows, open, byState(rows), kind === 'book') : table(kind, cols(), rows, open, 'Sin coincidencias', byState(rows));
+      else content = shelf(rows, open, byState(rows), kind === 'book');
       body.replaceChildren(content);
       bar.replaceChildren(statTiles(tiles.map(([label, fn]) => [label, fn ? all.filter(fn).length : all.length]), s.tile, i => { s.tile = i; draw(); }));
     };
@@ -3876,7 +3899,11 @@ window.M = window.M || {};
   // Las rutas ya no forman parte de mentis; las guardadas se conservan, pero no se muestran.
   const shown = () => store.all('nodes').filter(n => !['route', 'insight', 'competency'].includes(n.kind));
   let view = 'clasificacion', selected = null, q = '', kind = '';
-  const open = id => { const n = store.get('nodes', id); location.hash = '#/' + KINDS[n.kind].route + '/' + id; };
+  const open = id => {
+    const n = store.get('nodes', id);
+    if (['book', 'course', 'certification', 'research', 'case', 'document'].includes(n.kind)) M.openEdit(KINDS[n.kind].route, n);
+    else location.hash = '#/' + KINDS[n.kind].route + '/' + id;
+  };
 
   /** Texto buscable de un nodo: ficha, detalle, autores, citas y lecciones. */
   function haystack() {
