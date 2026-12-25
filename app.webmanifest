@@ -1,0 +1,13 @@
+{
+  "name": "mentis",
+  "short_name": "mentis",
+  "lang": "es",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#13151C",
+  "theme_color": "#13151C",
+  "icons": [
+    { "src": "icono-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
