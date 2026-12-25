@@ -773,13 +773,14 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .shelf.covers .shelf-item{flex-direction:column;align-items:stretch;gap:7px;padding:0;background:none;box-shadow:none}
   .shelf.covers .cover{width:100%;height:auto;aspect-ratio:2/3;border-radius:12px;box-shadow:0 6px 16px rgba(50,38,22,.2)}
   .shelf.covers .cover svg{display:none}
-  :is(.shelf,.finder) .tile.mark{width:64px;height:80px;gap:7px}
-  .tile.mark svg{width:34px;height:34px;stroke-width:1.6}
-  .tile.mark .site-ic{width:38px;height:38px;border-radius:10px;margin:0;box-shadow:0 2px 8px rgb(0 0 0 / .12)}
-  .tile.mark .site-ic.letter{font-size:18px}
-  .pal-thumb .tile.mark{width:100%;height:100%;gap:0}
-  .pal-thumb .tile.mark small{display:none}
-  .pal-thumb .tile.mark svg,.pal-thumb .tile.mark .site-ic{width:20px;height:20px}
+  :is(.shelf,.finder) .tile.mark{width:72px;height:72px;border-radius:16px;overflow:hidden;align-content:center}
+  .tile.mark svg{width:42px;height:42px;stroke-width:1.5}
+  .tile.mark .site-ic{width:72px;height:72px;margin:0;border-radius:0;padding:9px;box-sizing:border-box;background:#fff}
+  .tile.mark:has(.site-ic){box-shadow:inset 0 0 0 1px var(--line);background:#fff}
+  .tile.mark .site-ic.letter{font-size:34px;border:0}
+  .pal-thumb .tile.mark{width:100%;height:100%}
+  .pal-thumb .tile.mark svg{width:20px;height:20px}
+  .pal-thumb .tile.mark .site-ic{width:100%;height:100%;padding:5px;font-size:18px}
   .shelf.covers .tile.mark{width:100%;height:auto;aspect-ratio:2/3;border-radius:12px}
   .shelf.covers .cover-title{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font:400 13px/1.25 var(--serif);text-align:center;padding:0 8px}
   .shelf.covers .shelf-text b{font-size:12px}
@@ -3308,7 +3309,7 @@ window.M = window.M || {};
     if (r.kind !== 'book' && !r.cover_path) {
       const time = r.plan_time && r.status !== 'completado' && r.study_status !== 'aprendido' ? r.plan_time : null;
       return h('span.tile.mark.k' + (time ? slotTone(time) : nameTone(r.title)),
-        siteIcon(r) || icon(KINDS[r.kind].icon, 34), time ? h('small', time) : null);
+        siteIcon(r) || icon(KINDS[r.kind].icon, 34));
     }
     const box = cover(r);
     box.classList.add('k' + nameTone(r.title));
