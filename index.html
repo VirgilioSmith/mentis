@@ -1310,27 +1310,38 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.pic.site .nf-pic .site-ic{width:72px;height:72px}
   :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.pic.site b{font-size:13px;-webkit-line-clamp:4}
 }
-/* Portada del enlace: de fondo, con sombra para que el texto se lea */
-:root:root .page.nf .nf-card.web,:root:root .nf-card.web{position:relative}
-:root:root .page.nf .nf-card.web,:root:root .nf-card.web,:root:root .bb-stage.web,:root:root .page.nf .bb-stage.web{overflow:hidden;isolation:isolate;background:#17161a}
-:root:root .page.nf .nf-card.web>img.web,:root:root .nf-card.web>img.web,:root:root .bb-stage.web>img.web{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;margin:0}
-:root:root .page.nf .nf-card.web>.web-shade,:root:root .nf-card.web>.web-shade,:root:root .bb-stage.web>.web-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgb(10 10 14 / .9),rgb(10 10 14 / .62) 60%,rgb(10 10 14 / .35))}
-:root:root .page.nf .nf-card.web::before,:root:root .page.nf .nf-card.web::after,:root:root .bb-stage.web::before,:root:root .bb-stage.web::after{display:none}
-:root:root .page.nf .nf-card.web :is(small,b,.nf-by,.nf-info span,em),:root:root .nf-card.web :is(small,b,.nf-by,.nf-info span,em),:root:root .bb-stage.web .bb-text :is(small,h2,p,b){color:#fff}
+/* Portada del enlace: entera, arriba de la tarjeta; en la cartelera, de fondo */
+:root:root .page.nf .flix-row .shelf-row>li.nf-card.web,:root:root .nf-card.web{position:relative;display:flex;flex-direction:column;overflow:hidden;width:272px;flex:0 0 272px;height:auto;min-height:0;padding:0;background:var(--surface);color:var(--ink)}
+:root:root .page.nf .nf-card.web>img.web,:root:root .nf-card.web>img.web{position:static;order:-1;display:block;width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover;flex:none;margin:0}
+:root:root .page.nf .nf-card.web>a,:root:root .nf-card.web>a{padding:8px 12px 4px;height:auto}
+:root:root .page.nf .nf-card.web>.nf-foot,:root:root .nf-card.web>.nf-foot{padding:0 12px 10px}
+:root:root .page.nf .nf-card.web::before,:root:root .page.nf .nf-card.web::after{display:none}
+:root:root .page.nf .nf-card.web :is(small,b,.nf-by,.nf-info span,em){color:var(--ink);visibility:visible}
+:root:root .bb-stage.web,:root:root .page.nf .bb-stage.web{overflow:hidden;isolation:isolate;background:#17161a}
+:root:root .bb-stage.web>img.web{position:absolute;top:0;right:0;width:auto;height:100%;max-width:62%;aspect-ratio:1200/630;object-fit:cover;z-index:-2}
+:root:root .bb-stage.web>.web-shade{display:none}
+:root:root .bb-stage.web::before,:root:root .bb-stage.web::after{display:none}
+:root:root .bb-stage.web .bb-text :is(small,h2,p,b){color:#fff}
+:root:root .billboard .bb-stage.web .bb-text{width:46%}
 .bb-stage.web :is(.bb-cover,.bb-emblem){display:none}
 @media (max-width:700px){
-  :root:root .page.nf .nf-card.web>.web-shade,:root:root .bb-stage.web>.web-shade{background:linear-gradient(180deg,rgb(10 10 14 / .15),rgb(10 10 14 / .55) 45%,rgb(10 10 14 / .94))}
-  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>a{justify-content:flex-end}
-  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web b{font-size:13px;-webkit-line-clamp:4;visibility:visible}
+  :root:root .page.nf .flix-row .shelf-row>li.nf-card.web{width:240px;flex-basis:240px;aspect-ratio:auto}
+  :root:root .page.nf .billboard .bb-stage.web>img.web{width:100%;max-width:none;height:auto;aspect-ratio:1200/630}
+  :root:root .page.nf .billboard .bb-stage.web .bb-text{width:100%}
 }
+/* En la biblioteca, lo que tiene portada la enseña entera */
+:is(.shelf,.finder) .shelf-item:has(.tile.pic){flex-direction:column;align-items:stretch;gap:8px;padding:0 0 12px;overflow:hidden}
+@media (min-width:701px){:is(.shelf,.finder){align-items:start}}
+:is(.shelf,.finder) .shelf-item:has(.tile.pic)>:not(.tile){margin-inline:14px}
+:is(.shelf,.finder) .shelf-item:has(.tile.pic)>.badge{align-self:flex-start}
 .drawer-web{display:block;width:100%;height:180px;flex:none;object-fit:cover}
 @media (max-width:700px){.drawer-web{height:150px}}
 /* La portada en la biblioteca */
-:is(.shelf,.finder) .tile.mark.pic{position:relative;width:104px}
+:is(.shelf,.finder) .tile.mark.pic{position:relative;width:100%;height:auto;aspect-ratio:1200/630;border-radius:0;box-shadow:none}
 :is(.shelf,.finder) .tile.mark.pic>img.tile-web{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 :is(.shelf,.finder) .tile.mark.pic>.site-ic{position:absolute;left:5px;bottom:5px;width:24px;height:24px;padding:2px;border-radius:7px;box-shadow:0 2px 6px rgb(0 0 0 / .3)}
 :is(.shelf,.finder) .tile.mark.pic>.site-ic.letter{font-size:12px}
-:is(.shelf,.finder) .tile.mark.pic>svg{display:none}
+:is(.shelf,.finder) .tile.mark.pic>:is(svg,.site-ic){display:none}
 .pal-thumb .tile.mark.pic{width:100%}
 /* Inicio: todo se puede tocar y responde al pasar el mouse */
 .bb-stage.tap,.nf-card{cursor:pointer}
@@ -3876,6 +3887,9 @@ window.M = window.M || {};
     return box;
   }
 
+  /** Lo pendiente que ya tiene la portada de su enlace. */
+  const pendingWithCover = () => ['course', 'certification'].flatMap(k => store.records(k)).filter(r => r.status === 'pendiente' && M.portada?.(r));
+
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
     const goals = db.goals.filter(g => g.metric !== 'ensenanzas' && g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
@@ -3892,6 +3906,7 @@ window.M = window.M || {};
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
       billboard(recent.slice(0, 5), alerts),
       row('Seguir aprendiendo', recent, fromItem),
+      row('Por empezar', pendingWithCover(), rec => card({ rec })),
       row('Novedades', M.newsList(), n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n })) ||
         h('section.flix-row.news-empty', { 'aria-label': 'Novedades' }, h('header', h('h2', 'Novedades')),
           h('p', 'Nada nuevo por ahora. Aquí verás los cursos que toque actualizar y tus certificaciones.')));
@@ -5059,8 +5074,11 @@ window.M = window.M || {};
   let fetching = false;
   M.portada = rec => {
     if (!rec || rec.kind === 'book' || rec.cover_path || rec.cover_url) return null;
-    const url = rec.url || rec.verify_url;
-    if (!/^https:\/\//i.test(url || '')) return null;
+    // Vale como se haya pegado: sin «https://» o con «http://»
+    let url = String(rec.url || rec.verify_url || '').trim();
+    if (/^http:\/\//i.test(url)) url = 'https://' + url.slice(7);
+    else if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(url)) url = 'https://' + url;
+    if (!/^https:\/\//i.test(url)) return null;
     if (covers[url]) return covers[url];
     if (read() && !asked.has(url)) { asked.add(url); wanted.add(url); setTimeout(fetchCovers, 0); }
     return null;
