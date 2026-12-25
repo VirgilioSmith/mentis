@@ -1312,7 +1312,7 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 }
 /* Portada del enlace: entera, arriba de la tarjeta; en la cartelera, de fondo */
 :root:root .page.nf .flix-row .shelf-row>li.nf-card.web,:root:root .nf-card.web{position:relative;display:flex;flex-direction:column;overflow:hidden;width:272px;flex:0 0 272px;height:auto;min-height:0;padding:0;background:var(--surface);color:var(--ink)}
-:root:root .page.nf .nf-card.web>img.web,:root:root .nf-card.web>img.web{position:static;order:-1;display:block;width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover;flex:none;margin:0}
+:root:root .page.nf .nf-card.web>.web-art>img.web,:root:root .nf-card.web>.web-art>img.web{position:static;order:-1;display:block;width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover;flex:none;margin:0}
 :root:root .page.nf .nf-card.web>a,:root:root .nf-card.web>a{padding:8px 12px 4px;height:auto}
 :root:root .page.nf .nf-card.web>.nf-foot,:root:root .nf-card.web>.nf-foot{padding:0 12px 10px}
 :root:root .page.nf .nf-card.web::before,:root:root .page.nf .nf-card.web::after{display:none}
@@ -1365,8 +1365,8 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 /* Inicio: todo se puede tocar y responde al pasar el mouse */
 .bb-stage.tap,.nf-card{cursor:pointer}
 @media (hover:hover){
-  .bb-stage.web>img.web,.nf-card.web>img.web{transition:transform .5s cubic-bezier(.2,.7,.2,1),filter .3s}
-  .bb-stage.tap.web:hover>img.web,.nf-card.web:hover>img.web{transform:scale(1.05);filter:brightness(1.18)}
+  .bb-stage.web>img.web,.nf-card.web>.web-art>img.web{transition:transform .5s cubic-bezier(.2,.7,.2,1),filter .3s}
+  .bb-stage.tap.web:hover>img.web,.nf-card.web:hover img.web{transform:scale(1.05);filter:brightness(1.18)}
   .bb-stage.tap:hover h2{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 }
 /* En la computadora la cartelera tiene sitio para que la portada se vea */
@@ -1377,6 +1377,41 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   :root:root .billboard .bb-main,:root:root .billboard .bb-alt{height:40px;padding:0 24px}
 }
 .billboard{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+/* Computadora: las tarjetas sin portada de enlace (los libros) conservan su alto, sin estirarse con las de curso */
+@media (min-width:701px){
+  :root:root .page.nf .flix-row .shelf-row>li.nf-card:not(.web){align-self:flex-start;height:176px;min-height:0}
+}
+.nf-card.web>.web-art{display:block;order:-1;flex:none}
+.link-row{display:inline-flex;align-items:center;gap:10px}
+.link-edit{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);cursor:pointer}
+.link-inline{display:flex;gap:8px;width:100%}
+.link-inline input{flex:1;min-width:0;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.link-row:has(.link-inline){display:flex}
+/* Seguir aprendiendo, computadora: libros y cursos con la misma tarjeta */
+@media (min-width:701px){
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .shelf-row>li.nf-card{height:176px;min-height:0;align-self:flex-start}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .shelf-row>li.nf-card.web{width:360px;max-width:360px;flex:0 0 360px;padding:14px 16px 14px 184px;gap:4px}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.web-art{position:absolute;left:0;top:0;bottom:0;width:168px;overflow:hidden;display:grid;place-items:center}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.web-art>img.web-glow{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(20px) saturate(1.25) brightness(.7);transform:scale(1.5)}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.web-art>img.web{position:relative;z-index:1;width:152px;height:auto;aspect-ratio:1200/630;border-radius:8px;box-shadow:0 8px 16px -6px rgb(0 0 0 / .6)}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>a,:root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.nf-foot{padding:0}
+}
+/* Seguir aprendiendo, teléfono: el curso es un cartel como el del libro, con su portada sobre su color */
+@media (max-width:700px){
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .shelf-row>li.nf-card.web{width:136px;max-width:136px;flex:0 0 136px;height:204px;padding:10px;justify-content:flex-end;isolation:isolate;background:#17161a;color:#fff}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.web-art{position:absolute;inset:0;z-index:-1;overflow:hidden;display:block}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.web-art>img.web-glow{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) saturate(1.25) brightness(.5);transform:scale(1.6)}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.web-art>img.web{position:absolute;left:8px;top:26px;width:calc(100% - 16px);height:auto;aspect-ratio:1200/630;border-radius:7px;box-shadow:0 10px 18px -8px rgb(0 0 0 / .7)}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>a,:root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>.nf-foot{padding:0}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>a{flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-height:0}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>a>:not(b){display:none}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web :is(small,b,.nf-by,.nf-info span,em){color:#fff}
+  :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:13px;line-height:1.2}
+  /* Ficha: el logo sin el cuadro blanco */
+  :root:root .drawer>header .drawer-logo{background:rgba(255,255,255,.14);box-shadow:none}
+  :root:root .drawer>header .drawer-logo .site-ic{background:transparent;padding:10px;border-radius:16px;color:#FBF6EC}
+  :root:root .drawer>header .site-row .site-ic{background:transparent}
+}
 </style>
 </head>
 <body>
@@ -2560,7 +2595,22 @@ window.M = window.M || {};
 
   const facts = pairs => h('dl.facts', pairs.filter(([, v]) => v !== null && v !== undefined && v !== false && v !== '' && v !== '—').map(([k, v]) => h('div', h('dt', k), h('dd', v))));
   const prose = (label, text) => text ? h('div.prose', h('h4', label), h('p', text)) : null;
-  const extLink = url => url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, url.replace(/^https?:\/\//, '')) : null;
+  const extLink = (url, rec) => {
+    if (!url) return null;
+    const box = h('span.link-row', h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir enlace ↗'));
+    if (rec) box.append(h('button.link-edit', { type: 'button', title: 'Ver o cambiar la dirección', 'aria-label': 'Ver o cambiar el enlace', onclick: () => {
+      const input = h('input', { type: 'text', inputMode: 'url', value: url, 'aria-label': 'Dirección del enlace' });
+      box.replaceChildren(h('form.link-inline', { onsubmit: e => {
+        e.preventDefault();
+        let value = input.value.trim();
+        if (value && !/^[a-z]+:\/\//i.test(value)) value = 'https://' + value;
+        input.blur();
+        M.ui.attempt(() => store.apply([M.ops.upd(KINDS[rec.kind].table, { id: rec.id, [rec.verify_url === url ? 'verify_url' : 'url']: value || null })]), 'Enlace guardado');
+      } }, input, h('button.btn', { type: 'submit' }, 'Guardar')));
+      input.focus();
+    } }, M.ui.icon('edit', 16)));
+    return box;
+  };
   const fileLink = (path, label) => path ? h('button.link', {
     type: 'button', onclick: async () => {
       try {
@@ -2749,7 +2799,7 @@ window.M = window.M || {};
         { label: 'Finalizado', width: '115px', get: r => r.finished_on ? fdate(r.finished_on) : '—', sort: r => r.finished_on || '' },
         { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort }
       ],
-      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progressSteps(rec)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Termina según cronograma', rec.plan_to && M.endCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url)]]), prose('Apuntes', rec.notes), refresher(rec)],
+      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progressSteps(rec)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Termina según cronograma', rec.plan_to && M.endCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url, rec)]]), prose('Apuntes', rec.notes), refresher(rec)],
       work: rec => {
         const tests = store.all('assessments').filter(a => a.course_id === rec.id);
         const openTest = () => formModal('Añadir evaluación', [
@@ -2787,7 +2837,7 @@ window.M = window.M || {};
       ],
       summary: rec => {
         const s = metrics.certState(store.db, rec, today());
-        return [facts([['Emisor', rec.issuer], ['Estado', badge(s.label, s.tone)], ['Obtenida', rec.issued_on && fdate(rec.issued_on)], ['Vence', s.expires && fdate(s.expires)], ['Código', rec.credential_code], ['Verificación', extLink(rec.verify_url)], ['Documento', fileLink(rec.document_path, 'Descargar')]]), refresher(rec)];
+        return [facts([['Emisor', rec.issuer], ['Estado', badge(s.label, s.tone)], ['Obtenida', rec.issued_on && fdate(rec.issued_on)], ['Vence', s.expires && fdate(s.expires)], ['Código', rec.credential_code], ['Verificación', extLink(rec.verify_url, rec)], ['Documento', fileLink(rec.document_path, 'Descargar')]]), refresher(rec)];
       },
       work: rec => {
         const list = store.all('renewals').filter(r => r.certification_id === rec.id).sort((a, b) => b.issued_on.localeCompare(a.issued_on));
@@ -2832,7 +2882,7 @@ window.M = window.M || {};
       ],
       summary: rec => [h('div.split',
         h('section.evidence', h('h3', 'Evidencia'),
-          facts([['Autores', authorNames(rec)], ['Fuente', rec.source], ['Publicación', rec.published_on && fdate(rec.published_on)], ['Nivel', E.evidence[rec.evidence_level]], ['DOI', rec.doi], ['Enlace', extLink(rec.url)], ['Documento', fileLink(rec.document_path, 'Descargar PDF')]]),
+          facts([['Autores', authorNames(rec)], ['Fuente', rec.source], ['Publicación', rec.published_on && fdate(rec.published_on)], ['Nivel', E.evidence[rec.evidence_level]], ['DOI', rec.doi], ['Enlace', extLink(rec.url, rec)], ['Documento', fileLink(rec.document_path, 'Descargar PDF')]]),
           prose('Resumen', rec.summary), prose('Hallazgos principales', rec.findings), prose('Limitaciones', rec.limitations)),
         h('section.opinion', h('h3', 'Mi interpretación'),
           prose('Por qué me impactó', rec.impact_reason), prose('Reflexión', rec.reflection), prose('Aplicaciones prácticas', rec.applications),
@@ -2925,7 +2975,7 @@ window.M = window.M || {};
         { label: 'Disciplina', width: '180px', get: topicName },
         { label: 'Estudio', width: '130px', get: r => E.studyStatus[r.study_status] || '—', sort: r => r.study_status || '' }
       ],
-      summary: rec => [facts([['Es', E.caseSubject[rec.subject]], ['Resultado', E.caseOutcome[rec.outcome]], ['Sector', rec.industry], ['Época', rec.period], ['Estudio', E.studyStatus[rec.study_status]], ['Fuente', extLink(rec.url)]]),
+      summary: rec => [facts([['Es', E.caseSubject[rec.subject]], ['Resultado', E.caseOutcome[rec.outcome]], ['Sector', rec.industry], ['Época', rec.period], ['Estudio', E.studyStatus[rec.study_status]], ['Fuente', extLink(rec.url, rec)]]),
         prose('Qué pasó', rec.story), prose('Decisiones clave', rec.decisions), prose(rec.outcome === 'exito' ? 'Por qué tuvo éxito' : 'Por qué fracasó', rec.causes), prose('Lecciones', rec.lessons), prose(rec.outcome === 'exito' ? 'Qué voy a imitar' : 'Qué voy a evitar', rec.application)],
       work: rec => [sessionList(rec.id), quoteList(rec.id), practiceList(rec.id)]
     },
@@ -2948,7 +2998,7 @@ window.M = window.M || {};
         { k: 'plan_to', label: 'Hasta', type: 'date', more: true }
       ],
       actions: rec => [btn('Actualizar', () => logUpdate(rec.id))],
-      summary: rec => [facts([['Tipo', E.docType[rec.doc_type]], ['Estudio', E.studyStatus[rec.study_status]], ['Avance', rec.progress != null && progress(rec.progress / 100)], ['Estado', badge(...M.DOC_STATUS[M.docState(rec)])], ['Próxima revisión', rec.review_on && fdate(rec.review_on)], ['Origen', rec.issuer], ['Fecha', rec.dated_on && fdate(rec.dated_on)], ['Archivo', fileLink(rec.document_path, 'Descargar')], ['Enlace', extLink(rec.url)]]), prose('Notas', rec.notes)],
+      summary: rec => [facts([['Tipo', E.docType[rec.doc_type]], ['Estudio', E.studyStatus[rec.study_status]], ['Avance', rec.progress != null && progress(rec.progress / 100)], ['Estado', badge(...M.DOC_STATUS[M.docState(rec)])], ['Próxima revisión', rec.review_on && fdate(rec.review_on)], ['Origen', rec.issuer], ['Fecha', rec.dated_on && fdate(rec.dated_on)], ['Archivo', fileLink(rec.document_path, 'Descargar')], ['Enlace', extLink(rec.url, rec)]]), prose('Notas', rec.notes)],
       work: rec => [sessionList(rec.id), h('section.block', h('header', h('h3', 'Actualizaciones'), btn('Actualizar', () => logUpdate(rec.id), { icon: 'plus' })),
         recordRows(M.updatesOf(rec.id), u => h('li', h('b', fdate(u.on_date)), h('span.grow', u.learned), removeRow('doc_updates', u, 'actualización'))) || emptyState('Sin actualizaciones todavía'))]
     },
@@ -3803,7 +3853,6 @@ window.M = window.M || {};
   const byOf = rec => rec.kind === 'case' ? rec.lessons : rec.kind === 'book' ? M.authorNames(rec) : rec.kind === 'course' ? rec.institution : rec.kind === 'certification' || rec.kind === 'document' ? rec.issuer : null;
   const link = rec => '#//' + rec.id;
   const topic = rec => store.discipline(rec.topic_id)?.name || KINDS[rec.kind].one;
-  const idleText = i => i.idle === null ? null : i.idle === 0 ? 'Avanzaste hoy' : 'Sin avanzar hace ' + M.span(i.idle);
   const detail = i => i.text ? i.text : i.pending === '—' ? KINDS[i.rec.kind].one : i.rec.kind === 'certification' ? 'Por obtener' : 'Falta: ' + i.pending;
   const action = (i, cls) => i.review ? h('button.' + cls, { type: 'button', onclick: () => M.logUpdate(i.rec.id) }, icon('clock', 15), 'Actualizar')
     : i.tracked && h('button.' + cls, { type: 'button', 'aria-label': 'Registrar sesión de ' + i.rec.title, onclick: () => M.logSession(i.rec.id) }, icon('plus', 15), 'Sesión');
@@ -3825,7 +3874,7 @@ window.M = window.M || {};
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
     const pic = rec.cover_path || rec.cover_url || rec.isbn, web = M.portada?.(rec), site = !pic && !web && rec.kind !== 'book' && M.siteOf(rec);
     const node = h('li.nf-card.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + tone(rec.topic_id) + (pic ? '.pic' : web ? '.web' : site ? '.pic.site' : ''),
-      web ? webImage(web) : null, web ? h('span.web-shade') : null,
+      web ? h('span.web-art', webGlow(web), webImage(web)) : null,
       pic ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)) : site ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.siteIcon(rec)) : null,
       h('a', { href: link(rec), onclick: tap },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
@@ -3838,7 +3887,7 @@ window.M = window.M || {};
     node.addEventListener('click', e => { if (!e.target.closest('a,button')) node.querySelector(':scope>a').click(); });
     return node;
   }
-  const fromItem = i => card({ rec: i.rec, line: i.text || i.pending !== '—' ? detail(i) : null, note: idleText(i), warn: i.idle > STALE_DAYS, ratio: i.ratio,
+  const fromItem = i => card({ rec: i.rec, line: i.text || i.pending !== '—' ? detail(i) : null, ratio: i.ratio,
     button: i.review ? h('button.nf-btn', { type: 'button', onclick: () => M.logUpdate(i.rec.id) }, 'Actualizar')
       : i.tracked && h('button.nf-add', { type: 'button', title: 'Registrar sesión', 'aria-label': 'Registrar sesión de ' + i.rec.title, onclick: () => M.logSession(i.rec.id) }, icon('plus', 16)) });
 
@@ -3913,7 +3962,7 @@ window.M = window.M || {};
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
         M.siteOf(rec) ? h('p.site-row', M.siteIcon(rec), M.siteOf(rec).name) : null,
-        h('p', [byOf(rec), todayAt(rec), i.text || i.pending !== '—' ? detail(i) : null, idleText(i)].filter(Boolean).join(' · ')),
+        h('p', [byOf(rec), todayAt(rec), i.text || i.pending !== '—' ? detail(i) : null].filter(Boolean).join(' · ')),
         i.ratio == null ? null : h('div.bb-progress' + (i.ratio ? '' : '.zero'), watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
         h('div.bb-actions', h('a.bb-main', { href: link(rec) }, '▶  Continuar'), action(i, 'bb-alt')))]
         : [h('div.bb-text', h('h2', 'Nada en proceso todavía'), h('p', 'Añade un libro o un curso, o cambia uno pendiente a en proceso, y aparecerá aquí.'), h('div.bb-actions',
