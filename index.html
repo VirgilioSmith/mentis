@@ -1340,7 +1340,21 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 .link-add input{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
 .link-add .btn{height:42px}
 .link-state{margin:0}
+.web-glow{display:none}
 .drawer-web{display:block;width:100%;height:auto;aspect-ratio:1200/630;max-height:36vh;flex:none;object-fit:contain;background:#17161a}
+/* Teléfono: un solo diseño, el del libro: la portada flota sobre su propio color */
+@media (max-width:700px){
+  :root:root .page.nf .billboard .bb-stage.web>.web-glow{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-3;filter:blur(38px) saturate(1.25) brightness(.5);transform:scale(1.6)}
+  :root:root .page.nf .billboard .bb-stage.web>img.web{position:relative;z-index:0;flex:none;width:calc(100% - 40px);max-width:none;height:auto;aspect-ratio:1200/630;margin:auto 20px;border-radius:14px;box-shadow:0 18px 34px -12px rgb(0 0 0 / .65)}
+  :root:root .page.nf .billboard .bb-stage.web .bb-text{flex:none}
+  :root:root .page.nf .billboard .bb-stage.web .site-row{display:none}
+  :root:root .page.nf .billboard .bb-stage.web::before,:root:root .page.nf .billboard .bb-stage.web::after{display:none}
+  :root:root .drawer>header.webbed{position:relative;overflow:hidden;isolation:isolate;background:#17161a}
+  :root:root .drawer>header.webbed::before,:root:root .drawer>header.webbed::after{display:none}
+  :root:root .drawer>header.webbed>.web-glow{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;margin:0;filter:blur(38px) saturate(1.25) brightness(.5);transform:scale(1.6)}
+  :root:root .drawer>header.webbed>img.drawer-web{width:100%;max-height:none;background:none;border-radius:14px;object-fit:cover;box-shadow:0 18px 34px -12px rgb(0 0 0 / .65)}
+  :root:root .drawer>header.webbed .drawer-logo{display:none}
+}
 /* La portada en la biblioteca */
 :is(.shelf,.finder) .tile.mark.pic{position:relative;width:100%;height:auto;aspect-ratio:1200/630;border-radius:0;box-shadow:none}
 :is(.shelf,.finder) .tile.mark.pic>img.tile-web{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -1362,6 +1376,7 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   :root:root .billboard .bb-text h2{font-size:clamp(30px,3vw,46px);-webkit-line-clamp:2}
   :root:root .billboard .bb-main,:root:root .billboard .bb-alt{height:40px;padding:0 24px}
 }
+.billboard{touch-action:pan-y;user-select:none;-webkit-user-select:none}
 </style>
 </head>
 <body>
@@ -3582,18 +3597,28 @@ window.M = window.M || {};
   }
 
   /* ── Ficha lateral ── */
+  const phoneNow = () => matchMedia('(max-width:700px)').matches;
+  const webArt = rec => {
+    const src = M.portada?.(rec);
+    return src ? h('img.drawer-web', { src, alt: '', referrerpolicy: 'no-referrer', onerror: e => {
+      const head = e.target.closest('aside')?.querySelector('header');
+      head?.classList.remove('webbed'); head?.querySelector('.web-glow')?.remove(); e.target.remove();
+    } }) : null;
+  };
   function drawer(id, close) {
     const rec = store.record(id);
     if (!rec) return null;
     const spec = SPECS[rec.kind], meta = KINDS[rec.kind];
     const path = store.topicPath(rec.topic_id).map(t => t.name).join(' › ');
     return h('aside.drawer.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + M.ui.tone(rec.topic_id), { 'aria-label': meta.one + ': ' + rec.title },
-      M.portada?.(rec) ? h('img.drawer-web', { src: M.portada(rec), alt: '', referrerpolicy: 'no-referrer', onerror: e => e.target.remove() }) : null,
-      h('header',
+      phoneNow() ? null : webArt(rec),
+      h('header' + (phoneNow() && M.portada?.(rec) ? '.webbed' : ''),
+        M.portada?.(rec) ? h('img.web-glow', { src: M.portada(rec), alt: '', 'aria-hidden': 'true', referrerpolicy: 'no-referrer' }) : null,
         h('div.drawer-id', rec.kind === 'book' || rec.cover_path ? cover(rec) : M.siteOf(rec) ? h('span.drawer-logo', M.siteIcon(rec)) : null, h('div',
           h('small', icon(meta.icon, 14), meta.one + (path ? ' · ' + path : '')),
           h('h2', rec.title),
           M.siteOf(rec) ? h('p.site-row', M.siteOf(rec).name) : null)),
+        phoneNow() ? webArt(rec) : null,
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
           iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), iconBtn('x', 'Cerrar', close))),
       stateSwitch(rec),
@@ -3790,10 +3815,12 @@ window.M = window.M || {};
     const img = h('img.web', { src, alt: '', referrerpolicy: 'no-referrer' });
     img.addEventListener('error', () => {
       const host = img.closest('.nf-card, .bb-stage');
-      host?.classList.remove('web'); host?.querySelector('.web-shade')?.remove(); img.remove();
+      host?.classList.remove('web'); host?.querySelectorAll('.web-shade,.web-glow').forEach(x => x.remove()); img.remove();
     });
     return img;
   };
+  /** La misma portada, difuminada: en el teléfono su color continúa bajo la imagen. */
+  const webGlow = src => h('img.web-glow', { src, alt: '', 'aria-hidden': 'true', referrerpolicy: 'no-referrer', onerror: e => e.target.remove() });
   function card({ rec, line, note, warn, ratio, button, flag, tap }) {
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
     const pic = rec.cover_path || rec.cover_url || rec.isbn, web = M.portada?.(rec), site = !pic && !web && rec.kind !== 'book' && M.siteOf(rec);
@@ -3881,7 +3908,7 @@ window.M = window.M || {};
       if (web) stage.classList.add('web');
       stage.classList.toggle('tap', !!rec);
       stage.onclick = rec ? e => { if (!e.target.closest('a,button')) location.hash = link(rec); } : null;
-      stage.replaceChildren(...(web ? [webImage(web), h('span.web-shade')] : []), ...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', { 'aria-hidden': 'true' }, M.cover(rec)) : null, h('div.bb-text',
+      stage.replaceChildren(...(web ? [webGlow(web), webImage(web), h('span.web-shade')] : []), ...(rec ? [rec.cover_path || rec.cover_url || rec.isbn ? h('div.bb-cover', { 'aria-hidden': 'true' }, M.cover(rec)) : null, h('div.bb-text',
         h('span.bb-emblem', { 'aria-hidden': 'true' }, (rec.kind !== 'book' && M.siteIcon(rec)) || icon(KINDS[rec.kind].icon, 84)),
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
@@ -3900,10 +3927,31 @@ window.M = window.M || {};
       stage,
       h('div.bb-foot', dots,
         h('div.bb-tools', alerts)));
+    let touched = 0, from = null, swiped = false, wheel = 0;
+    const go = n => { if (featured.length < 2) return; slide = (slide + n + featured.length) % featured.length; touched = Date.now(); paint(); };
+    box.addEventListener('pointerdown', e => { swiped = false; from = e.button ? null : { x: e.clientX, y: e.clientY }; });
+    box.addEventListener('pointerup', e => {
+      if (!from) return;
+      const dx = e.clientX - from.x, dy = e.clientY - from.y;
+      from = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) { swiped = true; go(dx < 0 ? 1 : -1); }
+    });
+    box.addEventListener('pointercancel', () => { from = null; });
+    // Lo que se deslizó no cuenta como toque
+    box.addEventListener('click', e => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    box.addEventListener('dragstart', e => e.preventDefault());
+    box.addEventListener('wheel', e => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      if (Date.now() - touched < 500) return;
+      wheel += e.deltaX;
+      if (Math.abs(wheel) > 60) { go(wheel > 0 ? 1 : -1); wheel = 0; }
+    }, { passive: false });
     clearInterval(timer);
     if (featured.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       timer = setInterval(() => {
         if (!box.isConnected) return clearInterval(timer);
+        if (Date.now() - touched < 7000) return;
         if (box.matches(':hover') || box.contains(document.activeElement) || document.querySelector('dialog')) return;
         slide = (slide + 1) % featured.length;
         paint();
