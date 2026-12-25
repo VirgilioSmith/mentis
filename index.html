@@ -796,7 +796,10 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 /* Fortalezas en araña */
 .radar-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
-.radar{width:100%;max-width:700px;height:auto;max-height:70vh;--radar:#5b63d6}
+.radar-wrap>.tabs{max-width:100%;overflow-x:auto;scrollbar-width:none;flex:none}
+.radar-wrap>.tabs button{flex:none;white-space:nowrap}
+@media (min-width:701px){.radar-wrap>.tabs{flex-wrap:wrap;justify-content:center;overflow:visible}}
+.radar{width:100%;max-width:700px;height:auto;max-height:62vh;flex:none;--radar:#5b63d6}
 :root[data-theme=dark] .radar{--radar:#8b92f0}
 .radar .ring{fill:none;stroke:var(--line-strong);stroke-width:1}
 .radar .area{fill:var(--radar);fill-opacity:.32;stroke:var(--radar);stroke-width:2;stroke-linejoin:round}
@@ -3023,7 +3026,89 @@ window.M = window.M || {};
     M.ui.modal('Estadísticas de ' + many, view, c => [btn('Cerrar', c)], { wide: true });
   }
 
-  /** Fortalezas en una araña: una punta por área, según lo que has terminado en ella. */
+  /* Diccionario de habilidades: cada libro o curso se reconoce por las palabras de su nombre
+     (sin acentos; cada una vale como comienzo de palabra, y con $ tiene que ser la palabra entera). */
+  const SKILLS = [
+    ['blandas', 'Blandas', {
+      'Comunicación': 'comunica,communication,conversa,escucha,habilidades profesionales blandas,soft skill,ganar amigos',
+      'Oratoria': 'hablar en publico,oratoria,public speaking,presentacion,discurso',
+      'Liderazgo': 'lider,leader,dirigir equipos,jefe,coaching',
+      'Trabajo en equipo': 'equipo,teamwork,colaboracion',
+      'Negociación': 'negocia,negotiat,conflicto',
+      'Persuasión': 'persua,influencia,influir,convencer,seduccion,leyes del poder',
+      'Relaciones': 'amor,pareja,relacion,codependencia,amigos,limites',
+      'Inteligencia emocional': 'emocion,emotional,empatia,enamorate,autoestima,ansiedad,estres,paz interior,poder del ahora,mindfulness,meditacion',
+      'Disciplina y hábitos': 'disciplina,habito,habit,constancia,minimalis',
+      'Gestión del tiempo': 'tiempo,time management,productiv,productivity,semana laboral,organizacion personal,enfoque',
+      'Mentalidad y propósito': 'mentalidad,mindset,proposito,sentido,crecimiento,exito,fracaso,motivacion,monje,mente millonaria',
+      'Pensamiento crítico': 'critico,critical thinking,logica,decision,problem solving,resolucion de problemas,sesgo,pensar',
+      'Creatividad': 'creativ,design thinking,ideas',
+      'Storytelling': 'storytelling,narrativa,historias'
+    }],
+    ['marketing', 'Marketing y ventas', {
+      'Estrategia de marketing': 'marketing,mercadeo,mercadotecnia',
+      'Ventas': 'venta,vende,vender,sales,selling,cliente,crm',
+      'Persuasión y copy': 'copywriting,palabras que venden,persua,influencia',
+      'Marca': 'marca,branding,brand,vaca purpura,posicionamiento',
+      'Marketing digital': 'digital marketing,marketing digital,seo$,sem$,google ads,email,e commerce,ecommerce,comercio electronico',
+      'Redes y contenido': 'redes sociales,social media,contenido,content,community',
+      'Analítica de marketing': 'marketing analytics,analytics methods for marketing,metricas de marketing',
+      'Servicio al cliente': 'servicio al cliente,customer,experiencia del cliente'
+    }],
+    ['datos', 'Datos y tecnología', {
+      'Análisis de datos': 'data analy,analisis de datos,analytics,analitica,estadistic,statistic,excel',
+      'Inteligencia de negocio': 'business intelligence,inteligencia de negocio,power bi,tableau,dashboard,business analysis',
+      'Visualización': 'visualiza,data storytelling,con datos,power bi,dashboard',
+      'Ingeniería de datos': 'data engineer,warehouse,etl$,sql$,database,base de datos,pipeline',
+      'Gobierno de datos': 'governance,gobierno de datos,data management,gestion de datos,calidad de datos',
+      'Ciencia de datos': 'data science,ciencia de datos,machine learning,aprendizaje automatico',
+      'Programación': 'python,programa,programming,javascript,codigo,code,software,desarrollo web',
+      'Inteligencia artificial': 'inteligencia artificial,artificial intelligence,ia$,ai$,claude,chatgpt,llm$,machine learning',
+      'Automatización': 'automatiza,automation,power platform,power automate,power apps,no code',
+      'Nube y seguridad': 'cloud,nube,azure,aws$,ciberseguridad,cybersecurity,seguridad informatica'
+    }],
+    ['negocios', 'Negocios', {
+      'Gestión de proyectos': 'proyecto,project,scrum,agile,agil,pmp$',
+      'Estrategia': 'estrateg,strateg,oceano azul,leyes del poder,competitiv',
+      'Emprendimiento': 'emprend,entrepreneur,startup,negocios,business model,modelo de negocio',
+      'Finanzas personales': 'dinero,rico,riqueza,millonari,ahorro,cuadrante del flujo',
+      'Finanzas e inversión': 'finanza,finance,financial,inversi,invest,contabilidad,accounting,presupuesto,valoracion,economi',
+      'Operaciones y calidad': 'operaciones,operations,logistica,calidad,quality,lean$,six sigma,procesos,supply',
+      'Personas': 'recursos humanos,talento,human resources,seleccion de personal'
+    }],
+    ['diseno', 'Diseño', {
+      'Experiencia de usuario': 'ux$,user experience,experiencia de usuario,usabilidad',
+      'Interfaces': 'ui$,interfaz,interfaces,figma,web design,diseno web',
+      'Diseño gráfico': 'diseno grafico,graphic,ilustra,photoshop,tipografia,color',
+      'Innovación': 'innova,design thinking,producto,product',
+      'Video y foto': 'video,fotografi,photograph,edicion,audiovisual'
+    }],
+    ['salud', 'Salud', {
+      'Nutrición': 'nutricion,nutrition,alimento,cocina,dieta,comida,grasa',
+      'Ejercicio': 'ejercicio,entrenamiento,fitness,musculo,deporte,grasa',
+      'Descanso': 'sueno,dormir,sleep,descanso',
+      'Salud mental': 'ansiedad,estres,mindfulness,meditacion,paz interior,poder del ahora,terapia',
+      'Salud general': 'salud,health,enfermedad,medicina,longevidad'
+    }],
+    ['cultura', 'Cultura', {
+      'Literatura': 'novela,cuento,poesia,literatura,ficticio,gatsby,mundo feliz',
+      'Historia': 'historia de,history,biografia,civilizacion',
+      'Filosofía': 'filosofi,philosoph,estoic,etica',
+      'Psicología': 'psicolog,psycholog,conducta,comportamiento,cerebro',
+      'Ciencia': 'ciencia,fisica,biologia,quimica,matematica,astronomia',
+      'Idiomas': 'ingles,english,frances,french,idioma,language,portugues'
+    }]
+  ];
+  const skillRules = () => SKILLS.map(([key, label, list]) => [key, label, Object.entries(list).map(([name, words]) =>
+    [name, new RegExp('\\b(?:' + words.split(',').map(w => w.endsWith('$') ? w.slice(0, -1) + '\\b' : w).join('|') + ')')])]);
+  /** Qué habilidades toca un registro: por su nombre; si no dice nada, por su área. */
+  function skillsOf(r, rules) {
+    const find = text => rules.flatMap(([group, , list]) => list.filter(([, re]) => re.test(norm(text))).map(([name]) => ({ group, name })));
+    const byTitle = find(r.title);
+    return byTitle.length ? byTitle : find(store.topicPath(r.topic_id).map(t => t.name).join(' '));
+  }
+
+  /** Fortalezas en una araña: una punta por habilidad, según lo que has terminado. */
   function radarChart(axes, small) {
     const NS = 'http://www.w3.org/2000/svg';
     const el = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
@@ -3034,7 +3119,7 @@ window.M = window.M || {};
     const wrap = name => name.split(' ').reduce((lines, w) => { const last = lines[lines.length - 1]; if (last && (last + ' ' + w).length <= (small ? 12 : 18)) lines[lines.length - 1] += ' ' + w; else lines.push(w); return lines; }, []);
     const points = axes.map((a, i) => at(i, R * a.done / max));
     const tip = a => el('title', {}, a.name + ': ' + a.done + (a.done === 1 ? ' terminado de ' : ' terminados de ') + a.total);
-    return el('svg', { class: 'radar', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Terminados por área. ' + axes.map(a => a.name + ' ' + a.done).join(', ') },
+    return el('svg', { class: 'radar', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Terminados por habilidad. ' + axes.map(a => a.name + ' ' + a.done).join(', ') },
       ...[1, 2, 3, 4, 5].map(n => el('circle', { class: 'ring', cx, cy, r: R * n / 5 })),
       ...axes.map((a, i) => { const [x, y] = at(i, R); return el('line', { class: 'ring', x1: cx, y1: cy, x2: x, y2: y }); }),
       el('polygon', { class: 'area', points: points.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') }),
@@ -3049,25 +3134,26 @@ window.M = window.M || {};
   }
 
   function fodaDialog() {
-    const areas = new Map();
-    const rows = ['book', 'course', 'certification', 'document'].flatMap(k => store.records(k));
-    // Con clasificación, cada punta es un área; sin ella, un tipo
-    const byArea = rows.filter(r => store.discipline(r.topic_id)).length > 0;
-    for (const r of rows) {
-      const name = byArea ? store.discipline(r.topic_id)?.name : KINDS[r.kind].many;
-      if (!name) continue;
-      const a = areas.get(name) || areas.set(name, { name, done: 0, total: 0 }).get(name);
-      a.total++;
-      if (stateOf(r) === 'hecho') a.done++;
-    }
-    // Una araña necesita al menos tres puntas; con muchas áreas quedan las que más material tienen
-    if (!byArea) for (const k of ['book', 'course', 'certification']) if (!areas.has(KINDS[k].many)) areas.set(KINDS[k].many, { name: KINDS[k].many, done: 0, total: 0 });
-    for (let i = 1; areas.size < 3; i++) areas.set('·' + i, { name: '—', done: 0, total: 0 });
-    const axes = [...areas.values()].sort((a, b) => b.total - a.total).slice(0, 18)
+    const rules = skillRules(), small = matchMedia('(max-width:700px)').matches;
+    const rows = ['book', 'course', 'certification', 'document'].flatMap(k => store.records(k))
+      .map(r => ({ done: stateOf(r) === 'hecho', skills: skillsOf(r, rules) }));
+    // General: una punta por grupo. Dentro de un grupo: una por habilidad, también las que están en cero
+    const axesOf = view => (view === 'general'
+      ? rules.map(([key, label]) => [label, s => s.group === key])
+      : rules.find(g => g[0] === view)[2].map(([name]) => [name, s => s.group === view && s.name === name]))
+      .map(([name, is]) => { const mine = rows.filter(r => r.skills.some(is)); return { name, total: mine.length, done: mine.filter(r => r.done).length }; })
       .sort((a, b) => b.done - a.done || b.total - a.total || a.name.localeCompare(b.name, 'es')); // de más fuerte a menos, en el sentido del reloj
-    M.ui.modal('Tus fortalezas', h('div.radar-wrap', radarChart(axes, matchMedia('(max-width:700px)').matches),
-      h('p.muted', byArea ? 'Terminados por área.' : 'Terminados por tipo. Si les pones clasificación, se agrupa por área.')),
-      c => [btn('Cerrar', c)], { wide: true });
+    const unknown = rows.filter(r => !r.skills.length).length;
+    const body = h('div.radar-wrap');
+    const draw = view => {
+      body.replaceChildren(...[
+        tabs([['general', 'General'], ...rules.map(([key, label]) => [key, label])], view, draw),
+        radarChart(axesOf(view), small),
+        h('p.muted', 'Terminados por habilidad, según el nombre de cada uno.' + (unknown ? ' Sin reconocer: ' + unknown + '.' : ''))
+      ]);
+    };
+    draw('general');
+    M.ui.modal('Tus fortalezas', body, c => [btn('Cerrar', c)], { wide: true });
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
