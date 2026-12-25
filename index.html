@@ -117,8 +117,22 @@ textarea{height:auto;resize:vertical}
 .gate-tabs button{flex:1;height:40px;border:0;background:none;color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:700;border-radius:999px;cursor:pointer}
 .gate-tabs button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 5px rgb(0 0 0 / .14)}
 :root[data-theme=dark] .gate-tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.gate-skip{min-height:40px;border:0;background:none;color:var(--mute);cursor:pointer;font:inherit;font-size:12.5px;font-weight:700}
 .gate-status{font-weight:700}
+.site-ic{width:15px;height:15px;border-radius:4px;vertical-align:-3px;margin-right:6px;object-fit:contain;background:#fff;flex:none}
+.site-ic.letter{display:inline-grid;place-items:center;font:700 9px/1 var(--sans,sans-serif);color:#333;border:1px solid var(--line)}
+.site-row{display:flex;align-items:center;margin:4px 0 0;font-size:12.5px;font-weight:700}
+#tour{position:fixed;inset:0;z-index:120}
+#tour.dim{background:rgb(10 12 18 / .6)}
+.tour-spot{position:fixed;border-radius:16px;box-shadow:0 0 0 2px #8b92f0,0 0 0 200vmax rgb(10 12 18 / .6);transition:left .25s,top .25s,width .25s,height .25s;pointer-events:none}
+.tour-card{position:fixed;left:50%;translate:-50% 0;bottom:max(16px,env(safe-area-inset-bottom));width:min(420px,calc(100% - 24px));padding:18px 20px;border-radius:20px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow-lg);display:flex;flex-direction:column;gap:8px}
+.tour-card.up{bottom:auto;top:max(16px,env(safe-area-inset-top))}
+.tour-card small{color:var(--mute);font-weight:700}
+.tour-card h3{margin:0;font:400 24px/1.1 var(--serif)}
+.tour-card p{margin:0;font-size:14px;color:var(--ink-2)}
+.tour-card .tour-ex{padding:10px 12px;border-radius:12px;background:var(--bg)}
+.tour-nav{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+.tour-nav .tour-exit{margin-right:auto}
+.tour-nav .btn{min-height:40px}
 .gate-card p.gate-status:empty{display:none}
 .stages{flex:1;min-height:0;overflow:auto;padding:2px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));grid-auto-rows:max-content;gap:10px;align-content:start}
 .paths{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
@@ -1590,60 +1604,44 @@ window.M = window.M || {};
 })(window.M);
 </script>
 <script>
-/* mentis · persistencia local: datos en localStorage, documentos y portadas en IndexedDB.
-   Es el único punto que habría que sustituir para sincronizar con un servidor. */
+/* mentis · nada se guarda en el navegador: los datos, documentos y portadas viven en la memoria
+   mientras la página está abierta, y en tu cuenta. Lo que dejó una versión anterior se lee una vez
+   y se borra cuando ya está en la cuenta. */
 window.M = window.M || {};
 (function (M) {
   'use strict';
   const KEY = 'mentis.db';
   const MAX_FILE = 25 * 1024 * 1024;
   const TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
-  let lastRaw = null;
-
   const persistence = {
+    /** Solo lo que dejó una versión anterior. */
     read() {
-      const raw = localStorage.getItem(KEY);
-      lastRaw = raw;
+      let raw = null;
+      try { raw = localStorage.getItem(KEY); } catch (e) { return null; }
       if (!raw) return null;
       try { return JSON.parse(raw); }
-      catch (e) {
-        localStorage.setItem(KEY + '.damaged.' + Date.now(), raw); // nunca se pierde lo que había
-        throw new M.StoreError('Los datos guardados estaban dañados. Se conservó una copia y se inició de nuevo.');
-      }
+      catch (e) { throw new M.StoreError('Había datos antiguos dañados en este navegador; no se tocaron.'); }
     },
-    save(db) {
-      if (localStorage.getItem(KEY) !== lastRaw) throw new M.StoreError('Otra pestaña cambió los datos. Recarga la página antes de seguir.');
-      const raw = JSON.stringify(db);
-      try { localStorage.setItem(KEY, raw); }
-      catch (e) { throw new M.StoreError('No queda espacio en el navegador.'); }
-      lastRaw = raw;
-    },
-    changed: () => localStorage.getItem(KEY) !== lastRaw
-  };
-  /** Si otra pestaña guardó, se trabaja sobre lo suyo: así nunca se sube a la cuenta una copia atrasada. */
-  M.adopt = () => {
-    if (!persistence.changed()) return;
-    try {
-      const db = persistence.read();
-      if (db) { M.store.load(db); M.render(); }
-    } catch (e) { M.ui.toast(e.message, 'neg'); }
+    save() { /* la cuenta es el único sitio donde se guarda */ }
   };
 
-  let idb = null;
-  const open = () => idb || (idb = new Promise((ok, ko) => {
-    const r = indexedDB.open('mentis', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('files');
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => { idb = null; ko(new M.StoreError('No se pudo abrir el almacén de documentos')); };
-  }));
-  const tx = async (mode, fn) => {
-    const db = await open();
-    return new Promise((ok, ko) => {
-      const t = db.transaction('files', mode);
-      const req = fn(t.objectStore('files'));
-      t.oncomplete = () => ok(req.result);
-      t.onerror = t.onabort = () => ko(new M.StoreError('No se pudo acceder al documento'));
-    });
+  const mem = new Map();
+  /** Un archivo que dejó una versión anterior. No crea el almacén si no existía. */
+  const legacy = async path => {
+    try {
+      if (!(await indexedDB.databases()).some(d => d.name === 'mentis')) return;
+      const db = await new Promise((ok, ko) => { const r = indexedDB.open('mentis'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+      try {
+        return await new Promise((ok, ko) => { const q = db.transaction('files').objectStore('files').get(path); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); });
+      } finally { db.close(); }
+    } catch (e) { /* sin archivos antiguos */ }
+  };
+  /** Borra del navegador todo lo de mentis. Solo se llama cuando la cuenta ya lo tiene. */
+  M.forgetBrowser = () => {
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('mentis.') && !k.includes('.damaged.')) localStorage.removeItem(k);
+      indexedDB.deleteDatabase('mentis');
+    } catch (e) { /* el navegador no deja tocar su almacén */ }
   };
 
   const files = {
@@ -1654,14 +1652,17 @@ window.M = window.M || {};
     async put(file) {
       this.check(file);
       const path = M.uid();
-      await tx('readwrite', s => s.put({ blob: file, name: file.name }, path));
+      mem.set(path, { blob: file, name: file.name });
       return path;
     },
-    get: path => tx('readonly', s => s.get(path)),
-    remove: path => tx('readwrite', s => s.delete(path)),
-    keys: () => tx('readonly', s => s.getAllKeys()),
-    set: (path, value) => tx('readwrite', s => s.put(value, path)),
-    clear: () => tx('readwrite', s => s.clear()),
+    async get(path) {
+      if (!mem.has(path)) { const old = await legacy(path); if (old) mem.set(path, old); }
+      return mem.get(path);
+    },
+    remove: async path => { mem.delete(path); },
+    keys: async () => [...mem.keys()],
+    set: async (path, value) => { mem.set(path, value); },
+    clear: async () => mem.clear(),
     /** Rutas de archivo que alguna ficha usa. */
     referenced(db) {
       return new Set([...['books', 'courses', 'certifications', 'research', 'documents', 'cases'].flatMap(t => (db[t] || []).map(x => x.cover_path)), ...db.certifications.map(c => c.document_path), ...db.research.map(r => r.document_path), ...(db.documents || []).map(d => d.document_path)].filter(Boolean));
@@ -1672,7 +1673,7 @@ window.M = window.M || {};
     }
   };
 
-  Object.assign(M, { persistence, files, STORAGE_KEY: KEY });
+  Object.assign(M, { persistence, files });
 })(window.M);
 </script>
 <script>
@@ -2284,7 +2285,7 @@ window.M = window.M || {};
   }
 
   /** Alta y edición de cualquier registro. */
-  function editRecord(kind, id, preset = {}, done, from) {
+  function editRecord(kind, id, preset = {}, done) {
     const spec = SPECS[kind];
     const rec = id ? store.record(id) : { ...preset };
     const table_ = KINDS[kind].table;
@@ -2326,22 +2327,14 @@ window.M = window.M || {};
       catch (e) { if (uploaded) await M.files.remove(uploaded); throw e; }
       if (replaced) await M.files.remove(replaced);
       if (done) done(rid);
-    }, from ? {
-      // Abierto desde una lista: este es el único panel, y desde aquí se llega a lo demás
-      extra: (close, dirty) => {
-        shut = close; changed = dirty;
-        const leave = () => { close(); location.hash = '#/' + from + '/' + id; };
-        return [btn('Eliminar', () => deleteRecord(rec, close), { icon: 'trash' }),
-          btn('Ver ficha', () => dirty() ? confirmBox('Descartar lo escrito', 'Lo que escribiste no se ha guardado.', 'Descartar', leave) : leave())];
-      }
-    } : {});
+    }, movable ? { extra: (close, dirty) => { shut = close; changed = dirty; return []; } } : {});
     if (!movable) return;
     const box = [...document.querySelectorAll('dialog')].pop();
     const to = kind_ => moveKind(rec, kind_, () => {
       (shut || (() => box.querySelector('.modal-head button, header button')?.click()))();
-      const detail = location.hash.endsWith('/' + id);
-      if (detail) location.hash = '#/' + KINDS[kind_].route + '/' + id;
-      editRecord(kind_, id, {}, done, from);
+      // Sin «hashchange», que cerraría el formulario recién abierto
+      if (location.hash.endsWith('/' + id)) { history.replaceState(null, '', '#/' + KINDS[kind_].route + '/' + id); M.render(); }
+      editRecord(kind_, id, {}, done);
     }, changed?.() ?? false);
     box.querySelector('form').prepend(h('div.field.wide.kind-pick', h('span', 'Tipo'), h('span.seg', MOVABLE.map(k =>
       h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': String(k === kind), onclick: () => k !== kind && to(k) }, KINDS[k].one)))));
@@ -3157,7 +3150,7 @@ window.M = window.M || {};
       return g;
     };
     return el('svg', { class: 'radar', viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': 'Terminados por habilidad. ' + axes.map(a => a.name + ' ' + a.done).join(', ') },
-      el('polygon', { class: 'have grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px', points: axes.map((a, i) => at(i, R * levelOf(a.total) / TOP)).map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') }),
+      el('polygon', { class: 'have grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px', points: axes.map((a, i) => at(i, R * a.have / TOP)).map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') }),
       el('polygon', { class: 'area grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px', points: points.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') }),
       ...[1, 2, 3, 4, 5].map(n => el('circle', { class: 'ring', cx, cy, r: R * n / 5 })),
       ...axes.map((a, i) => { const [x, y] = at(i, R); return el('line', { class: 'spoke' + (a.name === chosen ? ' on' : ''), x1: cx, y1: cy, x2: x, y2: y }); }),
@@ -3174,17 +3167,23 @@ window.M = window.M || {};
     const rules = skillRules(), small = matchMedia('(max-width:700px)').matches;
     const rows = ['book', 'course', 'certification', 'document'].flatMap(k => store.records(k))
       .map(r => ({ r, state: stateOf(r), skills: skillsOf(r, rules) }));
-    // Cada punta es una habilidad. General reúne las que ya tienen algo terminado (de 12 a 18), así la
-    // figura se llena; dentro de un grupo son las suyas (cinco como mínimo) y debajo se nombra lo que falta
+    // General resume: una punta por área, con el promedio de sus habilidades que tienen algo en tu biblioteca.
+    // Dentro de un área cada punta es una habilidad (cinco como mínimo) y debajo se nombra lo que falta
+    const count = items => items.filter(x => x.state === 'hecho').length;
+    const skillsIn = (group, list) => list.map(([name]) => {
+      const mine = rows.filter(x => x.skills.some(k => k.group === group && k.name === name)), done = count(mine);
+      return { name, mine, total: mine.length, done, level: levelOf(done), have: levelOf(mine.length) };
+    });
+    const average = (list, key) => list.length ? Math.round(list.reduce((n, a) => n + a[key], 0) / list.length) : 0;
     const axesOf = view => {
-      const all = rules.filter(g => view === 'general' || g[0] === view).flatMap(([group, , list]) => list.map(([name]) => {
-        const mine = rows.filter(x => x.skills.some(k => k.group === group && k.name === name)), done = mine.filter(x => x.state === 'hecho').length;
-        return { name, mine, total: mine.length, done, level: levelOf(done) };
-      }));
-      const [min, max] = view === 'general' ? [12, 18] : [5, all.length];
+      if (view === 'general') return { rest: [], shown: rules.map(([group, name, list]) => {
+        const mine = rows.filter(x => x.skills.some(k => k.group === group)), used = skillsIn(group, list).filter(a => a.total);
+        return { name, mine, total: mine.length, done: count(mine), level: average(used, 'level'), have: average(used, 'have') };
+      }) };
+      const [group, , list] = rules.find(g => g[0] === view), all = skillsIn(group, list);
       const best = [...all].sort((a, b) => b.done - a.done || b.total - a.total);
-      const keep = new Set(best.slice(0, Math.min(max, Math.max(min, all.filter(a => a.done).length))));
-      return { shown: all.filter(a => keep.has(a)), rest: view === 'general' ? [] : all.filter(a => !a.done) };
+      const keep = new Set(best.slice(0, Math.max(5, all.filter(a => a.done).length)));
+      return { shown: all.filter(a => keep.has(a)), rest: all.filter(a => !a.done) };
     };
     const order = { curso: 0, pendiente: 1, hecho: 3 };
     const body = h('div.radar-wrap');
@@ -3196,7 +3195,7 @@ window.M = window.M || {};
           h('span', r.title), h('small' + (state === 'hecho' ? '.ok' : ''), STATES[state]?.[0] || KINDS[r.kind].one))))) : null);
     const draw = (view, chosen) => {
       const { shown: axes, rest } = axesOf(view), at = [...axes, ...rest].find(a => a.name === chosen);
-      // Tocar una habilidad enseña qué cuenta
+      // Tocar un área o una habilidad enseña qué cuenta
       const pick = a => draw(view, a.name === chosen ? null : a.name);
       const chart = radarChart(axes, small, pick, chosen);
       if (chosen !== undefined) chart.classList.add('still'); // la entrada solo se anima al cambiar de vista
@@ -3222,6 +3221,39 @@ window.M = window.M || {};
     const v = r.kind === 'case' || r.kind === 'document' ? r.study_status : r.status;
     return { leyendo: 'curso', en_curso: 'curso', aprendiendo: 'curso', pendiente: 'pendiente', terminado: 'hecho', completado: 'hecho', aprendido: 'hecho' }[v] || '';
   }
+  /* De dónde es cada contenido: el icono de su página (por el enlace o, si no lo tiene, por el nombre de la plataforma) */
+  const SITES = [['udemy', 'udemy.com', 'Udemy'], ['coursera', 'coursera.org', 'Coursera'], ['linkedin', 'linkedin.com', 'LinkedIn Learning'], ['platzi', 'platzi.com', 'Platzi'],
+    ['domestika', 'domestika.org', 'Domestika'], ['crehana', 'crehana.com', 'Crehana'], ['edx', 'edx.org', 'edX'], ['udacity', 'udacity.com', 'Udacity'], ['datacamp', 'datacamp.com', 'DataCamp'],
+    ['skillshare', 'skillshare.com', 'Skillshare'], ['masterclass', 'masterclass.com', 'MasterClass'], ['khan academy', 'khanacademy.org', 'Khan Academy'], ['hubspot', 'academy.hubspot.com', 'HubSpot'],
+    ['youtube', 'youtube.com', 'YouTube'], ['youtu be', 'youtube.com', 'YouTube'], ['claude', 'anthropic.com', 'Anthropic'], ['anthropic', 'anthropic.com', 'Anthropic'], ['learn microsoft', 'learn.microsoft.com', 'Microsoft Learn'],
+    ['microsoft learn', 'learn.microsoft.com', 'Microsoft Learn'], ['microsoft', 'microsoft.com', 'Microsoft'], ['google', 'google.com', 'Google'], ['cisco', 'netacad.com', 'Cisco'], ['aws', 'aws.amazon.com', 'AWS'], ['ibm', 'ibm.com', 'IBM']];
+  const known = text => { const t = ' ' + norm(text || '') + ' '; return SITES.find(x => t.includes(' ' + x[0] + ' ')); };
+  function siteOf(r) {
+    let host = '';
+    try { const u = new URL(r.url || r.verify_url); if (u.protocol.startsWith('http')) host = u.hostname.replace(/^www\./, ''); } catch (e) { /* sin enlace */ }
+    if (host) {
+      const k = known(host.replace(/\./g, ' '));
+      return { host, name: k ? k[2] : host };
+    }
+    const k = known(r.platform) || known(r.institution) || known(r.issuer);
+    return k ? { host: k[1], name: k[2] } : null;
+  }
+  /** Solo se envía el nombre del sitio para pedir su icono; si no llega, queda su inicial. */
+  function siteIcon(r) {
+    const site = siteOf(r);
+    if (!site) return null;
+    const img = h('img.site-ic', { src: 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(site.host), alt: site.name, title: site.name, referrerpolicy: 'no-referrer', loading: 'lazy' });
+    img.addEventListener('error', () => img.replaceWith(h('span.site-ic.letter', { title: site.name, 'aria-label': site.name }, site.name[0].toUpperCase())));
+    return img;
+  }
+  /** La línea de una tarjeta, con el icono y el nombre de la página delante. */
+  function siteLine(r, line) {
+    const site = siteOf(r);
+    if (!site) return [line];
+    return [siteIcon(r), norm(line).includes(norm(site.name)) ? line : site.name + ' · ' + line];
+  }
+  Object.assign(M, { siteOf, siteIcon, siteLine });
+
   const byWho = r => M.authorNames(r) || r.institution || r.platform || r.issuer || r.source || E.caseSubject[r.subject] || '';
 
   /** Primero se elige qué es; después, su formulario de siempre. */
@@ -3231,7 +3263,7 @@ window.M = window.M || {};
   }
 
   /** Un clic abre un solo panel: se cambia y se guarda. La ficha queda a un botón. */
-  M.openEdit = (path, r) => M.editRecord(r.kind, r.id, {}, null, path);
+  M.openEdit = (path, r) => { location.hash = '#/' + path + '/' + r.id; };
 
   const bySchedule = (a, b) => (a.plan_from || '9999').localeCompare(b.plan_from || '9999') || (a.plan_time || '').localeCompare(b.plan_time || '');
 
@@ -3279,7 +3311,7 @@ window.M = window.M || {};
       const bar = progressCell(r);
       box.append(h('a.shelf-item', { href: '#/' + KINDS[r.kind].route + '/' + r.id, onclick: e => { e.preventDefault(); open(r); } },
         thumb(r, covers),
-        h('span.shelf-text', h('b', r.title), shelfLine(r) === KINDS[r.kind].one && r.kind === 'book' ? null : h('small', shelfLine(r)), bar instanceof Node ? bar : null),
+        h('span.shelf-text', h('b', r.title), shelfLine(r) === KINDS[r.kind].one && r.kind === 'book' ? null : h('small', siteLine(r, shelfLine(r))), bar instanceof Node ? bar : null),
         !covers && state ? badge(...state) : null));
     }
     return box;
@@ -3472,7 +3504,7 @@ window.M = window.M || {};
         h('div.drawer-id', (rec.kind === 'book' || rec.cover_path) && cover(rec), h('div',
           h('small', icon(meta.icon, 14), meta.one + (path ? ' · ' + path : '')),
           h('h2', rec.title),
-          null)),
+          M.siteOf(rec) ? h('p.site-row', M.siteIcon(rec), M.siteOf(rec).name) : null)),
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
           iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), iconBtn('x', 'Cerrar', close))),
       stateSwitch(rec),
@@ -3732,6 +3764,7 @@ window.M = window.M || {};
         h('span.bb-emblem', { 'aria-hidden': 'true' }, icon(KINDS[rec.kind].icon, 84)),
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
+        M.siteOf(rec) ? h('p.site-row', M.siteIcon(rec), M.siteOf(rec).name) : null,
         h('p', [byOf(rec), todayAt(rec), i.text || i.pending !== '—' ? detail(i) : null, idleText(i)].filter(Boolean).join(' · ')),
         i.ratio == null ? null : h('div.bb-progress' + (i.ratio ? '' : '.zero'), watch(i.ratio), h('b', Math.round(100 * i.ratio) + '%')),
         h('div.bb-actions', h('a.bb-main', { href: link(rec), onclick: fill(i) }, '▶  Continuar'), action(i, 'bb-alt')))]
@@ -3927,7 +3960,7 @@ window.M = window.M || {};
     const done = studiedOn(c.id, date).length > 0, share = Math.max(1, Math.round(x.minutes / x.courses.length));
     return h('div.plan-row' + (done ? '.done' : '') + (justMarked === c.id + '|' + date ? '.pop' : ''),
       h('input', { type: 'checkbox', checked: done, disabled: date > today() || date < addDays(today(), -1), title: date > today() ? 'Se marca cuando llegue el día' : date < addDays(today(), -1) ? (done ? 'Hecho' : 'Pasó el plazo: el día se sumó al final') : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
-      h('div', h('a.plan-course', { href: '#/' + KINDS[c.kind].route + '/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit(KINDS[c.kind].route, { kind: c.kind, id: c.id }); } }, c.title),
+      h('div', h('a.plan-course', { href: '#/' + KINDS[c.kind].route + '/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit(KINDS[c.kind].route, { kind: c.kind, id: c.id }); } }, M.siteIcon(c), c.title),
         c.url ? h('a.plan-where', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, (c.platform || c.institution || c.issuer || (c.kind === 'course' ? 'Abrir curso' : 'Abrir lectura')) + ' ↗')
           : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null,
         nextPart(c.id)));
@@ -4086,10 +4119,13 @@ window.M = window.M || {};
   localStorage.removeItem('mentis.gcal');
 
   /* URL del calendario (para TickTick y demás): mentis sube una copia a un servidor cada vez que algo cambia.
-     Quien tiene la URL puede leerlo; solo este navegador, que guarda la clave de escritura, puede cambiarlo. */
+     Quien tiene la URL puede leerlo; solo tu cuenta, que guarda la clave de escritura, puede cambiarlo. */
   const FKEY = 'mentis.feed';
   const FEED = 'https://sxzpfkhqmovtebvbeldi.supabase.co/functions/v1/mentis-calendario';
-  const fRead = () => { try { return JSON.parse(localStorage.getItem(FKEY)); } catch (e) { return null; } };
+  let fKeys = null;
+  try { fKeys = JSON.parse(localStorage.getItem(FKEY)); } catch (e) { /* sin clave antigua */ }
+  const fRead = () => fKeys, fWrite = v => { fKeys = v; };
+  M.feedStore = { get: fRead, set: fWrite };
   const feed_ = { note: '', timer: null, queue: Promise.resolve() };
   const randomKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
   const feedUrl = f => FEED + '/' + f.read + '.ics';
@@ -4112,14 +4148,14 @@ window.M = window.M || {};
       try {
         await fCall('PUT', { write: f.write, read: f.read, ics });
         // Si la URL se quitó o cambió mientras subía, no se revive
-        if (fRead()?.write === f.write) { localStorage.setItem(FKEY, JSON.stringify({ ...f, mark })); fSay('URL al día.'); }
+        if (fRead()?.write === f.write) { fWrite({ ...f, mark }); fSay('URL al día.'); }
       } catch (e) { fSay(e.message); }
     });
     return feed_.queue;
   }
 
   async function createFeed() {
-    if (!fRead()) { localStorage.setItem(FKEY, JSON.stringify({ write: randomKey(), read: randomKey(), since: today() })); M.cloud?.touch(); }
+    if (!fRead()) { fWrite({ write: randomKey(), read: randomKey(), since: today() }); M.cloud?.touch(); }
     await pushFeed();
   }
 
@@ -4129,7 +4165,7 @@ window.M = window.M || {};
     await feed_.queue;
     try {
       await fCall('DELETE', { write: f.write });
-      localStorage.removeItem(FKEY);
+      fWrite(null);
       M.cloud?.touch();
       fSay('URL eliminada: ya no muestra nada.');
     } catch (e) { fSay(e.message); }
@@ -4272,7 +4308,7 @@ window.M = window.M || {};
         counted.length ? h('div.stage-progress', M.ui.progress(done / counted.length), h('small.muted', done + ' de ' + counted.length)) : null,
         h('ul', steps.map(x => h('li', icon(KINDS[x.rec.kind].icon, 14),
           h('a' + (isDone(x.rec) ? '.done' : ''), { href: '#/' + KINDS[x.rec.kind].route + '/' + x.rec.id, onclick: e => { e.preventDefault(); M.openEdit(KINDS[x.rec.kind].route, { kind: x.rec.kind, id: x.rec.id }); } },
-            h('span.stage-title', x.rec.title), h('small', x.rec.kind === 'course' ? x.rec.platform || x.rec.institution || '' : KINDS[x.rec.kind].one)),
+            h('span.stage-title', x.rec.title), h('small', M.siteLine(x.rec, x.rec.kind === 'course' ? x.rec.platform || x.rec.institution || '' : KINDS[x.rec.kind].one))),
           iconBtn('x', 'Quitar de la etapa', () => M.ui.confirmBox('Quitar de la etapa', '«' + x.rec.title + '» sale de esta etapa. No se borra de tu biblioteca.', 'Quitar', () => attempt(() => store.apply([del('links', x.link.id)]), 'Quitado de la etapa')))))),
         btn('Añadir', () => addStep(stage), { icon: 'plus' }));
     })));
@@ -4295,7 +4331,7 @@ window.M = window.M || {};
 })(window.M);
 </script>
 <script>
-/* mentis · Conocimiento: clasificación, explorador, red de conexiones y búsqueda global. */
+/* mentis · búsqueda global. */
 window.M = window.M || {};
 (function (M) {
   'use strict';
@@ -4305,7 +4341,6 @@ window.M = window.M || {};
 
   // Las rutas ya no forman parte de mentis; las guardadas se conservan, pero no se muestran.
   const shown = () => store.all('nodes').filter(n => !['route', 'insight', 'competency'].includes(n.kind));
-  let view = 'clasificacion', selected = null, q = '', kind = '';
   const open = id => {
     const n = store.get('nodes', id);
     if (['book', 'course', 'certification', 'research', 'case', 'document'].includes(n.kind)) M.openEdit(KINDS[n.kind].route, n);
@@ -4364,7 +4399,7 @@ window.M = window.M || {};
     const item = (n, words) => {
       const rec = store.record(n.id);
       return h('button.shelf-item', { type: 'button', onclick: () => { close(); open(n.id); } }, M.thumb(rec),
-        h('span.shelf-text', h('b', lit(rec.title, words)), h('small', M.shelfLine(rec))));
+        h('span.shelf-text', h('b', lit(rec.title, words)), h('small', M.siteLine(rec, M.shelfLine(rec)))));
     };
     const recent = () => {
       const ids = [...store.all('sessions')].sort((a, b) => b.on_date.localeCompare(a.on_date)).map(x => x.node_id);
@@ -4412,14 +4447,14 @@ window.M = window.M || {};
         const rec = store.record(n.id), line = M.shelfLine(rec);
         return h('li' + (i === at ? '.on' : ''), { role: 'option', 'aria-selected': String(i === at), onclick: () => go(n) },
           h('span.pal-thumb', { 'aria-hidden': 'true' }, M.thumb(rec)),
-          h('span.grow.pal-text', h('b', lit(rec.title, words)), line && line !== KINDS[n.kind].one ? h('small', line) : null),
+          h('span.grow.pal-text', h('b', lit(rec.title, words)), line && line !== KINDS[n.kind].one || M.siteOf(rec) ? h('small', M.siteLine(rec, line)) : null),
           h('small.muted', KINDS[n.kind].one));
       };
       list.replaceChildren(...(!input.value && results.length ? [h('li.head', { role: 'presentation' }, 'Recientes')] : []), ...results.map(row),
         ...(!results.length ? [h('li.none', input.value ? 'Sin resultados' : 'Escribe para buscar en todo tu conocimiento')] : []));
       list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
     };
-    input.addEventListener('input', () => { results = input.value.trim() ? search(input.value).filter(fits) : recent(); at = 0; draw(); });
+    input.addEventListener('input', () => { results = input.value.trim() ? search(input.value).filter(n => !HIDDEN.includes(n.kind) && fits(n)) : recent(); at = 0; draw(); });
     input.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(0, Math.min(results.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))); draw(); }
       if (e.key === 'Enter' && results[at]) go(results[at]);
@@ -4433,229 +4468,8 @@ window.M = window.M || {};
     input.focus();
   }
 
-  const descendants = id => {
-    const out = new Set([id]);
-    let grew = true;
-    while (grew) { grew = false; for (const t of store.all('taxonomy')) if (out.has(t.parent_id) && !out.has(t.id)) { out.add(t.id); grew = true; } }
-    return out;
-  };
-
-  function editTopic(topic, parent) {
-    const level = topic ? topic.level : parent ? parent.level + 1 : 1;
-    formModal((topic ? 'Renombrar ' : 'Nuevo: ') + LEVELS[level - 1].toLowerCase(), [{ k: 'name', label: 'Nombre', req: true, wide: true }], topic || {},
-      v => store.apply([topic ? upd('taxonomy', { id: topic.id, name: v.name }) : add('taxonomy', { name: v.name, level, parent_id: parent?.id || null })]));
-  }
-
-  function classification() {
-    const all = store.all('taxonomy');
-    const nodes = shown();
-    const count = id => { const d = descendants(id); return nodes.filter(n => d.has(n.topic_id)).length; };
-    const open_ = new Set(selected ? store.topicPath(selected).map(t => t.id) : []);
-    const branch = parentId => h('ul.tree', all.filter(t => (t.parent_id || null) === parentId).sort((a, b) => a.name.localeCompare(b.name, 'es')).map(t => {
-      const kids = all.some(x => x.parent_id === t.id);
-      return h('li',
-        h('div.tree-row' + (selected === t.id ? '.on' : ''),
-          h('button.tree-name', { type: 'button', 'aria-expanded': kids ? String(open_.has(t.id)) : null, onclick: () => { selected = selected === t.id ? t.parent_id : t.id; M.render(); } },
-            h('span.caret', kids ? (open_.has(t.id) ? '▾' : '▸') : ''), t.name, h('em', String(count(t.id) || ''))),
-          t.level < 4 && iconBtn('plus', 'Añadir ' + LEVELS[t.level].toLowerCase() + ' en ' + t.name, () => editTopic(null, t)),
-          iconBtn('edit', 'Renombrar ' + t.name, () => editTopic(t)),
-          iconBtn('trash', 'Eliminar ' + t.name, () => confirmBox('Eliminar ' + LEVELS[t.level - 1].toLowerCase(), '«' + t.name + '» se eliminará.', 'Eliminar', () => attempt(() => { store.apply([del('taxonomy', t.id)]); if (selected === t.id) selected = null; }, 'Eliminado')))),
-        kids && open_.has(t.id) ? branch(t.id) : null);
-    }));
-    const within = selected ? descendants(selected) : null;
-    const rows = nodes.filter(n => n.kind !== 'author' && (!within || within.has(n.topic_id)));
-    return h('div.two-col',
-      h('section.card.fill', h('header', h('h3', 'Disciplina › Área › Tema › Concepto'), btn('Disciplina', () => editTopic(null, null), { icon: 'plus' })), h('div.page-body', all.length ? branch(null) : emptyState('Crea tu primera disciplina.'))),
-      h('section.card.fill', h('header', h('h3', selected ? store.topicPath(selected).map(t => t.name).join(' › ') : 'Todo el conocimiento'), h('span.count', String(rows.length))),
-        h('div.page-body', nodeTable(rows, 'bytopic'))));
-  }
-
-  const nodeTable = (rows, id) => table(id, [
-    { label: 'Título', get: n => h('b', n.title), sort: n => n.title },
-    { label: 'Tipo', width: '150px', get: n => KINDS[n.kind].one },
-    { label: 'Conexiones', width: '120px', num: true, get: n => store.linksOf(n.id).length || (matchMedia('(max-width:700px)').matches ? '' : 0), sort: n => store.linksOf(n.id).length }
-  ], rows, n => open(n.id), 'Nada por aquí todavía.');
-
-  function explorer() {
-    const body = h('div.page-body');
-    const draw = () => {
-      let rows = q.startsWith('#') ? shown().filter(n => n.tags.includes(q.slice(1))) : q ? search(q, 500) : shown();
-      body.replaceChildren(nodeTable(rows.filter(n => !kind || n.kind === kind), 'explore'));
-    };
-    draw();
-    const input = h('input.filter', { type: 'search', placeholder: 'Buscar en todo…', 'aria-label': 'Buscar', value: q, oninput: e => { q = e.target.value; draw(); } });
-    return h('section.card.fill', h('header',
-      input,
-      h('select', { 'aria-label': 'Tipo', onchange: e => { kind = e.target.value; draw(); } }, h('option', { value: '' }, 'Todos los tipos'), Object.entries(KINDS).filter(([k]) => !['route', 'insight', 'competency'].includes(k)).map(([k, v]) => h('option', { value: k, selected: kind === k }, v.many)))),
-      body);
-  }
-
-  const radius = p => 6 + Math.min(10, p.degree * 1.4);
-  const label = title => title.length > 28 ? title.slice(0, 27) + '…' : title;
-
-  /** Fuerzas dentro de un grupo conectado y, después, separación de las cajas punto + nombre. */
-  function arrange(pts, links) {
-    pts.forEach((p, i) => { p.x = 60 * Math.cos(i * 2.399) * Math.sqrt(i + 1); p.y = 60 * Math.sin(i * 2.399) * Math.sqrt(i + 1); });
-    for (let step = 0; step < 300; step++) {
-      const cool = 1 - step / 320;
-      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
-        const a = pts[i], b = pts[j], dx = a.x - b.x || 0.1, dy = a.y - b.y || 0.1, f = 900 / Math.max(900, dx * dx + dy * dy);
-        a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
-      }
-      for (const [a, b] of links) {
-        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - 80) * 0.05;
-        a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
-      }
-      for (const p of pts) {
-        p.vx -= p.x * 0.02; p.vy -= p.y * 0.04;
-        p.x += p.vx * cool * 0.5; p.y += p.vy * cool * 0.5;
-        p.vx *= 0.7; p.vy *= 0.7;
-      }
-    }
-    for (let pass = 0, moved = true; moved && pass < 600; pass++) {
-      moved = false;
-      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
-        const a = pts[i], b = pts[j];
-        const dx = b.x - a.x, dy = (b.y + 8) - (a.y + 8);
-        const ox = (a.w + b.w) / 2 + 10 - Math.abs(dx), oy = (a.h + b.h) / 2 + 8 - Math.abs(dy);
-        if (ox <= 0 || oy <= 0) continue;
-        moved = true;
-        if (ox < oy) { const d = (dx < 0 ? -ox : ox) / 2; a.x -= d; b.x += d; }
-        else { const d = (dy < 0 ? -oy : oy) / 2; a.y -= d; b.y += d; }
-      }
-    }
-  }
-
-  /** Cada grupo conectado ocupa su propio espacio, en filas, sin pisar a los demás. */
-  function layout(P, links) {
-    const root = new Map([...P.keys()].map(id => [id, id]));
-    const find = id => { while (root.get(id) !== id) id = root.get(id); return id; };
-    links.forEach(l => root.set(find(l.source_id), find(l.target_id)));
-    const groups = new Map();
-    for (const [id, p] of P) { const k = find(id); (groups.get(k) || groups.set(k, []).get(k)).push(p); }
-    const boxes = [...groups.entries()].map(([k, pts]) => {
-      arrange(pts, links.filter(l => find(l.source_id) === k).map(l => [P.get(l.source_id), P.get(l.target_id)]));
-      const x = Math.min(...pts.map(p => p.x - p.w / 2)), y = Math.min(...pts.map(p => p.y - radius(p) - 2));
-      return { pts, x, y, w: Math.max(...pts.map(p => p.x + p.w / 2)) - x, h: Math.max(...pts.map(p => p.y + radius(p) + 18)) - y };
-    }).sort((a, b) => b.h - a.h);
-    const gap = 36;
-    const pack = target => {
-      const rows = [];
-      for (const b of boxes) {
-        let row = rows.find(r => r.w + gap + b.w <= target);
-        if (!row) rows.push(row = { boxes: [], w: -gap, h: b.h });
-        row.boxes.push(b);
-        row.w += gap + b.w;
-      }
-      const w = Math.max(900, ...rows.map(r => r.w)) + 40, h = rows.reduce((a, r) => a + r.h + gap, 40 - gap);
-      return { rows, width: w, scale: Math.min(2.4 / w, 1 / h) };
-    };
-    // Se prueban varios anchos y se elige el que permite dibujar más grande en un lienzo apaisado.
-    const widest = Math.max(...boxes.map(b => b.w));
-    const { rows, width } = Array.from({ length: 24 }, (_, i) => pack(widest + i * 80)).reduce((a, b) => b.scale > a.scale ? b : a);
-    let top = 20;
-    for (const row of rows) {
-      let left = (width - row.w) / 2;
-      for (const b of row.boxes) {
-        const dx = left - b.x, dy = top + (row.h - b.h) / 2 - b.y;
-        b.pts.forEach(p => { p.x += dx; p.y += dy; });
-        left += b.w + gap;
-      }
-      top += row.h + gap;
-    }
-    return { width, height: top - gap + 20 };
-  }
-
-  const hidden = new Set(); // tipos ocultos en la red
-
-  /** Zoom con la rueda o los botones y desplazamiento arrastrando. */
-  function zoomable(el, W, H) {
-    let box = { x: 0, y: 0, w: W, h: H }, dragged = false;
-    const apply = () => el.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
-    const point = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(el.getScreenCTM().inverse());
-    const zoom = (factor, at = { x: box.x + box.w / 2, y: box.y + box.h / 2 }) => {
-      const k = Math.max(Math.min(W, 300) / box.w, Math.min(W * 1.5 / box.w, factor));
-      box = { x: at.x - (at.x - box.x) * k, y: at.y - (at.y - box.y) * k, w: box.w * k, h: box.h * k };
-      apply();
-    };
-    el.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.12 : 1 / 1.12, point(e)); }, { passive: false });
-    el.addEventListener('pointerdown', e => {
-      if (e.button) return;
-      const start = point(e), from = [e.clientX, e.clientY];
-      dragged = false;
-      const move = ev => {
-        if (!dragged && Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) < 4) return;
-        dragged = true;
-        const now = point(ev);
-        box.x += start.x - now.x; box.y += start.y - now.y;
-        apply();
-      };
-      const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
-      addEventListener('pointermove', move);
-      addEventListener('pointerup', up);
-    });
-    // Arrastrar sobre un punto no debe abrir su ficha.
-    el.addEventListener('click', e => { if (dragged) { e.stopPropagation(); dragged = false; } }, true);
-    return { zoom, fit: () => { box = { x: 0, y: 0, w: W, h: H }; apply(); } };
-  }
-
-  /** Red de conexiones, determinista y sin nombres encimados. */
-  function graph() {
-    const known = new Set(shown().map(n => n.id));
-    const every = store.all('links').filter(l => known.has(l.source_id) && known.has(l.target_id));
-    if (!every.length) return h('section.card.fill', emptyState('Conecta registros para ver tu red de conocimiento.'));
-    const kindOf = id => store.get('nodes', id).kind;
-    const kinds = [...new Set(every.flatMap(l => [l.source_id, l.target_id]).map(kindOf))];
-    const links = every.filter(l => !hidden.has(kindOf(l.source_id)) && !hidden.has(kindOf(l.target_id)));
-    const ids = [...new Set(links.flatMap(l => [l.source_id, l.target_id]))];
-    const legend = h('div.net-legend', kinds.map(k => h('button' + (hidden.has(k) ? '.off' : ''), { type: 'button', 'aria-pressed': String(!hidden.has(k)), title: hidden.has(k) ? 'Mostrar' : 'Ocultar', onclick: () => { hidden.has(k) ? hidden.delete(k) : hidden.add(k); M.render(); } }, h('i.' + k), KINDS[k].many)));
-    const head = (...tools) => h('header', h('h3', 'Red de conexiones'), h('span.muted', ids.length + ' elementos · ' + links.length + ' conexiones'), h('span.grow'), ...tools);
-    if (!ids.length) return h('section.card.fill', head(), legend, emptyState('No queda nada que mostrar: activa algún tipo.'));
-    const P = new Map(ids.map(id => [id, { vx: 0, vy: 0, degree: 0 }]));
-    links.forEach(l => { P.get(l.source_id).degree++; P.get(l.target_id).degree++; });
-    for (const [id, p] of P) { p.w = Math.max(2 * radius(p), label(store.get('nodes', id).title).length * 6.4); p.h = 2 * radius(p) + 20; }
-    const { width: W, height: H } = layout(P, links);
-    const lines = links.map(l => ({ l, el: svg('line', { x1: P.get(l.source_id).x, y1: P.get(l.source_id).y, x2: P.get(l.target_id).x, y2: P.get(l.target_id).y, class: 'edge ' + l.relation }) }));
-    const dots = new Map();
-    const focus = id => {
-      const near = new Set([id]);
-      lines.forEach(({ l, el }) => { const on = l.source_id === id || l.target_id === id; el.classList.toggle('hot', on); if (on) { near.add(l.source_id); near.add(l.target_id); } });
-      dots.forEach((el, k) => el.classList.toggle('dim', !!id && !near.has(k)));
-    };
-    const circles = ids.map(id => {
-      const n = store.get('nodes', id), p = P.get(id);
-      const g = svg('g', { class: 'vertex ' + n.kind, tabindex: 0, role: 'link', 'aria-label': KINDS[n.kind].one + ': ' + n.title, onclick: () => open(id), onkeydown: e => { if (e.key === 'Enter') open(id); }, onmouseenter: () => focus(id), onmouseleave: () => focus(null) },
-        svg('circle', { cx: p.x, cy: p.y, r: radius(p) }),
-        svg('text', { x: p.x, y: p.y + radius(p) + 14, 'text-anchor': 'middle' }, label(n.title)),
-        svg('title', {}, KINDS[n.kind].one + ' · ' + n.title));
-      dots.set(id, g);
-      return g;
-    });
-    const picture = svg('svg', { viewBox: `0 0 ${W} ${H}` }, lines.map(x => x.el), circles);
-    const view_ = zoomable(picture, W, H);
-    const find = h('input.filter', { type: 'search', placeholder: 'Resaltar en la red…', 'aria-label': 'Resaltar en la red', oninput: e => {
-      const text = norm(e.target.value);
-      dots.forEach((el, id) => el.classList.toggle('dim', !!text && !norm(store.get('nodes', id).title).includes(text)));
-    } });
-    const step = (text, name, run) => h('button.btn', { type: 'button', title: name, 'aria-label': name, onclick: run }, text);
-    return h('section.card.fill',
-      head(find, step('−', 'Alejar', () => view_.zoom(1.3)), step('+', 'Acercar', () => view_.zoom(1 / 1.3)), step('Ajustar', 'Ver toda la red', view_.fit)),
-      legend,
-      h('div.graph', picture));
-  }
-
-  function knowledge() {
-    const body = view === 'clasificacion' ? classification() : view === 'explorar' ? explorer() : graph();
-    return h('div.page',
-      h('header.page-head', h('h1', icon('network', 20), 'Conocimiento'),
-        h('div.tools', tabs([['clasificacion', 'Clasificación'], ['explorar', 'Explorar'], ['red', 'Red']], view, v => { view = v; M.render(); }))),
-      body);
-  }
-
   M.search = search;
   M.palette = palette;
-  M.exploreTag = tag => { view = 'explorar'; q = '#' + tag; kind = ''; if (location.hash === '#/conocimiento') M.render(); };
-  M.views = { ...(M.views || {}), knowledge };
 })(window.M);
 </script>
 <script>
@@ -4709,7 +4523,7 @@ window.M = window.M || {};
         h('section.card', h('header', h('h3', 'Apariencia')), h('div.pad', h('div.tabs', ['light', 'dark'].map(t => h('button' + (theme === t ? '.on' : ''), { type: 'button', onclick: () => M.setTheme(t) }, t === 'light' ? 'Claro' : 'Oscuro'))))),
         h('section.card.tools-list', h('header', h('h3', 'Herramientas')), h('div.pad', h('div.actions',
           btn('TickTick', () => M.calendarDialog()),
-          btn('Clasificación y mapa', () => { location.hash = '#/conocimiento'; }))))));
+          btn('Tutorial', () => M.tour()))))));
   }
 
   M.backup = { buildBackup, restoreBackup };
@@ -4729,7 +4543,7 @@ window.M = window.M || {};
     ['Biblioteca', [['todo', 'Todo', 'todo'], ['libros', 'Libros', 'book'], ['cursos', 'Cursos', 'course'], ['certificaciones', 'Certificaciones', 'certification'], ['investigaciones', 'Investigaciones', 'research'], ['casos', 'Casos de estudio', 'case'], ['documentacion', 'Documentación', 'documentacion']]],
     ['Plan', [['cronograma', 'Cronograma', 'schedule']]]
   ];
-  const ROUTES = Object.fromEntries([...NAV.flatMap(g => g[1]), ['conocimiento', 'Clasificación y mapa', 'knowledge'], ['ajustes', 'Ajustes', 'settings']].map(([path, label, view]) => [path, { label, view }]));
+  const ROUTES = Object.fromEntries([...NAV.flatMap(g => g[1]), ['ajustes', 'Ajustes', 'settings']].map(([path, label, view]) => [path, { label, view }]));
   // Enseñanzas y competencias se retiraron de la app
   const isOn = path => !['ensenanzas', 'competencias'].includes(path);
 
@@ -4737,10 +4551,16 @@ window.M = window.M || {};
 
   const paintBar = () => document.querySelector('meta[name=theme-color]').setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#13151C' : '#F5F2EC');
   function setTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('mentis.theme', theme);
-    paintBar();
+    applyTheme(theme);
+    M.cloud?.touch();
     render();
+  }
+  let chosen = null;
+  try { chosen = localStorage.getItem('mentis.theme'); } catch (e) { /* sin elección antigua */ }
+  function applyTheme(theme) {
+    if (!theme) return;
+    chosen = document.documentElement.dataset.theme = theme;
+    paintBar();
   }
 
   let lastTab = -1;
@@ -4858,17 +4678,11 @@ window.M = window.M || {};
     let saved = null, problem = null;
     try { saved = M.persistence.read(); } catch (e) { problem = e.message; }
     store.persistence = M.persistence;
-    if (saved) store.load(saved);
-    else {
-      // Sin datos en este navegador pero con la sesión abierta: manda la cuenta, nunca los ejemplos
-      try {
-        const s = JSON.parse(localStorage.getItem('mentis.cloud'));
-        if (s) localStorage.setItem('mentis.cloud', JSON.stringify({ ...s, version: 0, dirty: false }));
-      } catch (e) { /* sin sesión que ajustar */ }
-      try { store.replace(M.demoData()); } catch (e) { problem = e.message; }
-    }
+    store.load(saved || M.emptyDb());
     paintBar();
-    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { /* sin él la app funciona igual, solo con internet */ });
+    // Versiones anteriores guardaban una copia de la app en el navegador: se quita
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.getRegistration().then(x => x?.unregister()).catch(() => {});
+    if (window.caches) caches.keys().then(keys => keys.filter(k => k.startsWith('mentis-')).forEach(k => caches.delete(k))).catch(() => {});
     store.listeners.push(render);
     window.addEventListener('hashchange', e => {
       // Una ficha abierta desde Inicio o desde Plan vuelve allí al cerrarse
@@ -4882,13 +4696,73 @@ window.M = window.M || {};
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); M.palette(); }
       else if (e.key === 'Escape' && route().id && !document.querySelector('dialog')) closeDrawer();
     });
-    window.addEventListener('storage', e => { if (e.key === M.STORAGE_KEY) M.adopt(); });
     render();
     if (problem) toast(problem, 'neg');
   }
 
-  Object.assign(M, { render, renderDrawer, setTheme, isOn });
+  Object.assign(M, { render, renderDrawer, setTheme, isOn, theme: { chosen: () => chosen, apply: applyTheme } });
   start();
+})(window.M);
+</script>
+<script>
+/* mentis · tutorial: recorre la app señalando cada cosa, con un ejemplo. No añade datos. */
+window.M = window.M || {};
+(function (M) {
+  'use strict';
+  const { h } = M;
+  const STEPS = [
+    ['', '#main .page', 'Inicio', 'Aquí ves lo que estás aprendiendo ahora y lo nuevo.', 'Pones el libro «Hábitos atómicos» como «En curso» y aparece aquí para seguirlo.'],
+    ['todo', '#main .sections', 'Biblioteca', 'Todo lo tuyo, separado por tipo. Dentro: en curso, pendientes y terminados.', 'Buscas un curso de Excel: entras en «Cursos» y lo ves en su estado.'],
+    ['todo', '#bar .bar-add, #main .page-head .tools>.btn.primary', 'Registrar', 'Con este botón añades un libro, curso, certificación u otro contenido.', 'Registrar → Libro → título «Hábitos atómicos», autor «James Clear» → Guardar.'],
+    ['todo', '#bar .bar-foda, #main .tools>.ic-foda', 'Fortalezas', 'La araña muestra en qué habilidades vas avanzando.', 'Terminas «Hábitos atómicos» y sube «Disciplina y hábitos».'],
+    ['cronograma', '#main .page-head', 'Plan', 'Tu cronograma: qué toca cada día y a qué hora.', 'Un curso de 19:00 a 21:00: al terminar ese día, lo marcas como hecho.'],
+    ['todo', '#bar .bar-find, #bar [aria-label^="Buscar (" ]', 'Buscar', 'Encuentra cualquier cosa por nombre, autor o tema.', 'Escribes «clear» y sale «Hábitos atómicos».'],
+    ['ajustes', '#main .page', 'Ajustes', 'Tu cuenta, claro u oscuro, TickTick y este tutorial. Todo se guarda en tu cuenta, nada en el navegador.', 'Entras desde el teléfono con tu correo y ves lo mismo que en la computadora.']
+  ];
+  function tour() {
+    document.getElementById('tour')?.remove();
+    let i = 0;
+    const spot = h('div.tour-spot'), card = h('div.tour-card', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tutorial' });
+    const root = h('div', { id: 'tour' }, spot, card);
+    const end = () => { root.remove(); removeEventListener('resize', place); removeEventListener('keydown', key, true); location.hash = '#/'; };
+    const key = e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') end();
+      else if (e.key === 'ArrowRight') go(i + 1);
+      else if (e.key === 'ArrowLeft') go(i - 1);
+      else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') e.preventDefault();
+    };
+    function place() {
+      const el = [...document.querySelectorAll(STEPS[i][1])].find(x => x.getClientRects().length);
+      const b = el?.getBoundingClientRect();
+      spot.hidden = !b;
+      root.classList.toggle('dim', !b);
+      if (b) {
+        const x = Math.max(4, b.left - 6), y = Math.max(4, b.top - 6);
+        Object.assign(spot.style, { left: x + 'px', top: y + 'px', width: Math.min(innerWidth - 4 - x, b.width + 12) + 'px', height: Math.min(innerHeight - 4 - y, b.height + 12) + 'px' });
+      }
+      card.classList.toggle('up', !!b && b.top + b.height / 2 > innerHeight / 2);
+    }
+    function go(n) {
+      if (n < 0) return;
+      if (n >= STEPS.length) return end();
+      i = n;
+      const [path, , title, text, example] = STEPS[i];
+      card.replaceChildren(
+        h('small', (i + 1) + ' de ' + STEPS.length), h('h3', title), h('p', text), h('p.tour-ex', h('b', 'Ejemplo: '), example),
+        h('div.tour-nav', h('button.btn.tour-exit', { type: 'button', onclick: end }, 'Salir'),
+          i ? h('button.btn', { type: 'button', onclick: () => go(i - 1) }, 'Atrás') : null,
+          h('button.btn.primary', { type: 'button', onclick: () => go(i + 1) }, i === STEPS.length - 1 ? 'Terminar' : 'Siguiente')));
+      if (location.hash !== '#/' + path) location.hash = '#/' + path;
+      requestAnimationFrame(() => requestAnimationFrame(() => { place(); card.querySelector('.primary').focus(); }));
+      setTimeout(() => { if (root.isConnected) place(); }, 450); // tras la animación de entrada
+    }
+    document.body.append(root);
+    addEventListener('resize', place);
+    addEventListener('keydown', key, true);
+    go(0);
+  }
+  M.tour = tour;
 })(window.M);
 </script>
 <script>
@@ -4901,10 +4775,17 @@ window.M = window.M || {};
   const { btn, modal, confirmBox, toast } = M.ui;
   const URL_ = 'https://sxzpfkhqmovtebvbeldi.supabase.co';
   const APIKEY = 'sb_publishable_wIrRFESN9sJttjLVHGjPCw_n5vromxC';
-  const KEY = 'mentis.cloud', GUEST = 'mentis.guest', FEED = 'mentis.feed';
+  const KEY = 'mentis.cloud';
 
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
-  const write = s => localStorage.setItem(KEY, JSON.stringify(s));
+  // La sesión vive en memoria: al cerrar la página hay que volver a entrar
+  let session = null;
+  try {
+    session = JSON.parse(localStorage.getItem(KEY));
+    // Sesión antigua sin sus datos en este navegador: manda la cuenta
+    if (session && !localStorage.getItem('mentis.db')) session = { ...session, version: 0, dirty: false };
+  } catch (e) { /* sin sesión antigua */ }
+  const read = () => session;
+  const write = s => { session = s; };
   const patch = v => { const s = read(); if (s) write({ ...s, ...v }); };
   const state = { note: '', timer: null, queue: Promise.resolve(), applying: false, asking: false, asked: false };
   const say = note => { state.note = note; const el = document.querySelector('.cloud-status'); if (el) el.textContent = note; };
@@ -4938,14 +4819,14 @@ window.M = window.M || {};
         const data = await (await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh } })).json();
         s = keep(read(), data); write(s);
       } catch (e) {
-        if (e.status === 400 || e.status === 401 || e.status === 403) { localStorage.removeItem(KEY); showGate('La sesión caducó. Entra otra vez.'); }
+        if (e.status === 400 || e.status === 401 || e.status === 403) { state.lost = session; write(null); showGate('La sesión caducó. Entra otra vez.'); }
         throw e;
       }
     }
     return call(path, { ...opts, token: s.access });
   }
 
-  const feedKeys = () => { try { const f = JSON.parse(localStorage.getItem(FEED)); return f && { write: f.write, read: f.read, since: f.since }; } catch (e) { return null; } };
+  const feedKeys = () => { const f = M.feedStore.get(); return f && { write: f.write, read: f.read, since: f.since }; };
   const isEmpty = db => { const blank = M.emptyDb(); return Object.keys(M.TABLES).every(t => (db[t] || []).length <= (blank[t] || []).length); };
 
   async function cloudFiles(uid) {
@@ -4969,7 +4850,7 @@ window.M = window.M || {};
       if (!there.has(path)) await authed('/storage/v1/object/mentis/' + s.uid + '/' + encodeURIComponent(path), { method: 'POST', body: f.blob, raw: true, headers: { 'Content-Type': f.blob.type, 'x-upsert': 'true' } });
     }
     const version = (s.version || 0) + 1;
-    const row = { user_id: s.uid, data: { db, names, feed: feedKeys() }, version, updated_at: new Date().toISOString() };
+    const row = { user_id: s.uid, data: { db, names, feed: feedKeys(), theme: M.theme.chosen() }, version, updated_at: new Date().toISOString() };
     const headers = { Prefer: 'return=representation' };
     let saved;
     try {
@@ -5005,7 +4886,8 @@ window.M = window.M || {};
     if ((read().changes || 0) !== changes) return; // se editó mientras llegaba: lo verá la próxima vuelta
     state.applying = true;
     try {
-      if (row.data.feed) localStorage.setItem(FEED, JSON.stringify(row.data.feed)); else if ('feed' in row.data) localStorage.removeItem(FEED);
+      if ('feed' in row.data) M.feedStore.set(row.data.feed);
+      M.theme.apply(row.data.theme);
       store.replace(db);
     } finally { state.applying = false; }
     patch({ version: row.version, dirty: false });
@@ -5023,45 +4905,52 @@ window.M = window.M || {};
   }
 
   async function step() {
-    M.adopt();
     const s = read();
     if (!s) return;
     const [row] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=version')).json();
-    const useCloud = async () => { await pull(); done(); };
+    const useCloud = async () => { await pull(); await done(); };
     const discardLocal = async () => {
       if (!isEmpty(store.db) && !(store.db.demo && !store.db.history.length))
         await authed('/rest/v1/mentis_versiones', { method: 'POST', body: { user_id: s.uid, origen: 'equipo', data: { db: store.db, names: {} } } });
       await useCloud();
     };
-    const useLocal = async () => { patch({ version: row ? row.version : 0 }); if (await push()) done(); else say('Otro equipo acaba de guardar: se pondrá al día en un momento.'); };
+    const useLocal = async () => { patch({ version: row ? row.version : 0 }); if (await push()) await done(); else say('Otro equipo acaba de guardar: se pondrá al día en un momento.'); };
     if (!s.version) { // primera vez en este navegador
       if (row) {
         if ((store.db.demo && !store.db.history.length) || isEmpty(store.db)) return useCloud();
         return choose('¿Qué datos usamos?', 'Tu cuenta ya tiene datos y este equipo también. El que no elijas se reemplaza.', [['Subir los de este equipo', useLocal], ['Usar los de mi cuenta', discardLocal, true]]);
       }
-      if (!store.db.demo) return useLocal();
+      if (!store.db.demo) { state.first = isEmpty(store.db); return useLocal(); }
       return choose('Tu cuenta está nueva', 'Lo que ves ahora son datos de prueba. ¿Empiezas con mentis vacío?', [['Subir lo que veo', useLocal], ['Empezar vacío', async () => {
         store.replace(M.emptyDb());
         await files.sweep(store.db);
         await useLocal();
       }, true]]);
     }
-    if (!row) { patch({ version: 0 }); if (await push()) done(); return; }
+    if (!row) { patch({ version: 0 }); if (await push()) await done(); return; }
     if (row.version > s.version) {
       if (!s.dirty) { if (!document.querySelector('dialog')) await useCloud(); return; }
       return choose('Se cambió en dos sitios', 'Hay cambios en este equipo y otros más nuevos en tu cuenta. ¿Con cuáles te quedas?', [['Quedarme con este equipo', useLocal], ['Usar los de mi cuenta', discardLocal, true]]);
     }
     if (s.dirty && !(await push())) return say('Otro equipo acaba de guardar: se pondrá al día en un momento.');
-    done();
+    await done();
   }
-  const done = () => { state.asked = false; say(read()?.dirty ? 'Hay cambios por guardar.' : 'Guardado en tu cuenta.'); };
+  const done = async () => {
+    state.asked = false;
+    const pending = read()?.dirty;
+    say(pending ? 'Hay cambios por guardar.' : 'Guardado en tu cuenta.');
+    if (pending) return;
+    // Ya está en la cuenta: se trae a la memoria lo que hubiera en archivos antiguos y se limpia el navegador
+    for (const path of files.referenced(store.db)) await files.get(path);
+    M.forgetBrowser();
+  };
   // Las operaciones van en fila, nunca a la vez
   function enqueue(run) {
     state.queue = state.queue.then(run).catch(e => say(e.offline ? 'Sin conexión: se guardará cuando vuelva.' : e.message));
     return state.queue;
   }
   const sync = () => enqueue(step);
-  function later() { clearTimeout(state.timer); state.timer = setTimeout(sync, 1500); }
+  function later() { clearTimeout(state.timer); state.timer = setTimeout(sync, 400); }
 
   function touch() {
     const s = read();
@@ -5072,12 +4961,18 @@ window.M = window.M || {};
 
   async function signIn(email, password) {
     const data = await (await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })).json();
-    write(keep({ version: 0, dirty: false, changes: 0 }, data));
-    localStorage.removeItem(GUEST);
+    const before = state.lost?.uid === data.user?.id ? state.lost : { version: 0, dirty: false, changes: 0 };
+    write(keep(before, data));
     state.asked = false;
+    state.first = false;
+    // La puerta no se quita hasta que los datos están aquí: así nada se escribe sobre una app vacía
+    let failed = null;
+    await (state.queue = state.queue.then(step).catch(e => { failed = e; }));
+    if (failed) { write(null); throw failed; }
+    state.lost = null;
     hideGate();
     M.render();
-    await sync();
+    if (state.first) M.tour();
   }
 
   async function signOut() {
@@ -5085,19 +4980,17 @@ window.M = window.M || {};
     const s = read();
     const leave = async () => {
       try { await authed('/auth/v1/logout?scope=local', { method: 'POST' }); } catch (e) { /* se cierra igual en este equipo */ }
-      // Primero se quita todo lo que envía datos fuera, y solo entonces se vacía este equipo
-      localStorage.removeItem(FEED);
-      localStorage.removeItem(KEY);
-      M.leaving = true;
-      store.replace(M.emptyDb());
-      await files.clear();
+      write(null);
+      M.forgetBrowser();
       location.reload();
     };
     if (!s) return;
     const safe = s.version && !s.dirty && state.note === 'Guardado en tu cuenta.';
-    confirmBox('Cerrar sesión', safe ? 'Tus datos quedan en tu cuenta y se quitan de este navegador.'
+    confirmBox('Cerrar sesión', safe ? 'Tus datos quedan en tu cuenta.'
       : 'Atención: hay cambios que no llegaron a tu cuenta y se perderán.', 'Cerrar sesión', leave);
   }
+  // Lo que aún no llegó a la cuenta solo está en esta página: avisar antes de cerrarla
+  addEventListener('beforeunload', e => { if (session?.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
   function hideGate() {
     document.getElementById('gate')?.remove();
@@ -5138,8 +5031,7 @@ window.M = window.M || {};
     } },
       h('h1', 'mentis'), h('p', 'Tu conocimiento, en tu cuenta.'),
       h('div.gate-tabs', choice),
-      h('label', 'Correo', email), h('label', 'Contraseña', password), submit, status,
-      h('button.gate-skip', { type: 'button', onclick: () => { localStorage.setItem(GUEST, '1'); hideGate(); } }, 'Usar sin cuenta, solo en este navegador'));
+      h('label', 'Correo', email), h('label', 'Contraseña', password), submit, status);
     for (const id of ['bar', 'main']) document.getElementById(id)?.setAttribute('inert', '');
     document.body.append(h('div', { id: 'gate' }, form));
     email.focus();
@@ -5178,7 +5070,7 @@ window.M = window.M || {};
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { state.asked = false; sync(); } });
   setInterval(() => { if (!document.hidden) sync(); }, 60000);
   if (read()) sync();
-  else if (location.protocol !== 'file:' && !localStorage.getItem(GUEST)) showGate();
+  else if (location.protocol !== 'file:') showGate();
   if (location.hash.startsWith('#/ajustes')) M.render();
 })(window.M);
 </script>
