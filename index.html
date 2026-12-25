@@ -750,7 +750,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 :root:not([data-theme=dark]) .bb-stage.washed::before{opacity:.35}
 .palette-close{display:none}
 .bar-nav svg{display:none}
-.bb-check,.bar-find,.bar-stats{display:none}
+.bb-check,.bar-find{display:none}
   .page .card:has(>.page-body>.shelf){background:none;border:0;box-shadow:none;padding:0;border-radius:0}
   .shelf{display:flex;flex-direction:column;gap:8px}
   .shelf h4{margin:14px 2px 2px;font:400 19px var(--serif);color:var(--ink)}
@@ -788,6 +788,11 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .shelf.covers .shelf-text b{font-size:12px}
   .shelf.covers .shelf-text small{font-size:11px}
 @media (min-width:701px){
+  #main{top:0;bottom:0}
+  .page{padding-top:68px;padding-bottom:14px}
+  .page-head:has(.sections) .tools input.filter,.page .page-head:has(.sections):has(.sections a:nth-child(6)) .tools:not(.lib) input{width:230px}
+  .page>.card.fill:has(>.page-body>.shelf){flex:none;min-height:0}
+  .page-body:has(>.shelf){overflow:visible;flex:none}
   .page-body:has(>.shelf){padding:2px 2px 24px}
   .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;align-content:start}
   .shelf h4{grid-column:1/-1;margin:18px 2px 0}
@@ -806,6 +811,17 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   .modal.side{margin:12px 12px 12px auto;width:560px;height:calc(100vh - 24px);max-height:none;border-radius:24px}
   .modal.side .modal-body{flex:1;padding:18px 20px}
 }
+.bar-add{display:none}
+/* Filtros: una sola fila de etiquetas pequeñas; las que están en cero no estorban */
+.page:has(.sections) .tilebar .stats.pick{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.page:has(.sections) .tilebar .stat{flex:none;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;min-height:0;height:36px;width:auto;padding:0 15px;border:0;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);color:var(--mute)}
+.page:has(.sections) .tilebar .stat.zero:not(.on){display:none}
+.page:has(.sections) .tilebar .stat>*{margin:0;font:600 13px 'Open Sans',system-ui,sans-serif;color:inherit;letter-spacing:0;text-transform:none}
+.page:has(.sections) .tilebar .stat b,.page:has(.sections) .tilebar .stat strong{opacity:.6}
+.page:has(.sections) .tilebar .stat.on{background:var(--solid);color:var(--on-solid)}
+.page:has(.sections) .tilebar .stat::before,.page:has(.sections) .tilebar .stat::after{content:none}
+.page-head:has(.sections) .tools input.filter,.page-head:has(.sections) .tools select{border:0;border-radius:999px;height:40px;background-color:var(--surface);box-shadow:var(--shadow);padding-inline:16px}
+.page-head:has(.sections) .tools>.btn.primary{border-radius:999px;height:40px;padding:0 20px}
 .modal-extra{display:flex;gap:8px;margin-right:auto}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   body{min-width:0;overflow:auto;overflow-x:hidden}
@@ -973,7 +989,11 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   :root #bar .bar-nav a:active,:root #bar .bar-find:active{transform:scale(.94)}
   :root[data-theme=dark] #bar .bar-nav,:root[data-theme=dark] #bar .bar-find{border-color:rgba(255,255,255,.12);border-top-color:rgba(255,255,255,.22);box-shadow:0 8px 26px rgba(0,0,0,.5)}
   :root[data-theme=dark] #bar .bar-nav a.on::before{background:rgba(255,255,255,.14);box-shadow:none}
-  .bar-tools>.bar-stats{display:grid}
+  .bar-tools>.bar-add{display:grid;background:var(--solid);color:var(--on-solid);border-radius:999px}
+  :root #bar{position:absolute}
+  body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:19}
+  :root .day-strip{top:env(safe-area-inset-top)}
+  .page-head:has(.sections) .tools>.btn.primary{display:none}
   .page-head:has(.sections) .tools:not(.lib)>.btn:not(.primary){display:none}
   .page-head:has(.sections) .tools:not(.lib){height:0;margin-top:-8px}
   .page-head:has(.sections) .tools>.btn.primary,.plan-head .tools>.btn{transition:translate .25s ease,opacity .2s}
@@ -2907,12 +2927,8 @@ window.M = window.M || {};
       h('header.page-head', h('h1', icon('book', 20), 'Todo'),
         h('div.tools.lib' + (s.open ? '.open' : ''),
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar toda la biblioteca', value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
-          pick('status', 'Estado', Object.entries(STATES).map(([k, v]) => [k, v[0]])),
           areas.length ? pick('area', 'Clasificación', areas.map(a => [a.id, a.name])) : null,
-          btn('Estadísticas', () => statsDialog('all')),
-          btn('Fortalezas', fodaDialog),
-          h('button.btn.ftoggle', { type: 'button', 'aria-expanded': String(!!s.open), onclick: e => { s.open = !s.open; e.currentTarget.setAttribute('aria-expanded', String(s.open)); e.currentTarget.parentElement.classList.toggle('open', s.open); } }, 'Filtros'),
-          btn('Añadir', addAny, { kind: 'primary', icon: 'plus' }))),
+          btn('Registrar', addAny, { kind: 'primary', icon: 'plus' }))),
       bar,
       h('section.card.fill', body));
   }
@@ -2949,8 +2965,7 @@ window.M = window.M || {};
       h('header.page-head', h('h1', icon(meta.icon, 20), meta.many),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar ' + meta.many, value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
-          kind !== 'competency' && btn('Estadísticas', () => statsDialog(kind)),
-          btn(meta.one, () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }))),
+          btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }))),
       bar,
       h('section.card.fill', body));
   }
@@ -3135,7 +3150,6 @@ window.M = window.M || {};
       h('header.page-head', h('h1', 'Documentación'),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar documentos', value: state.q, oninput: e => { state.q = e.target.value; draw(); } }),
-          btn('Estadísticas', () => M.statsDialog('document')),
           btn('Documento', create, { kind: 'primary', icon: 'plus' }))),
       bar,
       body);
@@ -4349,9 +4363,9 @@ window.M = window.M || {};
       })),
       h('button.bar-find', { type: 'button', 'aria-label': findLabel(path), onclick: () => find(route().path) }, icon('search', 22)),
       h('div.bar-tools', tool('search', 'Buscar (⌘K)', { onclick: () => M.palette() }),
-        // En el teléfono las estadísticas de la sección van arriba, como icono
-        inLibrary(path) && path !== 'todo' ? h('button.bar-tool.bar-stats', { type: 'button', 'aria-label': 'Estadísticas de ' + ROUTES[path].label,
-          onclick: () => [...document.querySelectorAll('#main .page-head .tools .btn')].find(b => b.textContent === 'Estadísticas')?.click() }, icon('home', 18)) : null,
+        // En el teléfono, registrar va arriba: no tapa ninguna tarjeta
+        inLibrary(path) ? h('button.bar-tool.bar-add', { type: 'button', 'aria-label': 'Registrar',
+          onclick: () => document.querySelector('#main .page-head .tools>.btn.primary')?.click() }, icon('plus', 20)) : null,
         tool('settings', 'Ajustes', { href: '#/ajustes' })));
   }
 
@@ -4380,6 +4394,11 @@ window.M = window.M || {};
     const next = tabs[i + (dx < 0 ? 1 : -1)];
     if (next) location.hash = '#/' + next;
   }, { passive: true });
+
+  /* En PC la cabecera sube junto con la página, para que se vea todo */
+  const lift = y => { const el = document.getElementById('bar'); if (el) el.style.translate = y && matchMedia('(min-width:701px)').matches ? '0 -' + Math.min(y, 80) + 'px' : ''; };
+  document.addEventListener('scroll', e => { if (e.target.classList?.contains('page')) lift(e.target.scrollTop); }, true);
+  addEventListener('hashchange', () => lift(0));
 
   /* El botón de buscar del teléfono actúa según donde estés: en la biblioteca filtra la sección; en el plan busca tus cursos */
   const inLibrary = path => NAV[1][1].some(p => p[0] === path);
