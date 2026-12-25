@@ -798,35 +798,27 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .radar-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
 .radar-wrap>.tabs{max-width:100%;overflow-x:auto;scrollbar-width:none;flex:none}
 .radar-wrap>.tabs button{flex:none;white-space:nowrap}
-@media (min-width:701px){:root dialog.modal:has(.radar-wrap){width:min(880px,94vw);max-width:94vw}}
+:root:not([data-theme=dark]) dialog.modal:has(.radar-wrap),:root:not([data-theme=dark]) dialog.modal:has(.radar-wrap) :is(header,footer){background:#fff}
+@media (min-width:701px){:root dialog.modal:has(.radar-wrap){width:min(900px,94vw);max-width:94vw}}
 @media (min-width:701px){.radar-wrap>.tabs{flex-wrap:wrap;justify-content:center;overflow:visible}}
-.radar{width:100%;max-width:700px;height:auto;max-height:60vh;flex:none;--radar:#5b63d6}
-:root[data-theme=dark] .radar,:root[data-theme=dark] .radar-key{--radar:#8b92f0}
-.radar .ring{fill:var(--surface);stroke:var(--line-strong);stroke-width:1}
-.radar .ring.band{fill:var(--bg)}
-.radar .spoke{stroke:var(--line-strong);stroke-width:1}
-.radar .spoke.on{stroke:var(--radar);stroke-width:2}
-.radar .have{fill:var(--radar);fill-opacity:.09;stroke:var(--radar);stroke-opacity:.65;stroke-width:1.5;stroke-dasharray:4 4;stroke-linejoin:round}
-.radar .area{fill:var(--radar);fill-opacity:.38;stroke:var(--radar);stroke-width:2.5;stroke-linejoin:round}
-.radar .dot{fill:var(--radar);stroke:var(--surface);stroke-width:2}
-.radar .hit{fill:transparent}
+.radar{width:100%;max-width:800px;height:auto;max-height:62vh;flex:none;--fill:rgba(0,0,255,.3);--grid:#8f8f8f;--ink-r:#111}
+:root[data-theme=dark] .radar{--fill:rgba(130,140,255,.45);--grid:#6d7385;--ink-r:#eef0f6}
+.radar .ring,.radar .spoke{fill:none;stroke:var(--grid);stroke-width:1;pointer-events:none}
+.radar .spoke.on{stroke:var(--ink-r);stroke-width:2}
+.radar .area{fill:var(--fill)}
 .radar .axis{cursor:pointer;outline:none}
-.radar .axis:focus-visible .name,.radar .axis.on .name{fill:var(--radar);text-decoration:underline}
-@media (hover:hover){.radar .axis:hover .name{fill:var(--radar);text-decoration:underline}}
-.radar text{fill:var(--ink);font-family:'Open Sans',system-ui,sans-serif}
-.radar .name{font-size:12.5px;font-weight:600}
-.radar .axis.none .name{fill:var(--mute);font-weight:400}
-.radar .n{font-weight:700;font-size:.9em}
-.radar .scale{font-size:11px;fill:var(--mute)}
+.radar .axis:focus-visible .name,.radar .axis.on .name{font-weight:700;text-decoration:underline}
+@media (hover:hover){.radar .axis:hover .name{text-decoration:underline}}
+.radar text{fill:var(--ink-r);font-family:'DejaVu Sans',Verdana,'Open Sans',sans-serif}
+.radar .name{font-size:16px}
+.radar .scale{font-size:15px}
 .radar .grow{animation:radar-in .5s cubic-bezier(.2,.8,.2,1)}
 .radar.still .grow{animation:none}
 @keyframes radar-in{from{transform:scale(.2);opacity:0}}
 @media (prefers-reduced-motion:reduce){.radar .grow{animation:none}}
-.radar-key{display:flex;gap:18px;font-size:12px;color:var(--ink-2);--radar:#5b63d6}
-.radar-key span{display:flex;align-items:center;gap:6px}
-.radar-key i{width:14px;height:10px;border-radius:3px}
-.radar-key i.done{background:var(--radar)}
-.radar-key i.have{border:1.5px dashed var(--radar)}
+.radar-rest{font-size:12.5px;color:var(--ink-2);text-align:center;margin:0;line-height:2}
+.radar-rest button{border:0;background:none;padding:2px 2px;font:inherit;color:var(--ink-2);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.radar-rest button.on{color:var(--ink);font-weight:700}
 .radar-list{align-self:stretch;background:var(--bg);border-radius:16px;padding:12px 14px}
 .radar-list h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font:400 19px/1.2 var(--serif);margin:0}
 .radar-list h3 small{font:600 12px 'Open Sans',system-ui,sans-serif;color:var(--ink-2)}
@@ -834,7 +826,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .radar-list li a{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:42px;border-top:1px solid var(--line);color:var(--ink);font-size:13px}
 .radar-list li small{flex:none;color:var(--mute);font-weight:600}
 .radar-list li small.ok{color:var(--radar,#5b63d6)}
-@media (max-width:700px){.radar{max-height:none}.radar .name{font-size:10.5px}.radar .scale{font-size:9.5px}}
+@media (max-width:700px){.radar{max-height:none}.radar .name{font-size:11px}.radar .scale{font-size:10px}}
 /* En la computadora la ficha mide lo que tiene dentro: sin una columna vacía debajo */
 @media (min-width:701px) and (min-height:501px){:root .drawer{bottom:auto;max-height:calc(100% - 24px);min-height:min(360px,calc(100% - 24px))}}
 /* Ventana de la computadora a media pantalla: todo se ajusta, sin desplazar hacia los lados */
@@ -3135,39 +3127,34 @@ window.M = window.M || {};
   }
 
   /** Fortalezas en una araña: una punta por habilidad, según lo que has terminado. */
+  // Nivel de 0 a 20: cada libro o curso terminado suma 4
+  const TOP = 20, levelOf = done => Math.min(TOP, done * 4);
   function radarChart(axes, small, pick, chosen) {
     const NS = 'http://www.w3.org/2000/svg';
     const el = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
-    const W = small ? 360 : 700, H = small ? 380 : 510, R = small ? 96 : 190, cx = W / 2, cy = H / 2;
-    // La escala la marca lo que hay en la biblioteca: la figura rellena es lo terminado
-    const step = Math.max(1, Math.ceil(Math.max(...axes.map(a => a.total)) / 5)), max = step * 5;
+    const W = small ? 360 : 800, H = small ? 340 : 612, R = small ? 100 : 232, cx = W / 2, cy = H / 2;
     const at = (i, r) => { const t = 2 * Math.PI * i / axes.length - Math.PI / 2; return [cx + r * Math.cos(t), cy + r * Math.sin(t), Math.cos(t), Math.sin(t)]; };
     // Los nombres largos se parten en líneas para que quepan alrededor
     const wrap = name => name.split(' ').reduce((lines, w) => { const last = lines[lines.length - 1]; if (last && (last + ' ' + w).length <= (small ? 12 : 18)) lines[lines.length - 1] += ' ' + w; else lines.push(w); return lines; }, []);
-    const shape = key => axes.map((a, i) => at(i, R * a[key] / max));
-    const path = pts => pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
-    const points = shape('done');
-    // Cada nombre y cada punto se puede tocar
+    const points = axes.map((a, i) => at(i, R * a.level / TOP));
+    // Cada nombre se puede tocar para ver qué cuenta
     const button = (a, ...kids) => {
-      const g = el('g', { class: 'axis' + (a.name === chosen ? ' on' : '') + (a.total ? '' : ' none'), role: 'button', tabindex: 0, 'aria-label': a.name + ': ' + a.done + ' de ' + a.total + ' terminados' },
-        el('title', {}, a.name + ': ' + a.done + ' de ' + a.total + ' terminados'), ...kids);
+      const g = el('g', { class: 'axis' + (a.name === chosen ? ' on' : '') + (a.total ? '' : ' none'), role: 'button', tabindex: 0, 'aria-label': a.name + ': nivel ' + a.level + ', ' + a.done + ' de ' + a.total + ' terminados' },
+        el('title', {}, a.name + ': nivel ' + a.level + ' (' + a.done + ' de ' + a.total + ' terminados)'), ...kids);
       g.addEventListener('click', () => pick(a));
       g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(a); } });
       return g;
     };
     return el('svg', { class: 'radar', viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': 'Terminados por habilidad. ' + axes.map(a => a.name + ' ' + a.done).join(', ') },
-      ...[5, 4, 3, 2, 1].map(n => el('circle', { class: 'ring' + (n % 2 ? ' band' : ''), cx, cy, r: R * n / 5 })),
+      el('polygon', { class: 'area grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px', points: points.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') }),
+      ...[1, 2, 3, 4, 5].map(n => el('circle', { class: 'ring', cx, cy, r: R * n / 5 })),
       ...axes.map((a, i) => { const [x, y] = at(i, R); return el('line', { class: 'spoke' + (a.name === chosen ? ' on' : ''), x1: cx, y1: cy, x2: x, y2: y }); }),
-      el('g', { class: 'grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px' },
-        el('polygon', { class: 'have', points: path(shape('total')) }),
-        el('polygon', { class: 'area', points: path(points) }),
-        ...points.map((q, i) => axes[i].done ? button(axes[i], el('circle', { class: 'hit', cx: q[0], cy: q[1], r: 12 }), el('circle', { class: 'dot', cx: q[0], cy: q[1], r: small ? 3.5 : 4.5 })) : '')),
-      ...[1, 2, 3, 4, 5].map(n => el('text', { class: 'scale', x: cx + 4, y: cy - R * n / 5 - 3 }, String(step * n))),
+      ...[1, 2, 3, 4, 5].map(n => el('text', { class: 'scale', x: cx + 1, y: cy - R * n / 5 - 4 }, String(TOP * n / 5))),
       ...axes.map((a, i) => {
-        const [x, y, c, sn] = at(i, R + (small ? 9 : 14)), lines = [...wrap(a.name), a.total ? a.done + ' de ' + a.total : '—'], lh = small ? 12 : 15;
-        const top = sn < -0.9 ? y - (lines.length - 1) * lh : sn > 0.9 ? y + lh * .7 : y - (lines.length - 1) * lh / 2 + lh * .3;
+        const [x, y, c, sn] = at(i, R + (small ? 9 : 14)), lines = wrap(a.name), lh = small ? 13 : 19;
+        const top = sn < -0.9 ? y - (lines.length - 1) * lh - (small ? 9 : 12) : sn > 0.9 ? y + lh * .7 : y - (lines.length - 1) * lh / 2 + lh * .3;
         return button(a, el('text', { class: 'name', 'text-anchor': c > 0.2 ? 'start' : c < -0.2 ? 'end' : 'middle' },
-          ...lines.map((t, k) => el('tspan', { x, y: top + k * lh, ...(k === lines.length - 1 ? { class: 'n' } : {}) }, t))));
+          ...lines.map((t, k) => el('tspan', { x, y: top + k * lh }, t))));
       }));
   }
 
@@ -3175,12 +3162,17 @@ window.M = window.M || {};
     const rules = skillRules(), small = matchMedia('(max-width:700px)').matches;
     const rows = ['book', 'course', 'certification', 'document'].flatMap(k => store.records(k))
       .map(r => ({ r, state: stateOf(r), skills: skillsOf(r, rules) }));
-    // General: una punta por grupo. Dentro de un grupo: una por habilidad, también las que están en cero
-    const axesOf = view => (view === 'general'
-      ? rules.map(([key, label]) => [label, s => s.group === key, key])
-      : rules.find(g => g[0] === view)[2].map(([name]) => [name, s => s.group === view && s.name === name]))
-      .map(([name, is, key]) => { const mine = rows.filter(x => x.skills.some(is)); return { name, key, mine, total: mine.length, done: mine.filter(x => x.state === 'hecho').length }; })
-      .sort((a, b) => b.done - a.done || b.total - a.total || a.name.localeCompare(b.name, 'es')); // de más fuerte a menos, en el sentido del reloj
+    // General: una punta por grupo. Dentro de un grupo: las habilidades con algo terminado (cinco como mínimo)
+    const axesOf = view => {
+      const all = (view === 'general'
+        ? rules.map(([key, label]) => [label, s => s.group === key, key])
+        : rules.find(g => g[0] === view)[2].map(([name]) => [name, s => s.group === view && s.name === name]))
+        .map(([name, is, key]) => { const mine = rows.filter(x => x.skills.some(is)), done = mine.filter(x => x.state === 'hecho').length; return { name, key, mine, total: mine.length, done, level: levelOf(done) }; });
+      if (view === 'general') return { shown: all, rest: [] };
+      const best = [...all].sort((a, b) => b.done - a.done || b.total - a.total);
+      const keep = new Set(best.slice(0, Math.max(5, all.filter(a => a.done).length)));
+      return { shown: all.filter(a => keep.has(a)), rest: all.filter(a => !a.done) };
+    };
     const unknown = rows.filter(x => !x.skills.length).length;
     const order = { curso: 0, pendiente: 1, hecho: 3 };
     const body = h('div.radar-wrap');
@@ -3191,7 +3183,7 @@ window.M = window.M || {};
         .map(({ r, state }) => h('li', h('a', { href: '#/todo/' + r.id, onclick: e => { e.preventDefault(); close(); M.openEdit('todo', r); } },
           h('span', r.title), h('small' + (state === 'hecho' ? '.ok' : ''), STATES[state]?.[0] || KINDS[r.kind].one))))) : null);
     const draw = (view, chosen) => {
-      const axes = axesOf(view), at = axes.find(a => a.name === chosen);
+      const { shown: axes, rest } = axesOf(view), at = [...axes, ...rest].find(a => a.name === chosen);
       // En General, tocar un grupo entra en él; dentro, tocar una habilidad enseña qué cuenta
       const pick = a => view === 'general' ? draw(a.key) : draw(view, a.name === chosen ? null : a.name);
       const chart = radarChart(axes, small, pick, chosen);
@@ -3199,9 +3191,9 @@ window.M = window.M || {};
       body.replaceChildren(...[
         tabs([['general', 'General'], ...rules.map(([key, label]) => [key, label])], view, v => draw(v)),
         chart,
-        h('div.radar-key', h('span', h('i.done'), 'Terminado'), h('span', h('i.have'), 'En tu biblioteca')),
-        at ? list(at) : h('p.muted', (view === 'general' ? 'Toca un grupo para ver sus habilidades.' : 'Toca una habilidad para ver qué cuenta.') + (unknown ? ' Sin reconocer: ' + unknown + '.' : ''))
-      ]);
+        rest.length ? h('p.radar-rest', 'Aún sin terminar: ', rest.flatMap((a, i) => [i ? ', ' : '', h('button', { type: 'button', class: a.name === chosen ? 'on' : '', onclick: () => pick(a) }, a.name)])) : null,
+        at ? list(at) : h('p.muted', 'Nivel de 0 a 20: cada terminado suma 4. ' + (view === 'general' ? 'Toca un grupo para ver sus habilidades.' : 'Toca una habilidad para ver qué cuenta.') + (unknown ? ' Sin reconocer: ' + unknown + '.' : ''))
+      ].filter(Boolean));
       if (at) body.querySelector('.radar-list').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
     draw('general');
