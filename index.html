@@ -5074,10 +5074,9 @@ window.M = window.M || {};
   let fetching = false;
   M.portada = rec => {
     if (!rec || rec.kind === 'book' || rec.cover_path || rec.cover_url) return null;
-    // Vale como se haya pegado: sin «https://» o con «http://»
+    // Un enlace con «http://» también vale
     let url = String(rec.url || rec.verify_url || '').trim();
     if (/^http:\/\//i.test(url)) url = 'https://' + url.slice(7);
-    else if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(url)) url = 'https://' + url;
     if (!/^https:\/\//i.test(url)) return null;
     if (covers[url]) return covers[url];
     if (read() && !asked.has(url)) { asked.add(url); wanted.add(url); setTimeout(fetchCovers, 0); }
