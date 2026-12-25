@@ -820,6 +820,22 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .two-col>*{min-width:0}
 @media (max-width:700px){.page>.two-col{display:flex;flex-direction:column;gap:12px}.two-col>.card>header{flex-wrap:wrap;gap:8px}.two-col>.card>header h3{flex:1 1 auto;font-size:16px}}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* Ajustes en el teléfono: filas, como en los ajustes del propio aparato */
+@media (max-width:700px){
+  :root:root .page .settings{gap:12px}
+  :root:root .settings>.card{border-radius:20px;overflow:hidden}
+  :root:root .settings>.card>header{min-height:0;padding:16px 18px 0;border:0}
+  :root:root .settings>.card>.pad{padding:10px 18px 18px}
+  :root:root .settings>.card>.pad>:first-child{margin-top:0}
+  :root:root .settings .card:has(.tabs){flex-direction:row;align-items:center;justify-content:space-between}
+  :root:root .settings .card:has(.tabs)>header{padding:0 0 0 18px}
+  :root:root .settings .card:has(.tabs)>.pad{padding:12px}
+  :root:root .settings .card:has(.tabs) .tabs{margin:0}
+  :root:root .settings .tools-list>.pad{padding:6px 0 4px}
+  :root:root .settings .tools-list .actions{flex-direction:column;gap:0;margin:0}
+  :root:root .settings .tools-list .btn{justify-content:space-between;width:100%;height:52px;padding:0 18px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;font-size:14.5px}
+  :root:root .settings .tools-list .btn::after{content:'›';font-size:22px;font-weight:400;color:var(--ink-2)}
+}
 @media (max-width:700px){:root dialog.modal>header{position:relative;touch-action:none}:root dialog.modal>header::before{content:'';position:absolute;top:7px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:5px;background:var(--line)}}
 .add-kinds .btn{flex-direction:column;justify-content:center;gap:10px;height:108px;border:0;border-radius:20px;background:var(--bg);font-size:13.5px;font-weight:700}
 .add-kinds .btn svg{width:46px;height:46px;padding:11px;border-radius:999px;background:var(--p0);color:var(--c0)}
@@ -4272,7 +4288,7 @@ window.M = window.M || {};
     { label: 'Título', get: n => h('b', n.title), sort: n => n.title },
     { label: 'Tipo', width: '150px', get: n => KINDS[n.kind].one },
     { label: 'Etiquetas', width: '200px', get: n => n.tags.map(t => '#' + t).join(' ') || '—' },
-    { label: 'Conexiones', width: '120px', num: true, get: n => store.linksOf(n.id).length, sort: n => store.linksOf(n.id).length }
+    { label: 'Conexiones', width: '120px', num: true, get: n => store.linksOf(n.id).length || (matchMedia('(max-width:700px)').matches ? '' : 0), sort: n => store.linksOf(n.id).length }
   ], rows, n => open(n.id), 'Nada por aquí todavía.');
 
   function explorer() {
@@ -4509,7 +4525,7 @@ window.M = window.M || {};
       h('div.settings',
         M.cloud ? M.cloud.card() : null,
         h('section.card', h('header', h('h3', 'Apariencia')), h('div.pad', h('div.tabs', ['light', 'dark'].map(t => h('button' + (theme === t ? '.on' : ''), { type: 'button', onclick: () => M.setTheme(t) }, t === 'light' ? 'Claro' : 'Oscuro'))))),
-        h('section.card', h('header', h('h3', 'Herramientas')), h('div.pad', h('div.actions',
+        h('section.card.tools-list', h('header', h('h3', 'Herramientas')), h('div.pad', h('div.actions',
           btn('TickTick', () => M.calendarDialog()),
           btn('Clasificación y mapa', () => { location.hash = '#/conocimiento'; }))))));
   }
