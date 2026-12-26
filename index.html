@@ -333,6 +333,8 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 #toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:100;align-items:center}
 .toast{background:var(--obsidian);color:#F5F5F5;padding:8px 14px;border-radius:10px;font-weight:600;box-shadow:var(--shadow-lg)}
 .toast.neg{background:#9f1239}
+.toast:has(>button){display:flex;align-items:center;width:max-content;max-width:calc(100vw - 28px)}
+.toast>button{margin:-8px -14px -8px 6px;padding:12px 14px;border:0;background:none;color:#E8CFA0;font:inherit;font-weight:700;cursor:pointer}
 
 /* Plan */
 .plan{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px}
@@ -2219,11 +2221,14 @@ window.M = window.M || {};
   const tabs = (items, current, onpick) => h('div.tabs', { role: 'tablist' }, items.map(([key, label]) =>
     h('button', { type: 'button', role: 'tab', 'aria-selected': String(key === current), class: key === current ? 'on' : '', onclick: () => onpick(key) }, label)));
 
-  function toast(message, tone = 'ok') {
+  function toast(message, tone = 'ok', undo) {
     const host = document.getElementById('toasts');
-    const t = h('div.toast.' + tone, { role: tone === 'neg' ? 'alert' : 'status' }, message);
+    const t = h('div.toast.' + tone, { role: tone === 'neg' ? 'alert' : 'status' }, message,
+      undo && h('button', { type: 'button', onclick: () => { t.remove(); undo(); } }, 'Deshacer'));
+    // Solo se deshace lo último
+    if (undo) for (const x of host.querySelectorAll('.toast:has(>button)')) x.remove();
     host.append(t);
-    setTimeout(() => t.remove(), tone === 'neg' ? 6000 : 2600);
+    setTimeout(() => t.remove(), tone === 'neg' || undo ? 6000 : 2600);
   }
   /** Ejecuta una acción y muestra el error de validación si lo hay. */
   function attempt(fn, ok) {
@@ -2289,7 +2294,13 @@ window.M = window.M || {};
       if (loose) now.style.position = 'relative';
       now.classList.add('gliding');
       now.prepend(mark);
-      const end = () => { mark.remove(); now.classList.remove('gliding'); if (loose) now.style.position = ''; };
+      const end = () => {
+        // El fondo del elegido aparece de golpe, justo donde llega la pastilla: con su transición parpadearía
+        const on = now.querySelector(':scope>.on');
+        if (on) on.style.transition = 'none';
+        mark.remove(); now.classList.remove('gliding'); if (loose) now.style.position = '';
+        if (on) { on.getBoundingClientRect(); getComputedStyle(on).backgroundColor; requestAnimationFrame(() => { on.style.transition = ''; }); }
+      };
       mark.animate([{ transform: `translateX(${was.left - box.left}px)`, width: was.width + 'px' }, { transform: 'none', width: box.width + 'px' }], { duration: 300, easing: EASE }).onfinish = end;
       setTimeout(end, 340);
     }));
@@ -2963,6 +2974,7 @@ window.M = window.M || {};
   }
   function refresher(rec) {
     const notes = M.updatesOf(rec.id);
+    if (!rec.review_on && !notes.length) return null;
     return h('section.block', h('header', h('h3', 'Actualizar conocimiento'), btn('Ya lo revisé', () => logUpdate(rec.id), { icon: 'plus' })),
       h('p.muted.review-next', rec.review_on ? 'Próximo recordatorio: ' + fdate(rec.review_on) : 'Sin recordatorio. Actívalo en Editar.'),
       recordRows(notes, u => h('li', h('b', fdate(u.on_date)), h('span.grow', u.learned), removeRow('doc_updates', u, 'actualización'))));
@@ -3860,11 +3872,12 @@ window.M = window.M || {};
     for (const r of rows) {
       const state = STATES[stateOf(r)], g = group?.(r);
       if (g && g !== last) { last = g; box.append(h('h4', g)); }
-      const bar = progressCell(r);
+      const bar = stateOf(r) === 'hecho' ? null : progressCell(r);
       box.append(h('a.shelf-item', { href: '#/' + KINDS[r.kind].route + '/' + r.id, onclick: e => { e.preventDefault(); open(r); } },
         thumb(r, covers),
         h('span.shelf-text', h('b', r.title), line ? h('small', line(r)) : shelfLine(r) === KINDS[r.kind].one && r.kind === 'book' ? null : h('small', r.kind === 'book' || r.cover_path ? siteLine(r, shelfLine(r)) : siteLine(r, shelfLine(r)).slice(-1)), bar instanceof Node ? bar : null),
-        !covers && state ? badge(...state) : null));
+        // Bajo su título de grupo, repetir el estado en cada tarjeta solo quita sitio al nombre
+        !covers && state && !g ? badge(...state) : null));
     }
     return box;
   }
@@ -4046,10 +4059,10 @@ window.M = window.M || {};
       SPECS[rec.kind].normalize(d, rec);
       const row = { id: rec.id, status, started_on: d.started_on || null, finished_on: d.finished_on || null,
         ...(rec.kind === 'book' ? { current_page: d.current_page } : { progress: d.progress }) };
-      const apply = () => attempt(() => store.apply([{ t: table_, op: 'update', row }]), 'Estado: ' + options[status]);
-      if (status === end) M.ui.confirmBox('Marcar como ' + options[end].toLowerCase(), M.certDate(rec) ? 'Termina el ' + fdate(M.certDate(rec)) + ', la fecha de su certificado.' : 'El avance pasa al 100% y se guarda la fecha de hoy.', 'Marcar', apply);
-      else if (rec.status === end) M.ui.confirmBox('Cambiar a ' + options[status].toLowerCase(), 'Se quitará la fecha de finalización. El avance se conserva.', 'Cambiar', apply);
-      else apply();
+      // Un toque y listo; si fue sin querer, se deshace desde el aviso
+      const before = Object.fromEntries(Object.keys(row).map(k => [k, rec[k] ?? null]));
+      const put = x => attempt(() => store.apply([{ t: table_, op: 'update', row: x }]));
+      if (put(row)) M.ui.toast(options[status] + (status === end ? ' · ' + fdate(row.finished_on) : ''), 'ok', () => put(before) && M.ui.toast('Como estaba'));
     };
     return h('div.drawer-state', h('span', 'Estado'), tabs(Object.entries(options), rec.status, set));
   }
