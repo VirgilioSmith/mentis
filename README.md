@@ -15,7 +15,9 @@ Tu biblioteca de aprendizaje: libros, cursos, certificados y el plan para estudi
 
 ## Cómo se publica
 
-Lo que llega a la rama `main` sale solo en la web en un minuto o dos. Los cambios se preparan en otra rama, que se borra al publicarlos.
+Lo que llega a la rama `main` sale solo en la web en un minuto o dos. Los cambios se preparan y se prueban antes en otra rama.
+
+La rama `claude/historial-antes-1.1` guarda todo lo anterior a la versión 1.1: no hay que borrarla.
 
 ## Tus datos
 
