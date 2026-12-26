@@ -1,8 +1,27 @@
-# mentis · inteligencia del conocimiento
+# mentis
 
-App personal en una sola página, para computadora y teléfono: https://virgiliosmith.github.io/mentis/
+Tu biblioteca de aprendizaje: libros, cursos, certificados y el plan para estudiarlos. En computadora y teléfono.
 
-- Necesita una cuenta e internet: los datos se guardan solo en tu cuenta (Supabase; cada persona ve lo suyo). En el navegador solo queda la sesión: sigue abierta hasta que se cierre en Ajustes. En un equipo prestado, cierra la sesión al terminar.
-- En Ajustes hay un tutorial de recorrido con ejemplos.
+**Abrir:** https://virgiliosmith.github.io/mentis/
+
+## Qué hay aquí
+
+| Archivo | Para qué sirve |
+|---|---|
+| `index.html` | Toda la aplicación: diseño y funciones |
+| `pdf/` | Lector de PDF (pdf.js, de Mozilla) que lee la fecha de los certificados |
+| `app.webmanifest`, `icono-180.png`, `icono-512.png` | Nombre e icono al añadir mentis al teléfono |
+| `sw.js` | Limpia lo que guardaban en el navegador las versiones anteriores |
+
+## Cómo se publica
+
+Lo que llega a la rama `main` sale solo en la web en un minuto o dos. Los cambios se preparan en otra rama, que se borra al publicarlos.
+
+## Tus datos
+
+- Hace falta una cuenta e internet. Los datos se guardan en tu cuenta (Supabase) y cada persona ve solo lo suyo.
+- En el navegador solo queda la sesión, abierta hasta que se cierre en Ajustes. En un equipo prestado, ciérrala al terminar.
 - La URL para TickTick es opcional: quien la tenga puede ver los títulos y fechas.
 - Este repositorio es público: no subas aquí datos personales.
+
+En Ajustes hay un tutorial con ejemplos.
