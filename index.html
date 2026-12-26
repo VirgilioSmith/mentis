@@ -1295,6 +1295,30 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   .plan-row.pop>input,.bb-check.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
   :root #bar .bar-nav a.slide::before{animation:drop .45s cubic-bezier(.3,1.5,.45,1)}
 }
+/* Movimiento en la computadora, y lo que comparten las dos */
+.leaving-shade{position:fixed;inset:0;z-index:59;background:rgba(19,21,28,.32);pointer-events:none}
+.glide{position:absolute;z-index:0;pointer-events:none}
+.gliding>:not(.glide){z-index:1}
+:root:root:root .gliding>.on:not(#x){position:relative;background:none;box-shadow:none;transition:none}
+:root:root:root .gliding>.on:not(#x)::before{opacity:0;animation:none}
+@media (prefers-reduced-motion:no-preference){
+  .btn,.icon-btn,.stat,.tabs button,.sections a,.bar-nav a,.shelf-item,.link{transition:background-color .16s,color .16s,border-color .16s,transform .16s}
+}
+@media (min-width:701px) and (prefers-reduced-motion:no-preference){
+  .page.enter{animation:rise-pc .26s cubic-bezier(.2,.7,.2,1)}
+  .drawer.enter{animation:side .3s cubic-bezier(.2,.8,.2,1)}
+  .scrim:has(+.drawer.enter),dialog.modal[open]::backdrop{animation:fade .22s ease-out}
+  dialog.modal[open]{animation:grow .24s cubic-bezier(.2,.8,.2,1)}
+  dialog.modal.side[open]{animation:side .28s cubic-bezier(.2,.8,.2,1)}
+  .btn:active,.icon-btn:active,.stat:active,.shelf-item:active{transform:scale(.98)}
+}
+@media (max-width:700px) and (prefers-reduced-motion:no-preference){
+  .drawer.enter.fly{animation:fade .22s ease-out}
+}
+@keyframes rise-pc{from{opacity:0;transform:translateY(8px)}}
+@keyframes side{from{opacity:0;transform:translateX(36px)}}
+@keyframes grow{from{opacity:0;transform:scale(.97) translateY(6px)}}
+@keyframes fade{from{opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
 @keyframes sheet{from{transform:translateY(8%);opacity:.3}}
 @keyframes pop{40%{transform:scale(1.35)}}
@@ -2165,9 +2189,73 @@ window.M = window.M || {};
     catch (e) { if (!(e instanceof M.StoreError)) console.error(e); toast(e.message, 'neg'); return false; }
   }
 
+  /* Movimiento: lo que se cierra se va, lo elegido se desliza y la portada crece hasta su ficha.
+     Todo es adorno: la acción ya ocurrió y nada espera por la animación. */
+  const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const onPhone = () => matchMedia('(max-width:700px)').matches;
+  const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  const motion = M.motion = {
+    /** Deja una copia que se desvanece donde estaba la ventana. */
+    leave(el, side) {
+      if (!el?.isConnected || calm()) return;
+      const box = el.getBoundingClientRect(), look = getComputedStyle(el), copy = h('div', { class: 'leaving ' + el.className.replace(/\benter\b/, ''), 'aria-hidden': 'true', inert: true });
+      copy.append(...[...el.childNodes].map(n => n.cloneNode(true)));
+      copy.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+      copy.style.cssText = el.style.cssText;
+      const fix = { position: 'fixed', inset: 'auto', margin: '0', left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px', 'max-width': 'none', 'max-height': 'none', 'min-height': '0',
+        display: look.display, 'flex-direction': look.flexDirection, 'border-radius': look.borderRadius, background: look.background, translate: 'none', animation: 'none', 'z-index': '60', 'pointer-events': 'none', overflow: 'hidden' };
+      for (const [k, v] of Object.entries(fix)) copy.style.setProperty(k, v, 'important');
+      const shade = h('div.leaving-shade'), layer = h('div', { 'aria-hidden': 'true' }, shade, copy);
+      document.body.append(layer);
+      const from = el.scrollTop, inner = el.querySelector('.drawer-body,.modal-body')?.scrollTop;
+      copy.scrollTop = from;
+      if (inner) copy.querySelector('.drawer-body,.modal-body').scrollTop = inner;
+      shade.animate({ opacity: [1, 0] }, { duration: 200, fill: 'forwards' });
+      copy.animate({ opacity: [1, 0], transform: ['none', onPhone() ? 'translateY(9%)' : side ? 'translateX(28px)' : 'scale(.97)'] }, { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      setTimeout(() => layer.remove(), 200);
+    },
+    from: null,
+    /** En el teléfono, la portada que tocaste crece hasta la ficha. */
+    fly(id, drawer) {
+      const start = motion.from;
+      motion.from = null;
+      if (!start || calm() || !onPhone() || performance.now() - start.at > 700 || !start.href.endsWith('/' + id)) return;
+      const cover = drawer.querySelector('.drawer-id .cover');
+      if (!cover) return;
+      const end = cover.getBoundingClientRect();
+      if (!end.width || end.top > innerHeight) return;
+      drawer.classList.add('fly');
+      cover.animate([{ transformOrigin: '0 0', transform: `translate(${start.box.left - end.left}px,${start.box.top - end.top}px) scale(${start.box.width / end.width},${start.box.height / end.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 380, easing: EASE });
+    }
+  };
+  document.addEventListener('click', e => {
+    const card = e.target.closest?.('.shelf-item'), cover = card?.querySelector('.cover');
+    motion.from = cover ? { at: performance.now(), box: cover.getBoundingClientRect(), href: card.getAttribute('href') || card.querySelector('a')?.getAttribute('href') || '' } : null;
+    // La pastilla elegida se desliza hasta la nueva opción
+    const bar = e.target.closest?.('.bar-nav,.tabs,.sections'), old = bar?.querySelector('.on');
+    if (!old || calm() || old.contains(e.target)) return;
+    const kind = '.' + ['bar-nav', 'tabs', 'sections'].find(k => bar.classList.contains(k)), at = [...document.querySelectorAll(kind)].indexOf(bar), was = old.getBoundingClientRect(), label = old.textContent;
+    requestAnimationFrame(() => setTimeout(() => {
+      const now = document.querySelectorAll(kind)[at], on = now?.querySelector('.on');
+      if (!on || on.textContent === label || on.offsetParent === null) return;
+      const own = getComputedStyle(on), before = getComputedStyle(on, '::before'), pill = own.backgroundColor === 'rgba(0, 0, 0, 0)' && before.content !== 'none' ? before : own;
+      if (pill.backgroundColor === 'rgba(0, 0, 0, 0)') return;
+      const box = on.getBoundingClientRect(), base = now.getBoundingClientRect();
+      const mark = h('i.glide', { 'aria-hidden': 'true' });
+      Object.assign(mark.style, { left: box.left - base.left + now.scrollLeft - now.clientLeft + 'px', top: box.top - base.top + now.scrollTop - now.clientTop + 'px', width: box.width + 'px', height: box.height + 'px', background: pill.backgroundColor, borderRadius: pill.borderRadius });
+      const loose = getComputedStyle(now).position === 'static';
+      if (loose) now.style.position = 'relative';
+      now.classList.add('gliding');
+      now.prepend(mark);
+      const end = () => { mark.remove(); now.classList.remove('gliding'); if (loose) now.style.position = ''; };
+      mark.animate([{ transform: `translateX(${was.left - box.left}px)`, width: was.width + 'px' }, { transform: 'none', width: box.width + 'px' }], { duration: 300, easing: EASE }).onfinish = end;
+      setTimeout(end, 340);
+    }));
+  }, true);
+
   function modal(title, body, actions, opts = {}) {
     const dlg = h('dialog.modal' + (opts.wide ? '.wide' : '') + (opts.side ? '.side' : ''));
-    const close = () => { dlg.close(); dlg.remove(); };
+    const close = () => { M.motion.leave(dlg); dlg.close(); dlg.remove(); };
     // Cerrar sin guardar: si hay algo escrito, pregunta antes de perderlo
     const dismiss = () => opts.guard?.() ? confirmBox('Descartar lo escrito', 'Lo que escribiste no se ha guardado.', 'Descartar', close) : close();
     dlg.append(h('header', h('h2', title), iconBtn('x', 'Cerrar', dismiss)), h('div.modal-body', body), actions ? h('footer', actions(dismiss)) : '');
@@ -5146,7 +5234,8 @@ window.M = window.M || {};
     requestAnimationFrame(() => { if (on) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2; });
   }
 
-  let lastPath = null;
+  let lastPath = null, closing = false;
+  const places = {}; // por dónde ibas en cada sección, para volver ahí al cerrar una ficha
   function closeDrawer() {
     const { path, id } = route(), back = M.backTo;
     M.backTo = null;
@@ -5161,12 +5250,14 @@ window.M = window.M || {};
     host.dataset.id = id || '';
     const el = id && M.drawer(id, closeDrawer), opening = el && !host.querySelector('.drawer');
     if (opening) el.classList.add('enter');
+    if (!el) M.motion.leave(host.querySelector('.drawer'), true);
     host.replaceChildren(...(el ? [h('div.scrim', { onclick: closeDrawer }), el] : []));
     if (el && same) {
       if (scroll) el.querySelector('.drawer-body').scrollTop = scroll;
       if (tinted) el.style.setProperty('--top', tinted);
       if (whole) el.scrollTop = whole;
     }
+    if (opening) M.motion.fly(id, el);
     if (el) { const web = M.portada?.(store.record(id)); if (web) M.lightDrawer(el, web); }
     paintBar();
   }
@@ -5175,12 +5266,15 @@ window.M = window.M || {};
     const { path, id } = route();
     const main = document.getElementById('main');
     const scrolls = path === lastPath ? [...main.querySelectorAll('.page-body,.table-wrap,.page')].map(e => e.scrollTop) : [];
+    const moved = path !== lastPath;
+    if (moved && lastPath !== null) places[lastPath] = [scrollY, main.querySelector('.page')?.scrollTop || 0];
     const spec = ROUTES[path];
     const view = KINDS[spec.view] ? M.views.listPage(spec.view) : M.views[spec.view]();
     sections(view, path);
-    if (path !== lastPath) view.classList.add('enter');
+    if (moved && !closing) view.classList.add('enter');
     main.replaceChildren(store.db.demo ? h('span.demo-flag', 'Datos de prueba') : '', view);
     [...main.querySelectorAll('.page-body,.table-wrap,.page')].forEach((e, i) => { if (scrolls[i]) e.scrollTop = scrolls[i]; });
+    if (moved) { const [y, inner] = closing && places[path] || [0, 0]; scrollTo(0, y); view.scrollTop = inner; }
     lastPath = path;
     document.title = (path ? spec.label + ' · ' : '') + 'mentis';
     bar();
@@ -5202,7 +5296,9 @@ window.M = window.M || {};
       const from = new URL(e.oldURL).hash || '#/', { id } = route();
       if (from === '#/' || from === '#/cronograma') M.backTo = id ? { id, from } : null;
       document.querySelectorAll('dialog').forEach(d => d.remove());
+      closing = !id && /^#\/[^/]+\/./.test(from);
       render();
+      closing = false;
     });
     window.addEventListener('keydown', e => {
       if (document.getElementById('gate')) return;
