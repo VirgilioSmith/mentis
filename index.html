@@ -875,6 +875,10 @@ html[data-theme=dark] :is(.switch input,input.switch):not(:checked)::after{backg
 @media (min-width:701px){.sorter-area{display:block;columns:2;column-gap:10px}.sorter-area .radar-list{break-inside:avoid;margin-bottom:10px}}
 .sorter h4,.skill-pick h4{margin:10px 0 0;font:600 12px 'Open Sans',system-ui,sans-serif;color:var(--ink-2)}
 .skill-pick{display:grid;gap:8px}
+/* El buscador vive abajo, junto a los botones: en el teléfono queda al alcance del pulgar */
+.modal>footer .finder{flex:1 1 0;min-width:0;width:auto;max-width:none;height:44px;padding-inline:16px;border-radius:999px}
+.finder[hidden]{display:none}
+@media (max-width:700px){.modal>footer:has(.finder:not([hidden])){flex-wrap:wrap}.modal>footer .finder{flex:1 1 100%}}
 .subject-skill{flex:none;max-width:42%;min-height:32px;padding:4px 12px;border:0;border-radius:16px;background:var(--surface-3);font:600 12px/1.25 'Open Sans',system-ui,sans-serif;color:var(--ink);cursor:pointer}
 .drawer .subjects .rows li{flex-wrap:nowrap}
 .drawer .subjects .rows li .grow{flex:1 1 0;min-width:0}
@@ -4325,7 +4329,8 @@ window.M = window.M || {};
       'Mentalidad y propósito': 'mentalidad,mindset,proposito,sentido,crecimiento,exito,fracaso,motivacion,monje,mente millonaria',
       'Pensamiento crítico': 'critico,critical thinking,logica,decision,problem solving,resolucion de problemas,sesgo,pensar',
       'Creatividad': 'creativ,design thinking,ideas',
-      'Storytelling': 'storytelling,narrativa,historias'
+      'Storytelling': 'storytelling,narrativa,historias',
+      'Ética': 'etica,bioetica,ethic,integridad,honestidad,valores humanos,valores eticos,moral$'
     }],
     ['marketing', 'Marketing y ventas', {
       'Estrategia de marketing': 'marketing,mercadeo,mercadotecnia',
@@ -4375,7 +4380,7 @@ window.M = window.M || {};
     ['cultura', 'Cultura', {
       'Literatura': 'novela,cuento,poesia,literatura,ficticio,gatsby,mundo feliz',
       'Historia': 'historia de,history,biografia,civilizacion',
-      'Filosofía': 'filosofi,philosoph,estoic,etica',
+      'Filosofía': 'filosofi,philosoph,estoic',
       'Psicología': 'psicolog,psycholog,conducta,comportamiento,cerebro',
       'Ciencia': 'ciencia,fisica,biologia,quimica,matematica,astronomia',
       'Idiomas': 'ingles,english,frances,french,idioma,language,portugues'
@@ -4396,7 +4401,7 @@ window.M = window.M || {};
 
   /* Materias de la universidad: las del ciclo general no cuentan para ninguna habilidad… */
   const GENERIC = new RegExp('\\b(?:' + ['ingles', 'frances', 'espanol', 'castellan', 'lengua espanola', 'lectura', 'redaccion', 'textos', 'comprension lectora', 'expresion oral', 'pre ?.? ?calculo', 'calculo (?:i|ii|iii|iv|integral|diferencial|vectorial)\\b', 'algebra', 'geometria', 'trigonometria', 'ecuaciones', '(?:razonamiento|analisis) (?:logico )?matematico', 'matematicas?', 'ciencia,? tecnologia',
-    'orientacion', 'propedeutico', 'historia (?:universal|dominicana|social)', 'geografia', '(?:bio)?etica', 'filosofia', 'educacion (?:fisica|constitucional|a distancia)', 'constitucion', 'deportes?', 'arte', 'artisticas', 'cultura', 'sociologia', 'medio ?ambient', 'ambiental', 'desarrollo sostenible', 'ser humano', 'quehacer', 'teologia', 'fisica', 'relacion(?:es)? .*internacional', 'quimica(?: basica| general| organica)?(?: [ivx]+)?$', 'biologia(?: basica| general)?(?: [ivx]+)?$',
+    'orientacion', 'propedeutico', 'historia (?:universal|dominicana|social)', 'geografia', 'filosofia', 'educacion (?:fisica|constitucional|a distancia)', 'constitucion', 'deportes?', 'arte', 'artisticas', 'cultura', 'sociologia', 'medio ?ambient', 'ambiental', 'desarrollo sostenible', 'ser humano', 'quehacer', 'teologia', 'fisica', 'relacion(?:es)? .*internacional', 'quimica(?: basica| general| organica)?(?: [ivx]+)?$', 'biologia(?: basica| general)?(?: [ivx]+)?$',
     'psicologia general', 'introduccion a la psicologia', 'metodologia', 'metodo del trabajo', 'electiv', 'optativ', 'seminario de grado', 'consejeria', 'pasantia', 'ofimatica', 'informatica (?:basica|general)'].join('|') + ')');
   /* …y las de la carrera se reconocen también por el vocabulario de los pensum */
   const SUBJECT_WORDS = {
@@ -4443,6 +4448,7 @@ blandas/Mentalidad y propósito|desarrollo personal|superacion personal|crecimie
 blandas/Pensamiento crítico|razonamiento|argumentacion|pensar rapido pensar despacio|resolver problemas|analisis de problemas|falacias|toma de decisiones personales|pensamiento sistemico|modelos mentales|juicio critico
 blandas/Creatividad|pensamiento lateral|lluvia de ideas|roba como un artista|imaginacion|originalidad|tecnicas creativas|pensamiento creativo
 blandas/Storytelling|contar una historia que conecta|arte de narrar|guion|escribir relatos|narrar|story
+blandas/Ética|etica profesional|etica empresarial|codigo de etica|codigo de conducta|deontologia|honradez|decir la verdad|actuar con rectitud|responsabilidad moral|principios y valores|valores morales|anticorrupcion|transparencia y rendicion|etica i|etica ii
 marketing/Estrategia de marketing|plan de mercadeo|investigacion de mercados|comportamiento del consumidor|comercializacion|segmentacion|fundamentos de la comercializacion|gerencia de mercadeo|marketing internacional|consumidor|producto precio plaza|neuromarketing|growth|trade marketing
 marketing/Ventas|cierre|tecnicas comerciales|vendedor|vendedor mas grande del mundo|prospeccion|ejecutivo comercial|negocios al por menor|retail|punto de venta|embudo comercial|closing|fuerza comercial
 marketing/Persuasión y copy|redaccion publicitaria|textos que venden|anuncios que convierten|titulares|escribir para vender|publicidad escrita
@@ -4480,7 +4486,7 @@ salud/Salud mental|depresion|psicoterapia|trauma|terapia cognitiva|bienestar emo
 salud/Salud general|primeros auxilios|anatomia|fisiologia|enfermeria|farmacologia|patologia|cardiologia|pediatria|microbiologia|cirugia|medicina interna|semiologia|epidemiologia|salud publica|hematologia|inmunologia|ginecologia|clinica|odontologia|cuidados del adulto|neurologia|endocrinologia|dermatologia|oncologia|embriologia|histologia|parasitologia|urologia|nefrologia|geriatria|obstetricia|radiologia|anestesiologia|bioquimica clinica
 cultura/Literatura|cien anos de soledad|clasicos|don quijote|1984|relatos|literaria|el principito|ensayos|ciencia ficcion|fantasia|romance|poemas|garcia marquez|harry potter|teatro
 cultura/Historia|segunda guerra mundial|imperio romano|sapiens|antiguedad|revolucion|vida de napoleon|memorias|geopolitica|independencia|trujillo|edad media|guerra fria
-cultura/Filosofía|meditaciones de marco aurelio|seneca|nietzsche|platon|existencialismo|sentido de la existencia|logica y metafisica|el arte de vivir|moral|epicteto|socrates
+cultura/Filosofía|meditaciones de marco aurelio|seneca|nietzsche|platon|existencialismo|sentido de la existencia|logica y metafisica|el arte de vivir|epicteto|socrates
 cultura/Psicología|mente humana|freud|personalidad|inconsciente|desarrollo humano|aprendizaje y memoria|neurociencia|psicometria|psicoanalisis|psicopatologia|motivacion humana|psicodiagnostico|adolescencia|infancia
 cultura/Ciencia|cosmos|universo|relatividad|genetica|evolucion|ecologia|breve historia del tiempo|agujeros negros|quantum|geologia|naturaleza
 cultura/Idiomas|aprender italiano|gramatica|vocabulario|toefl|ielts|aleman|chino mandarin|traduccion|creole|creol|pronunciacion|linguistica|fonetica|lenguas extranjeras|conversacion en otro idioma
@@ -4590,6 +4596,12 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     return s;
   };
 
+  /** Un buscador que filtra lo que tiene debajo, sin mirar tildes ni mayúsculas. */
+  function finder(label, draw) {
+    const input = h('input.filter.finder', { type: 'search', placeholder: label, 'aria-label': label, autocomplete: 'off', oninput: draw });
+    return { input, hit: text => norm(text).includes(norm(input.value)) };
+  }
+
   /** Elegir a mano la habilidad de algo; names son los demás títulos, para avisar de los que cambian con él. */
   function assignSkills(x, names, after) {
     const id = k => k.group + '/' + k.name, chosen = new Set(x.skills.map(id)), mine = wordsOf(x.name);
@@ -4604,26 +4616,33 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       return ok;
     };
     const chip = (label, on, onclick) => h('button' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), onclick }, label);
-    const box = h('div.skill-pick');
-    const paint = () => box.replaceChildren(...[
+    const box = h('div.skill-pick'), chips = h('div.skill-pick');
+    const find = finder('Buscar habilidad…', () => paint());
+    const paint = () => chips.replaceChildren(...[
       twins.length ? h('p.muted', 'Cambia también: ' + twins.join(', ') + '.') : null,
-      h('div.chips', chip('Genérica, sin peso', generic, () => { chosen.clear(); generic = true; save(); }), chip('+ Crear habilidad', false, create)),
+      h('div.chips', chip('Genérica, sin peso', generic, () => { chosen.clear(); generic = true; save(); }), chip('+ Crear habilidad', false, create),
+        marksOf().some(m => alike(wordsOf(m.title), mine) === 1) ? chip('Volver a lo automático', false, () => { attempt(() => store.apply(marksOf().filter(m => alike(wordsOf(m.title), mine) === 1).map(m => M.ops.del('skill_marks', m.id)))); after?.(); close(); }) : null),
       // Primero el área en la que está ahora
-      ...[...rules()].sort((a, b) => (b[0] === first) - (a[0] === first)).flatMap(([key, label, list]) => [h('h4', label), h('div.chips', list.map(([name]) => { const k = key + '/' + name; return chip(name, chosen.has(k), () => { if (!chosen.delete(k)) chosen.add(k); generic = !chosen.size; save(); }); }))])
+      ...[...rules()].sort((a, b) => (b[0] === first) - (a[0] === first))
+        .map(([key, label, list]) => [key, label, find.hit(label) ? list : list.filter(([name]) => find.hit(name))]).filter(g => g[2].length)
+        .flatMap(([key, label, list]) => [h('h4', label), h('div.chips', list.map(([name]) => { const k = key + '/' + name; return chip(name, chosen.has(k), () => { if (!chosen.delete(k)) chosen.add(k); generic = !chosen.size; save(); }); }))])
     ].filter(Boolean));
-    const create = () => M.ui.formModal('Crear habilidad', [{ k: 'name', label: 'Nombre', req: true }, { k: 'area', label: 'Área', type: 'select', options: rules().map(([key, label]) => [key, label]), req: true }], { area: x.skills[0]?.group || 'datos' }, v => {
+    const create = () => M.ui.formModal('Crear habilidad', [{ k: 'name', label: 'Nombre', req: true }, { k: 'area', label: 'Área', type: 'select', options: rules().map(([key, label]) => [key, label]), req: true }], { name: find.input.value.trim(), area: x.skills[0]?.group || 'datos' }, v => {
       const name = v.name?.replace(/\s+/g, ' ').trim().slice(0, 60);
       if (!name) throw new M.StoreError('Nombre: es obligatorio', 'name');
       const same = rules().flatMap(([key, , list]) => list.map(([n]) => [key, n])).find(([, n]) => norm(n) === norm(name));
-      chosen.add(same ? same.join('/') : v.area + '/' + name); generic = false; save();
+      chosen.add(same ? same.join('/') : v.area + '/' + name); generic = false; find.input.value = ''; save();
     });
+    box.append(chips);
     paint();
-    M.ui.modal(x.name, box, c => [btn('Listo', c, { kind: 'primary' })]);
+    const close = M.ui.modal(x.name, box, c => [find.input, btn('Listo', c, { kind: 'primary' })]);
   }
   M.assignSkills = assignSkills;
 
+  M.sorterDialog = () => fodaDialog('all', true);
+
   /** scope: la sección desde la que se abre; en «Todo» cuenta la biblioteca entera. */
-  function fodaDialog(scope = 'all') {
+  function fodaDialog(scope = 'all', sorted = false) {
     const small = matchMedia('(max-width:700px)').matches, has = k => scope === 'all' || scope === k;
     let rules, rows, sorting = false, seen = ['general'];
     const load = () => {
@@ -4693,12 +4712,15 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       if (at) body.querySelector('.radar-list').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
     /* La clasificación: qué hay en cada habilidad; tocar algo permite cambiarlo */
+    const find = finder('Buscar materia, curso, libro o habilidad…', () => sort()), found = h('div.sorter');
     const sort = () => {
-      const group = (label, list, small) => list.length ? h('section.radar-list', h('h3', label, h('small', small || String(list.length))),
+      const group = (label, all, small, list = find.hit(label) ? all : all.filter(x => find.hit(x.name))) => list.length ? h('section.radar-list', h('h3', label, h('small', small || String(list.length))),
         h('ul', [...list].sort((x, y) => x.name.localeCompare(y.name, 'es')).map(x => h('li', h('button', { type: 'button', onclick: () => assign(x) }, h('span', x.name), h('small', x.mark ? 'Puesto por ti' : x.guess ? 'Modelo' : scope === 'all' ? x.subject ? 'Materia' : KINDS[x.r.kind].one : '')))))) : null;
-      body.replaceChildren(h('div.sorter', [group('Sin clasificar', rows.filter(x => !x.skills.length && !x.generic)),
+      if (found.parentNode !== body) body.replaceChildren(found);
+      const out = [group('Sin clasificar', rows.filter(x => !x.skills.length && !x.generic)),
         rules.map(([key, label, list]) => { const parts = list.map(([name]) => group(name, rows.filter(x => x.skills.some(k => k.group === key && k.name === name)))).filter(Boolean); return parts.length ? [h('h4', label), h('div.sorter-area', parts)] : null; }),
-        group('Genéricas, sin peso', rows.filter(x => x.generic))]));
+        group('Genéricas, sin peso', rows.filter(x => x.generic))].flat(2).filter(Boolean);
+      found.replaceChildren(...(out.length ? out : [M.ui.emptyState(find.input.value ? 'Sin resultados' : 'Nada en tu biblioteca todavía')]));
     };
     const assign = x => assignSkills(x, rows.map(y => y.name), () => {
       const at = body.parentElement.scrollTop;
@@ -4708,11 +4730,13 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const flip = btn('Ver clasificación', () => {
       sorting = !sorting;
       flip.textContent = sorting ? 'Ver radar' : 'Ver clasificación';
+      find.input.hidden = !sorting;
       if (sorting) sort(); else draw(...seen);
-      body.parentElement.scrollTop = 0;
+      if (body.parentElement) body.parentElement.scrollTop = 0;
     });
-    draw('general');
-    close = M.ui.modal(scope === 'all' ? 'Radar de habilidades' : 'Radar · ' + KINDS[scope].many, body, c => [flip, btn('Cerrar', c)], { wide: true });
+    find.input.hidden = true;
+    if (sorted) flip.click(); else draw('general');
+    close = M.ui.modal(sorted ? 'Clasificación' : scope === 'all' ? 'Radar de habilidades' : 'Radar · ' + KINDS[scope].many, body, c => [find.input, flip, btn('Cerrar', c)], { wide: true });
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
@@ -6154,6 +6178,7 @@ window.M = window.M || {};
         M.cloud ? M.cloud.card() : null,
         h('section.card', h('header', h('h3', 'Apariencia')), h('div.pad', h('div.tabs', ['light', 'dark'].map(t => h('button' + (theme === t ? '.on' : ''), { type: 'button', onclick: () => M.setTheme(t) }, t === 'light' ? 'Claro' : 'Oscuro'))))),
         h('section.card.tools-list', h('header', h('h3', 'Herramientas')), h('div.pad', h('div.actions',
+          btn('Clasificación', () => M.sorterDialog()),
           btn('TickTick', () => M.calendarDialog()),
           btn('Tutorial', () => M.tour()))))));
   }
@@ -6382,7 +6407,7 @@ window.M = window.M || {};
     ['todo', '#bar .bar-foda, #main .tools>.ic-foda', 'Radar de habilidades', 'Tus habilidades de un vistazo: dónde estás fuerte y qué te falta.', 'Terminas «Hábitos atómicos» y sube «Disciplina y hábitos».'],
     ['cronograma', '#main .page-head', 'Plan', 'Tu cronograma: qué toca cada día y a qué hora.', 'Un curso de 19:00 a 21:00: al terminar ese día, lo marcas como hecho.'],
     ['todo', '#bar .bar-find, #bar [aria-label^="Buscar (" ]', 'Buscar', 'Encuentra cualquier cosa por nombre, autor o tema.', 'Escribes «clear» y sale «Hábitos atómicos».'],
-    ['ajustes', '#main .page', 'Ajustes', 'Tu cuenta, claro u oscuro, TickTick y este tutorial. Todo se guarda en tu cuenta, nada en el navegador.', 'Entras desde el teléfono con tu correo y ves lo mismo que en la computadora.']
+    ['ajustes', '#main .page', 'Ajustes', 'Tu cuenta, claro u oscuro, la clasificación, TickTick y este tutorial. Todo se guarda en tu cuenta, nada en el navegador.', 'Entras desde el teléfono con tu correo y ves lo mismo que en la computadora.']
   ];
   function tour() {
     document.getElementById('tour')?.remove();
