@@ -6,7 +6,6 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F5F2EC">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="mentis">
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%23F4EDDF%22%2F%3E%3Cg%20transform%3D%22translate(0%20-26)%22%20fill%3D%22none%22%20stroke%3D%22%232E2922%22%20stroke-width%3D%2240%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M96%20370V180c56-34%20112-26%20160%2020%2048-46%20104-54%20160-20v190%22%2F%3E%3Cpath%20d%3D%22M256%20200v190%22%2F%3E%3Cpath%20d%3D%22M96%20370c56-30%20112-22%20160%2020%2048-42%20104-50%20160-20%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
@@ -1765,7 +1764,16 @@ input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55
   :root body:has(#main>.page.nf) #bar{background:transparent}
   :root body:has(#main>.page.nf) #bar .brand{color:#FBF6EC;text-shadow:0 1px 8px rgb(0 0 0 / .3)}
   :root body:has(#main>.page.nf) #bar .bar-tools .bar-tool{color:#FBF6EC;background:rgb(255 255 255 / .10);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .15);width:44px;height:44px}
-  :root[data-home-chrome] body::before{background:var(--home-chrome)}
+  /* WebKit reciente toma el tinte del fondo real de html/body o del elemento fijo superior,
+     no necesariamente de theme-color. La superficie de las filas mantiene su color original. */
+  :root[data-home-chrome]{background-color:var(--home-chrome)}
+  :root[data-home-chrome] body{background-color:var(--home-chrome);background-image:none}
+  :root[data-home-chrome] #main:has(>.page.nf){background-color:var(--bg);min-height:100%}
+  :root[data-home-chrome] body::before{display:none}
+  :root[data-home-chrome] #native-top{display:block;position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background-color:var(--home-chrome);z-index:19;pointer-events:none}
+  :root[data-home-chrome][data-home-top] #native-top{height:max(24px,env(safe-area-inset-top))}
+  /* El color de la cartelera y del área nativa empieza en el mismo tono sólido. */
+  :root[data-home-chrome] .page.nf .billboard .bb-stage{background-color:var(--home-chrome)}
   :root #bar .bar-nav,:root #bar .bar-find{bottom:max(8px,calc(env(safe-area-inset-bottom) + 4px))}
   :root #bar .bar-nav{width:min(234px,calc(100vw - 76px));left:max(8px,calc(50% - 146px))}
   :root #bar .bar-find{left:auto;right:max(8px,calc(50% - 146px))}
@@ -1779,10 +1787,10 @@ input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55
   :root:root .page.nf .billboard .bb-stage.web>img.web{max-height:150px;margin-top:20px}
   :root:root .page.nf .billboard .bb-stage .bb-cover{margin-top:20px;height:clamp(86px,calc(100svh - 490px),135px)}
 }
-@media (max-width:700px) and (display-mode:standalone), (max-height:500px) and (pointer:coarse) and (display-mode:standalone){
-  /* iOS usa texto claro sobre la barra de estado translúcida en una app instalada. */
-  :root:not([data-home-chrome]) body::before{background:var(--obsidian)}
-  #gate::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--obsidian);z-index:2;pointer-events:none}
+#native-top{display:none}
+@media (max-width:700px), (max-height:500px) and (pointer:coarse){
+  /* Fuera de Inicio, vuelve la zona segura al color normal del módulo. */
+  #gate::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--surface);z-index:2;pointer-events:none}
 }
 @media (min-width:701px) and (min-height:501px){
   :root:root .page.nf .billboard{flex-basis:clamp(248px,41dvh,410px)}
@@ -1825,6 +1833,7 @@ input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55
 </style>
 </head>
 <body>
+<div id="native-top" aria-hidden="true"></div>
 <header id="bar"></header>
 <main id="main"></main>
 <div id="drawer"></div>
@@ -6322,12 +6331,16 @@ window.M = window.M || {};
     const gate = document.getElementById('gate');
     const sheet = mobileChrome.matches && !gate && document.querySelector('#drawer .drawer');
     const stage = mobileChrome.matches && !gate && !sheet && document.querySelector('#main>.page.nf .bb-stage');
-    const heroVisible = stage && stage.getBoundingClientRect().bottom > 60;
+    const bounds = stage ? stage.getBoundingClientRect() : null;
+    const heroVisible = bounds && bounds.bottom > 60;
     const heroColor = heroVisible ? getComputedStyle(stage).getPropertyValue('--hero-top').trim() : '';
     root.toggleAttribute('data-home-chrome', !!heroColor);
+    root.toggleAttribute('data-home-top', !!heroColor && bounds.top >= -2);
     if (heroColor) root.style.setProperty('--home-chrome', heroColor);
     else root.style.removeProperty('--home-chrome');
-    const normal = dark || (mobileChrome.matches && standaloneChrome.matches) ? '#13151C' : '#F5F5F5';
+    // Los estilos de html/body son la fuente de verdad del tinte nativo en Safari moderno.
+    // La etiqueta queda sincronizada para navegadores que aún la utilizan.
+    const normal = getComputedStyle(root).getPropertyValue(gate ? '--surface' : '--bg').trim() || (dark ? '#13151C' : '#F5F2EC');
     const color = (sheet && getComputedStyle(sheet).getPropertyValue('--top').trim()) || heroColor || normal;
     const meta = document.querySelector('meta[name=theme-color]');
     if (meta.content !== color) meta.content = color;
@@ -6340,6 +6353,10 @@ window.M = window.M || {};
     chromeFrame = requestAnimationFrame(() => { chromeFrame = 0; paintBar(); });
   }, { passive: true });
   addEventListener('resize', paintBar, { passive: true });
+  // Al volver a una web app desde multitarea, WebKit puede recrear la barra nativa.
+  addEventListener('pageshow', paintBar);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) paintBar(); });
+  window.visualViewport?.addEventListener('resize', paintBar, { passive: true });
   new MutationObserver(records => {
     if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(n => n.id === 'gate'))) paintBar();
   }).observe(document.body, { childList: true });
