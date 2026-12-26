@@ -1683,6 +1683,33 @@ input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55
   .finder .shelf-item>.cover:not(.doc){width:72px;height:72px;border-radius:11px}
   .finder .shelf-item>.cover:not(.doc)>img{object-fit:contain}
 }
+/* Universidad */
+.read-area{grid-column:1/-1;display:grid;gap:10px}
+.read-area:empty{display:none}
+.read-area p{margin:0;font-size:13px}
+.read-warn{color:var(--warn)}
+.read-box{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.read-list{max-height:220px;overflow:auto;overscroll-behavior:contain}
+.read-list h4{margin:10px 0 2px;font-size:12px;color:var(--mute)}
+.read-list h4:first-child{margin-top:0}
+.read-list ul{list-style:none;margin:0;padding:0}
+.read-list li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:13px;border-bottom:1px solid var(--line)}
+.read-list li:last-child{border-bottom:0}
+.read-list small{color:var(--mute);white-space:nowrap}
+.read-help{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--mute)}
+.read-help span{flex:1 1 100%}
+.read-help textarea{flex:1 1 100%}
+.subject-bar{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.subject-bar .progress{flex:1}
+.subject-bar small{color:var(--mute);white-space:nowrap}
+.subjects h4.group{display:flex;justify-content:space-between}
+.subjects h4.group small{font-weight:400}
+.subjects .rows .link.grow{text-align:left;white-space:normal}
+.subject-check{flex:none;position:relative;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--mute);background:none;padding:0;cursor:pointer}
+.subject-check::before{content:'';position:absolute;inset:-12px}
+.cursando .subject-check{background:linear-gradient(90deg,var(--solid) 50%,transparent 50%);border-color:var(--solid)}
+.aprobada .subject-check{background:var(--solid);border-color:var(--solid)}
+.aprobada .subject-check::after{content:'';position:absolute;left:5.5px;top:2px;width:4px;height:9px;border:solid var(--on-solid);border-width:0 2px 2px 0;transform:rotate(45deg)}
 </style>
 </head>
 <body>
@@ -1754,7 +1781,8 @@ window.M = window.M || {};
     author: { table: null, one: 'Autor', many: 'Autores', route: 'conocimiento', icon: 'user' },
     route: { table: 'routes', one: 'Ruta formativa', many: 'Rutas formativas', route: 'cronograma', icon: 'route' },
     document: { table: 'documents', one: 'Documento', many: 'Documentos', route: 'documentacion', icon: 'file' },
-    case: { table: 'cases', one: 'Caso', many: 'Casos de estudio', route: 'casos', icon: 'briefcase' }
+    case: { table: 'cases', one: 'Caso', many: 'Casos de estudio', route: 'casos', icon: 'briefcase' },
+    degree: { table: 'degrees', one: 'Carrera', many: 'Universidad', route: 'universidad', icon: 'campus' }
   };
   const LEVELS = ['Disciplina', 'Área', 'Tema', 'Concepto'];
   const E = {
@@ -1767,6 +1795,8 @@ window.M = window.M || {};
     bookFormat: { fisico: 'Físico', digital: 'Digital' },
     holding: { en_casa: 'En mi biblioteca', prestado: 'Lo presté', me_prestaron: 'Me lo prestaron' },
     studyStatus: { pendiente: 'Pendiente', aprendiendo: 'Aprendiendo', aprendido: 'Aprendido' },
+    degreeLevel: { tecnico: 'Técnico superior', licenciatura: 'Licenciatura', especialidad: 'Especialidad', maestria: 'Maestría', doctorado: 'Doctorado', diplomado: 'Diplomado' },
+    subjectStatus: { pendiente: 'Pendiente', cursando: 'Cursando', aprobada: 'Aprobada' },
     caseSubject: { persona: 'Persona', empresa: 'Empresa' },
     caseOutcome: { exito: 'Éxito', fracaso: 'Fracaso' },
     docType: { manual: 'Manual o guía', apuntes: 'Apuntes', informe: 'Informe', plantilla: 'Plantilla', contrato: 'Contrato', otro: 'Otro' },
@@ -1794,6 +1824,8 @@ window.M = window.M || {};
     competency_levels: { competency_id: nodeFk, level: { r: true, n: [1, 5] }, on_date: { r: true, d: 1 }, evidence: {} },
     routes: { description: {}, starts_on: { d: 1 }, ends_on: { d: 1 } },
     documents: { cover_path: {}, plan_from: { d: 1 }, plan_to: { d: 1 }, plan_time: {}, plan_minutes: { n: [1, 1440] }, doc_type: { r: true, e: E.docType }, study_status: { e: E.studyStatus }, progress: { n: [0, 100] }, issuer: {}, dated_on: { d: 1 }, review_on: { d: 1 }, url: { url: 1 }, document_path: {}, notes: {} },
+    degrees: { cover_path: {}, institution: {}, level: { r: true, e: E.degreeLevel }, status: { r: true, e: E.courseStatus }, total_credits: { n: [0, 1000] }, started_on: { d: 1 }, finished_on: { d: 1 } },
+    subjects: { degree_id: nodeFk, code: {}, title: { r: true }, term: {}, credits: { n: [0, 100] }, grade: {}, status: { r: true, e: E.subjectStatus }, position: { n: [0, 100000] } },
     cases: { cover_path: {}, subject: { r: true, e: E.caseSubject }, outcome: { r: true, e: E.caseOutcome }, study_status: { e: E.studyStatus }, industry: {}, period: {}, story: {}, decisions: {}, causes: {}, lessons: {}, application: {}, url: { url: 1 } },
     doc_updates: { document_id: nodeFk, on_date: { r: true, d: 1 }, learned: { r: true } },
     links: { source_id: nodeFk, target_id: nodeFk, relation: { r: true, e: E.relation }, note: {}, position: { n: [0, 100000] } },
@@ -2092,8 +2124,22 @@ window.M = window.M || {};
         const base = new URL('pdf/', document.baseURI), pdf = await import(new URL('pdf.min.mjs', base).href);
         pdf.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', base).href;
         const task = pdf.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }), doc = await task.promise;
-        try { return await use(await doc.getPage(1)); } finally { task.destroy(); }
+        try { return await use(await doc.getPage(1), doc); } finally { task.destroy(); }
       } catch (e) { console.warn('PDF sin leer', e); return null; }
+    },
+    /** Todo el texto de un PDF con su sitio en la hoja, para leer tablas. Se lee en este equipo. */
+    async pdfText(file) {
+      return this.pdfPage(file, async (first, doc) => {
+        const pages = [];
+        for (let n = 1; n <= Math.min(doc.numPages, 40); n++) {
+          const page = n === 1 ? first : await doc.getPage(n), view = page.getViewport({ scale: 1 }), text = await page.getTextContent();
+          pages.push({ width: view.width, items: text.items.filter(i => i.str).map(i => {
+            const [x, y] = view.convertToViewportPoint(i.transform[4], i.transform[5]);
+            return { str: i.str, x, y, w: i.width, s: Math.hypot(i.transform[2], i.transform[3]) };
+          }) });
+        }
+        return pages;
+      });
     },
     /** La primera página de un PDF, como imagen. Si no se puede leer, null: el PDF se guarda igual. */
     pdfImage(file) {
@@ -2137,7 +2183,7 @@ window.M = window.M || {};
     clear: async () => mem.clear(),
     /** Rutas de archivo que alguna ficha usa. */
     referenced(db) {
-      return new Set([...['books', 'courses', 'certifications', 'research', 'documents', 'cases'].flatMap(t => (db[t] || []).map(x => x.cover_path)), ...db.certifications.map(c => c.document_path), ...db.research.map(r => r.document_path), ...(db.documents || []).map(d => d.document_path)].filter(Boolean));
+      return new Set([...['books', 'courses', 'certifications', 'research', 'documents', 'cases', 'degrees'].flatMap(t => (db[t] || []).map(x => x.cover_path)), ...db.certifications.map(c => c.document_path), ...db.research.map(r => r.document_path), ...(db.documents || []).map(d => d.document_path)].filter(Boolean));
     },
     async sweep(db) {
       const used = this.referenced(db);
@@ -2280,6 +2326,7 @@ window.M = window.M || {};
   const { h } = M;
 
   const PATHS = {
+    campus: '<path d="M3 9.5 12 4l9 5.5"/><path d="M3 9.5h18M4 20h16"/><path d="M6 10v7M10 10v7M14 10v7M18 10v7"/>',
     house: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
     home: '<path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/>',
     book: '<path d="M4 19.5V5a2 2 0 0 1 2-2h14v18H6.5A2.5 2.5 0 0 1 4 18.5"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/>',
@@ -2881,13 +2928,13 @@ window.M = window.M || {};
     const values = { ...rec, contents: kind === 'course' && id ? lessonsOf(id).map(l => l.title).join('\n') : '', is_path: kind === 'course' && !!id && lessonsOf(id).length > 0, authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
     const fields = [
       ...spec.fields(rec).filter(f => f.first),
-      ...(kind === 'certification' && !id ? [] : [{ k: 'title', label: kind === 'insight' ? 'Enseñanza en una frase' : kind === 'course' || kind === 'competency' || kind === 'route' || kind === 'author' || kind === 'case' ? 'Nombre' : 'Título', req: true, wide: true }]),
+      ...(kind === 'certification' && !id ? [] : [{ k: 'title', label: kind === 'insight' ? 'Enseñanza en una frase' : kind === 'course' || kind === 'competency' || kind === 'route' || kind === 'author' || kind === 'case' || kind === 'degree' ? 'Nombre' : 'Título', req: true, wide: true }]),
       ...(spec.authors ? [{ k: 'authors', label: 'Autores', hint: 'Separa varios con punto y coma', list: store.records('author').map(a => a.title) }] : []),
-      ...(kind === 'author' || kind === 'certification' ? [] : [{ k: 'topic', label: 'Clasificación', wide: true, placeholder: 'Ej. Salud, o Salud › Sueño',
+      ...(kind === 'author' || kind === 'certification' || kind === 'degree' ? [] : [{ k: 'topic', label: 'Clasificación', wide: true, placeholder: 'Ej. Salud, o Salud › Sueño',
         combo: topicOptions().map(o => o[1])}]),
       ...specFields().filter(f => !f.first)
     ];
-    let shut, changed, reading = null, dated = false;
+    let shut, changed, reading = null, dated = false, pensum = null;
     const movable = !!id && MOVABLE.includes(kind) && !(kind === 'certification' && rec.document_path);
     formModal((id ? 'Editar ' : 'Registrar ') + KINDS[kind].one.toLowerCase(), fields, values, async v => {
       const rid = id || uid();
@@ -2902,7 +2949,10 @@ window.M = window.M || {};
       if (kind === 'certification' && !id && rec.issuer) detail.issuer = rec.issuer;
       spec.normalize?.(detail, rec);
       const uploaded = [], replaced = [];
-      for (const f of specFields()) if (f.type === 'file' && v[f.k]) {
+      // El PDF de la universidad solo se lee: no se guarda en ningún sitio
+      const subjects = kind === 'degree' ? await pensum?.() : null;
+      if (subjects?.total_credits) detail.total_credits = subjects.total_credits;
+      for (const f of specFields()) if (f.type === 'file' && f.store && v[f.k]) {
         const path = await M.files.put(v[f.k]);
         uploaded.push(path);
         if (rec[f.store]) replaced.push(rec[f.store]);
@@ -2917,7 +2967,7 @@ window.M = window.M || {};
           if (detail.cover_path) uploaded.push(detail.cover_path);
         }
       }
-      const topic = kind === 'author' || kind === 'certification' ? { id: rec.topic_id ?? null, ops: [] } : topicFrom(v.topic);
+      const topic = kind === 'author' || kind === 'certification' || kind === 'degree' ? { id: rec.topic_id ?? null, ops: [] } : topicFrom(v.topic);
       const node = {
         id: rid, kind, title: v.title, topic_id: topic.id, tags: rec.tags || [],
         disambiguator: spec.authors ? String(v.authors || '').split(';')[0].trim() : (spec.distinct ? detail[spec.distinct] ?? rec[spec.distinct] ?? '' : '')
@@ -2930,6 +2980,7 @@ window.M = window.M || {};
         const from = id ? M.originOf(rec) : rec.course_id && { kind: 'course', id: rec.course_id };
         if (from?.kind === 'course') ops.push(finishBy(store.record(from.id), detail.issued_on));
       }
+      if (subjects) ops.push(...M.degree.merge(rid, subjects));
       spec.after?.(ops, { id: rid, rec, detail, isNew: !id });
       try { store.apply(ops); }
       catch (e) { for (const p of uploaded) await M.files.remove(p); throw e; }
@@ -2937,6 +2988,7 @@ window.M = window.M || {};
       if (done) done(rid);
     }, movable ? { extra: (close, dirty) => { shut = close; changed = dirty; return []; } } : {});
     const box = [...document.querySelectorAll('dialog')].pop();
+    if (kind === 'degree') pensum = M.degree.wire(box, id);
     if (kind === 'certification') {
       // La fecha buena es la del certificado: si el PDF la trae escrita, se pone sola; la que escribas tú manda
       const file = box.querySelector('#f-document'), day = box.querySelector('#f-issued_on'), note = h('small', { role: 'status' });
@@ -3439,6 +3491,29 @@ window.M = window.M || {};
       }
     },
 
+    degree: {
+      distinct: 'institution',
+      fields: rec => [
+        { k: 'pensum', label: rec?.id ? 'Actualizar con un PDF' : 'Tu pensum o récord de notas', type: 'file', accept: 'application/pdf', pick: 'Elegir PDF', wide: true, first: true },
+        { k: 'institution', label: 'Universidad', wide: true },
+        { k: 'level', label: 'Nivel', type: 'select', options: E.degreeLevel, req: true, def: 'licenciatura', half: true },
+        { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true, def: 'en_curso', half: true },
+        { k: 'finished_on', label: 'Terminada el', type: 'date', when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy' }
+      ],
+      normalize(d) {
+        if (d.status === 'completado') d.finished_on = d.finished_on || today(); else d.finished_on = null;
+      },
+      filter: ['status', E.courseStatus],
+      columns: () => [
+        { label: 'Carrera', get: r => h('b', r.title), sort: r => r.title },
+        { label: 'Universidad', get: r => r.institution },
+        { label: 'Estado', width: '120px', get: r => E.courseStatus[r.status], sort: r => r.status }
+      ],
+      actions: rec => btn('Subir PDF', () => M.editRecord('degree', rec.id), { icon: 'plus' }),
+      summary: rec => [facts([['Universidad', rec.institution], ['Nivel', E.degreeLevel[rec.level]], ['Terminada', rec.finished_on && fdate(rec.finished_on)]]), M.degree.subjectList(rec)],
+      work: () => []
+    },
+
     case: {
       distinct: 'subject',
       fields: () => [
@@ -3525,6 +3600,292 @@ window.M = window.M || {};
   SPECS.insight.fields = rec => originalFields(rec).map(f => f.k === 'origin_id' && rec.id ? { ...f, def: originOf(rec)?.id } : f);
 
   Object.assign(M, { certDate, certDates, fileLink, logUpdate, SPECS, editRecord, deleteRecord, logSession, authorNames, topicName, topicOptions, originOf, ops: { add, upd, del } });
+})(window.M);
+</script>
+<script>
+/* mentis · Universidad: lee el pensum o el récord de notas de un PDF, en este mismo equipo y sin enviarlo a nadie. */
+window.M = window.M || {};
+(function (M) {
+  'use strict';
+  const { h, norm, uid, store } = M;
+  const { add, upd, del } = M.ops;
+  const { btn, attempt, formModal, toast } = M.ui;
+
+  const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const NTH = '(?:primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|sext[oa]|septim[oa]|octav[oa]|noven[oa]|decim[oa](?: (?:primer|segund|tercer|cuart|quint|sext)[oa]?)?|undecim[oa]|duodecim[oa]|\\d{1,2}(?:er|ro|do|to|mo|vo|no)?\\.?|[ivx]{1,5})';
+  const PERIOD = '(?:cuatrimestre|semestre|trimestre|bimestre|periodo|nivel|ciclo|ano|bloque|term)';
+  const MONTH = '(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|jul(?:io)?|ago(?:sto)?|sep(?:tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)';
+  const TERM = new RegExp('\\b(?:' + NTH + ' ' + PERIOD + '|' + PERIOD + ':? ?(?:no?\\.? ?)?(?:\\d{4} ?- ?\\d{1,2}|\\d{1,2}|[ivx]{1,5})\\b|' + MONTH + '\\.? ?[-–/a] ?' + MONTH + '\\.?(?: de)? ?\\d{4}|(?:19|20)\\d{2} ?- ?[1-4]\\b)(?: (?:19|20)\\d{2}(?: ?- ?\\d{1,2})?)?', 'gi');
+  const CODE = /^[A-ZÑ]{2,5}[-.]?\d{2,5}[A-Z]?$/;
+  const DEGREE = /\b(licenciatura|licenciad[oa]|ingenieria|maestria|master|magister|mba|doctorado|especialidad|especializacion|tecnico (?:superior|universitario|en)|tecnicatura|tecnologo|diplomado|arquitectura|doctor en)\b/i;
+  const LEVEL = t => /^\W*(?:tecnic|tecnolog)|tecnico superior|tecnicatura/i.test(t) ? 'tecnico' : /maestr|master|magister|mba/i.test(t) ? 'maestria' : /doctorado/i.test(t) ? 'doctorado' : /especiali/i.test(t) ? 'especialidad' : /tecnic|tecnolog/i.test(t) && !/licenc|ingenier/i.test(t) ? 'tecnico' : /diplomado/i.test(t) ? 'diplomado' : /licenc|ingenier|arquitect|doctor en/i.test(t) ? 'licenciatura' : null;
+  const SCHOOL = /\b(universidad|instituto tecn(?:olog)?ico|instituto superior|politecnic[oa]|university|escuela superior)\b/i;
+  // En los nombres gritados en mayúsculas se bajan, dejando romanos y siglas cortas
+  const SMALL = /^(de|del|la|las|los|el|y|e|en|a|para|al|con|por|o|u)$/i;
+  const calmCase = s => /[a-záéíóúñ]/.test(s) ? s : s.toLowerCase().split(' ').map((w, i) => /^[ivx]+$/.test(w) ? w.toUpperCase() : i && SMALL.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+  /** Junta las palabras de cada hoja en filas, por la altura a la que están. */
+  function rowsOf(page) {
+    const words = [];
+    for (const it of page.items) {
+      if (!it.str.trim()) continue;
+      // Un trozo puede traer varias palabras: cada una toma su parte del ancho
+      const unit = it.w / Math.max(1, it.str.length);
+      for (const m of it.str.matchAll(/\S+/g)) words.push({ t: m[0], x: it.x + m.index * unit, x2: it.x + (m.index + m[0].length) * unit, y: it.y, s: it.s || 10 });
+    }
+    words.sort((a, b) => a.y - b.y || a.x - b.x);
+    const rows = [];
+    for (const w of words) {
+      const last = rows.at(-1);
+      if (last && Math.abs(last.y - w.y) <= 3.2) last.words.push(w); else rows.push({ y: w.y, words: [w] });
+    }
+    for (const r of rows) {
+      r.words.sort((a, b) => a.x - b.x);
+      // «MAT 101» escrito en dos partes es un solo código
+      for (let i = 0; i < r.words.length - 1; i++) {
+        const a = r.words[i], b = r.words[i + 1];
+        if (/^[A-ZÑ]{3,4}-?$/.test(a.t) && /^\d{3,4}[A-Z]?$/.test(b.t) && b.x - a.x2 < 7 && (i === 0 || a.x - r.words[i - 1].x2 > 7)) r.words.splice(i, 2, { ...a, t: a.t.replace('-', '') + '-' + b.t, x2: b.x2 });
+      }
+      r.text = r.words.map(w => w.t).join(' ');
+    }
+    return rows;
+  }
+
+  const isWord = t => /[a-záéíóúñ]/i.test(t);
+  const GRADE = /^(?:[A-D][+-]?|F|R|I|P|AP|EX|EXO|CONV?|NP|W|--)$/;
+  const isNumber = t => /^\d{1,3}(?:[.,]\d{1,2})?$/.test(t);
+  const value = t => Number(t.replace(',', '.'));
+
+  /** Qué dice cada columna, según su encabezado. */
+  function headOf(row) {
+    const cols = [];
+    for (const w of row.words) {
+      const t = plain(w.t).toLowerCase().replace(/[^a-z]/g, ''), mid = (w.x + w.x2) / 2;
+      if (/^(cr|crs|cred|creds|credito|creditos|uc)$/.test(t)) cols.push({ is: 'credits', x: mid });
+      else if (/^(nota|notas|calificacion|calif|letra|literal|final)$/.test(t)) cols.push({ is: 'grade', x: mid });
+      else if (/^(ht|hp|hi|hs|teoricas?|practicas?|horas?|puntos|pts|pre|prereq|prerequisitos?|prerrequisitos?|requisitos?|correq|correquisitos?)$/.test(t)) cols.push({ is: 'other', x: mid });
+    }
+    const t = plain(row.text).toLowerCase();
+    return cols.some(c => c.is !== 'other') && /asignatura|materia|codigo|clave|curso|descripcion|nombre/.test(t) ? cols : null;
+  }
+
+  const passed = g => { const n = isNumber(g) ? value(g) : null; return n != null ? n >= 70 || n > 0 && n <= 4 && /[.,]/.test(g) && n >= 2 : /^(?:[A-C][+-]?|P|AP|EXO?|CONV?)$/.test(g); };
+
+  /** De las hojas del PDF a la carrera y sus materias. Devuelve null si no reconoce materias. */
+  function readDegree(pages) {
+    const subjects = [], out = { title: '', institution: '', level: null, total_credits: null };
+    let head = null, terms = [], titleSize = 0, schoolSize = 0, open = [];
+    pages.forEach(page => {
+      open = [];
+      for (const row of rowsOf(page)) {
+        const flat = plain(row.text), codes = row.words.map((w, i) => CODE.test(w.t) ? i : -1).filter(i => i >= 0);
+        const total = flat.match(/total(?: general)?(?: de)? cred(?:itos|\.)?(?: del? (?:la )?(?:carrera|programa|plan|pensum))?[^0-9]{0,6}(\d{2,3})\b/i);
+        if (total) out.total_credits = Math.max(out.total_credits || 0, Number(total[1]));
+        const found = headOf(row);
+        if (found) { head = found; open = []; continue; }
+        // Una materia empieza en un código seguido de su nombre; un código suelto es un prerrequisito
+        const starts = codes.filter(i => row.words[i + 1] && isWord(row.words[i + 1].t) && !CODE.test(row.words[i + 1].t) && !(GRADE.test(row.words[i + 1].t) && !row.words[i + 2]) && row.words[i + 1].t.length + (row.words[i + 2]?.t.length || 0) > 2 && (i === 0 || starts0(row, i)));
+        if (!starts.length) {
+          const seen = [...flat.matchAll(TERM)];
+          if (seen.length && flat.length < 160 && !total) {
+            let at = 0;
+            terms = seen.map(m => { const before = flat.slice(0, m.index).split(' ').length - 1; at = Math.min(before, row.words.length - 1); return { x: row.words[at].x, name: tidyTerm(row.text.slice(m.index, m.index + m[0].length)) }; });
+            open = [];
+            continue;
+          }
+          if (!subjects.length) {
+            const size = Math.max(...row.words.map(w => w.s));
+            const label = row.text.replace(/^(?:carrera|programa|plan de estudios?|pensum|t[ií]tulo)(?: (?:de|del|acad[eé]mico))?\s*:\s*/i, '').trim();
+            if (SCHOOL.test(flat) && size > schoolSize && row.text.length < 90) { out.institution = calmCase(row.text.replace(/\s*[|·].*$/, '').trim()); schoolSize = size; }
+            else if (DEGREE.test(flat) && size > titleSize && label.length < 110) { out.title = calmCase(label.replace(/^(?:pensum|plan de estudios?)(?: de(?: la)?)?\s+/i, '')); titleSize = size; }
+          }
+          // El nombre de una materia que sigue en el renglón de abajo
+          const first = row.words[0], owner = open.find(o => Math.abs(o.x - first.x) < 5 && row.y - o.y < 15);
+          if (owner && row.words.every(w => isWord(w.t) && !CODE.test(w.t)) && !/total|promedio|indice|credit/i.test(flat) && row.text.length < 60) { owner.s.title = calmCase(owner.raw += ' ' + row.text); owner.y = row.y; }
+          continue;
+        }
+        open = [];
+        starts.forEach((i, n) => {
+          const part = row.words.slice(i, starts[n + 1] ?? row.words.length), code = part[0];
+          let k = 1;
+          const name = [];
+          for (; k < part.length; k++) {
+            const w = part[k], gap = w.x - part[k - 1].x2, apart = gap > 9;
+            if (CODE.test(w.t)) break;
+            if (name.length && GRADE.test(w.t) && apart) break;
+            if (!isWord(w.t) && /\d/.test(w.t) && (apart || !part.slice(k + 1).some(z => isNumber(z.t)))) { if (!(gap < 5 && name.length && part.slice(k + 1).some(z => isNumber(z.t) || GRADE.test(z.t)))) break; }
+            name.push(w);
+          }
+          const rest = part.slice(k).filter(w => !CODE.test(w.t));
+          const s = { code: code.t, title: calmCase(name.map(w => w.t).join(' ').replace(/[\s.…_-]+$/, '')), credits: null, grade: null, term: '' };
+          const near = w => head && [...head].sort((a, b) => Math.abs(a.x - (w.x + w.x2) / 2) - Math.abs(b.x - (w.x + w.x2) / 2))[0];
+          const numbers = rest.filter(w => isNumber(w.t)), letters = rest.filter(w => GRADE.test(w.t));
+          for (const w of [...numbers, ...letters]) {
+            const c = near(w), d = c ? Math.abs(c.x - (w.x + w.x2) / 2) : 99;
+            if (!c || d > 40) continue;
+            if (c.is === 'credits' && isNumber(w.t) && value(w.t) <= 30 && s.credits == null) s.credits = value(w.t);
+            if (c.is === 'grade' && (!s.grade || GRADE.test(w.t))) s.grade = w.t;
+          }
+          if (s.credits == null && !(head && head.some(c => c.is === 'credits') && !numbers.length)) { const c = numbers.filter(w => value(w.t) <= 20 && w.t !== s.grade).at(head ? 0 : -1); if (c) s.credits = value(c.t); }
+          if (!s.grade && letters.length && !head?.some(c => c.is === 'grade')) s.grade = letters[0].t;
+          if (s.grade === '--') s.grade = null;
+          if (terms.length) {
+            const t = terms.length === 1 ? terms[0] : terms[Math.min(terms.length - 1, Math.floor(code.x / page.width * terms.length))];
+            s.term = t.name;
+          }
+          if (s.title.length > 2) { subjects.push(s); if (name[0]) open.push({ s, x: name[0].x, y: row.y, raw: name.map(w => w.t).join(' ') }); }
+        });
+      }
+    });
+    if (subjects.length < 3) return null;
+    // Repetida en el récord: cuenta la vez que se aprobó
+    const best = new Map(), graded = subjects.some(s => s.grade), last = subjects.at(-1).term;
+    for (const s of subjects) {
+      s.status = s.grade ? (passed(s.grade) ? 'aprobada' : 'pendiente') : graded && s.term === last && subjects.some(x => x.term !== last) ? 'cursando' : 'pendiente';
+      const old = best.get(s.code);
+      if (!old || old.status !== 'aprobada') best.set(s.code, old ? { ...s, term: s.term || old.term } : s);
+    }
+    // Los períodos, en el orden en que los trae el PDF
+    const order = [...new Set(subjects.map(s => s.term))];
+    out.subjects = [...best.values()].sort((a, b) => order.indexOf(a.term) - order.indexOf(b.term));
+    out.level = LEVEL(plain(out.title));
+    return out;
+  }
+  // Un código al final de la fila de otra materia es su prerrequisito: el que abre columna deja un hueco y va seguido de un nombre pegado
+  const starts0 = (row, i) => row.words[i].x - row.words[i - 1].x2 > 7 && row.words[i + 1].x - row.words[i].x2 < 90;
+  const tidyTerm = t => { t = t.trim().replace(/\s+/g, ' '); return t.toLowerCase().replace(/^./, c => c.toUpperCase()).replace(/\b[ivx]+\b/g, x => x.toUpperCase()); };
+
+  /** Lo leído fuera (con Claude) llega como texto: solo se aceptan los datos esperados. */
+  function fromText(text) {
+    let d;
+    try { const m = String(text).match(/\{[\s\S]*\}/); d = JSON.parse(m[0]); } catch (e) { return null; }
+    if (!d || !Array.isArray(d.subjects)) return null;
+    const str = (v, n) => v == null ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, n);
+    const n = v => { const x = Number(v); return v != null && v !== '' && Number.isFinite(x) && x >= 0 && x <= 1000 ? x : null; };
+    const subjects = d.subjects.slice(0, 300).map(s => ({ code: str(s?.code, 20), title: str(s?.title, 200), term: str(s?.term, 60), grade: str(s?.grade, 12) || null,
+      credits: n(s?.credits) != null && n(s.credits) <= 100 ? n(s.credits) : null, status: Object.hasOwn(M.E.subjectStatus, s?.status) ? s.status : 'pendiente' })).filter(s => s.title);
+    return subjects.length ? { title: str(d.title, 200), institution: str(d.institution, 200), level: Object.hasOwn(M.E.degreeLevel, d.level) ? d.level : null, total_credits: n(d.total_credits), subjects } : null;
+  }
+
+  const subjectsOf = id => store.all('subjects').filter(s => s.degree_id === id).sort((a, b) => a.position - b.position);
+  const sum = list => list.reduce((n, s) => n + (s.credits || 0), 0);
+  /** Avance por créditos; si el PDF no los trae, por materias. */
+  function progressOf(rec) {
+    const list = subjectsOf(rec.id), ok = list.filter(s => s.status === 'aprobada');
+    const all = Math.max(rec.total_credits || 0, sum(list)), byCredits = sum(ok) > 0 || (all && !ok.length);
+    return { list, ok, done: byCredits ? sum(ok) : ok.length, all: byCredits ? all : list.length, unit: byCredits ? 'créditos' : 'materias', ratio: list.length ? Math.min(1, byCredits ? sum(ok) / all : ok.length / list.length) : 0 };
+  }
+
+  /** Une lo leído con lo que ya había: completa y marca lo aprobado, sin borrar ni bajar nada. */
+  function merge(id, read) {
+    const had = subjectsOf(id), ops = [], used = new Set();
+    let position = (had.at(-1)?.position ?? -1) + 1;
+    const key = s => norm(s.code || '').replace(/[^a-z0-9]/g, '');
+    for (const s of read.subjects) {
+      const old = had.find(x => !used.has(x.id) && (key(s) && key(x) ? key(s) === key(x) : norm(x.title) === norm(s.title)));
+      if (!old) { ops.push(add('subjects', { ...s, degree_id: id, position: position++ })); continue; }
+      used.add(old.id);
+      const rank = { pendiente: 0, cursando: 1, aprobada: 2 };
+      ops.push(upd('subjects', { id: old.id, code: old.code || s.code, credits: s.credits ?? old.credits, grade: s.grade && rank[s.status] >= rank[old.status] ? s.grade : old.grade,
+        status: rank[s.status] > rank[old.status] ? s.status : old.status, term: old.term || s.term }));
+    }
+    return ops;
+  }
+
+  /** Resumen de lo leído, para revisarlo antes de guardar. */
+  function preview(read) {
+    const terms = [...new Set(read.subjects.map(s => s.term))], credits = sum(read.subjects), ok = read.subjects.filter(s => s.status === 'aprobada').length;
+    const short = read.total_credits && credits && credits !== read.total_credits;
+    const strange = read.subjects.filter(s => s.credits == null).length;
+    return h('div.read-box', h('p', h('b', M.plural(read.subjects.length, 'materia', 'materias')), credits ? ' · ' + M.num(credits, 1) + ' créditos' : '', ok ? ' · ' + M.plural(ok, 'aprobada', 'aprobadas') : ''),
+      short ? h('p.read-warn', 'El PDF dice ' + read.total_credits + ' créditos en total y la suma da ' + M.num(credits, 1) + '. Revisa si falta alguna materia.')
+        : strange ? h('p.read-warn', M.plural(strange, 'materia no trae', 'materias no traen') + ' créditos. Revísalas abajo.') : null,
+      h('div.read-list', terms.map(t => [h('h4', t || 'Sin período'), h('ul', read.subjects.filter(s => s.term === t).map(s => h('li', h('span', s.title), h('small', [s.code, s.credits != null ? s.credits + ' cr' : null, s.grade].filter(Boolean).join(' · ')))))])));
+  }
+
+  const READER = 'https://claude.ai/artifact/CUerVM33FTURWJu4pmiJxL';
+  let incoming = null;
+
+  /** En el formulario: elegir el PDF, ver qué se leyó y, si no se entendió, pedírselo a Claude. */
+  function wire(box, id) {
+    const file = box.querySelector('#f-pensum'), field = file.closest('.field'), area = h('div.read-area', { role: 'status' });
+    field.after(area);
+    let read = null, turn = 0;
+    const put = (k, v) => { const el = box.querySelector('#f-' + k); if (v && el && (!el.value || el.dataset.auto || k === 'level' && !id)) { el.value = v; el.dataset.auto = '1'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } };
+    const show = r => {
+      read = r;
+      if (!id) { put('title', r.title); put('institution', r.institution); put('level', r.level); }
+      area.replaceChildren(preview(r), help('¿Algo salió mal?'));
+    };
+    const paste = async () => {
+      let text = '';
+      try { text = await navigator.clipboard.readText(); } catch (e) { /* sin permiso: se pega a mano */ }
+      const r = fromText(text);
+      if (r) return show(r);
+      const t = h('textarea', { rows: 3, 'aria-label': 'Pega aquí lo que copiaste del lector', placeholder: 'Pega aquí lo que copiaste del lector', oninput: () => { const x = fromText(t.value); if (x) show(x); } });
+      area.querySelector('.read-help')?.append(t);
+      t.focus();
+    };
+    const help = text => h('div.read-help', h('span', text + ' Que lo lea Claude, con tu cuenta:'), h('a.btn', { href: READER, target: '_blank', rel: 'noopener' }, 'Abrir lector'), btn('Pegar lo leído', paste));
+    let work = null;
+    file.addEventListener('change', () => { work = scan(); });
+    const scan = async () => {
+      const f = file.files[0], mine = ++turn;
+      read = null;
+      if (!f) return area.replaceChildren();
+      area.replaceChildren(h('p', 'Leyendo tu PDF…'));
+      const pages = await M.files.pdfText(f);
+      if (mine !== turn) return;
+      const r = pages && readDegree(pages);
+      if (r) show(r);
+      else area.replaceChildren(h('p.read-warn', pages && !pages.some(p => p.items.length) ? 'Este PDF es una foto: no trae letras que se puedan leer aquí.' : 'No reconocí las materias de este PDF.'), help(''));
+    };
+    if (incoming) { show(incoming); incoming = null; }
+    return async () => { await work; return read; };
+  }
+
+  /* Lo que manda el lector llega en la dirección, detrás de «#»: no sale de este equipo */
+  function receive() {
+    const m = location.hash.match(/^#\/universidad\/leido~([\w-]+)$/);
+    if (!m) return;
+    history.replaceState(null, '', '#/universidad');
+    let r = null;
+    try { r = fromText(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); } catch (e) { /* llegó cortado */ }
+    let tries = 0;
+    // Primero se entra en la cuenta; después se abre lo leído
+    const start = () => {
+      if (document.getElementById('gate') || !M.render) { if (tries++ < 1200) setTimeout(start, 500); return; }
+      if (!r) return toast('Lo leído llegó incompleto. Vuelve al lector y toca «Copiar».', 'neg');
+      incoming = r;
+      const same = store.records('degree').find(d => norm(d.title) === norm(r.title));
+      M.render();
+      M.editRecord('degree', same?.id || null, {}, id => { location.hash = '#/universidad/' + id; });
+    };
+    setTimeout(start, 0);
+  }
+  addEventListener('hashchange', receive);
+  addEventListener('DOMContentLoaded', receive);
+
+  /** Las materias en la ficha: un toque cambia de pendiente a cursando y a aprobada. */
+  function subjectList(rec) {
+    const p = progressOf(rec), list = p.list, terms = [...new Set(list.map(s => s.term || ''))];
+    const edit = s => formModal(s ? 'Editar materia' : 'Añadir materia', [
+      { k: 'title', label: 'Materia', req: true, wide: true }, { k: 'term', label: 'Período', list: terms.filter(Boolean) }, { k: 'code', label: 'Código' },
+      { k: 'credits', label: 'Créditos', type: 'number', min: 0, max: 100 }, { k: 'grade', label: 'Nota' }, { k: 'status', label: 'Estado', type: 'select', options: M.E.subjectStatus, req: true }
+    ], s || { term: list.at(-1)?.term, status: 'pendiente' }, v => store.apply([s ? upd('subjects', { id: s.id, ...v }) : add('subjects', { ...v, degree_id: rec.id, position: (list.at(-1)?.position ?? -1) + 1 })]),
+    s ? { extra: close => [btn('Borrar', () => { close(); attempt(() => store.apply([del('subjects', s.id)]), 'Materia borrada'); }, { icon: 'trash' })] } : {});
+    const NEXT = { pendiente: 'cursando', cursando: 'aprobada', aprobada: 'pendiente' };
+    const step = s => { const to = NEXT[s.status]; attempt(() => store.apply([upd('subjects', { id: s.id, status: to })])); toast(M.E.subjectStatus[to] + ': ' + s.title, 'ok', () => attempt(() => store.apply([upd('subjects', { id: s.id, status: s.status })]))); };
+    return h('section.block.subjects', h('header', h('h3', 'Materias'), h('span.muted', list.length ? p.ok.length + ' de ' + list.length : ''), btn('Materia', () => edit(null), { icon: 'plus' })),
+      list.length ? [h('div.subject-bar', M.ui.progress(p.ratio), h('small', M.num(p.done, 1) + ' de ' + M.num(p.all, 1) + ' ' + p.unit)),
+        terms.map(t => { const own = list.filter(s => (s.term || '') === t); return [h('h4.group', t || 'Sin período', h('small', own.filter(s => s.status === 'aprobada').length + '/' + own.length)), h('ul.rows', own.map(s => h('li.' + s.status,
+          h('button.subject-check', { type: 'button', 'aria-label': s.title + ': ' + M.E.subjectStatus[s.status] + '. Cambiar', onclick: () => step(s) }),
+          h('button.link.grow', { type: 'button', onclick: () => edit(s) }, s.title, h('small', [s.code, s.credits != null ? M.num(s.credits, 1) + ' cr' : null, s.status === 'cursando' ? 'Cursando' : null].filter(Boolean).join(' · '))),
+          s.grade ? h('b', s.grade) : null)))]; })]
+        : M.ui.emptyState('Sin materias. En «Editar» puedes subir el PDF.'));
+  }
+
+  M.degree = { read: readDegree, fromText, merge, wire, subjectsOf, progressOf, subjectList };
 })(window.M);
 </script>
 <script>
@@ -3634,6 +3995,7 @@ window.M = window.M || {};
     return ({
       book: [['Leyendo', is('status', 'leyendo')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'terminado')], ['Terminados en ' + year, bookYear]],
       course: [['En curso', is('status', 'en_curso')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'completado')], ['Terminados en ' + year, courseYear]],
+      degree: [['En curso', is('status', 'en_curso')], ['Pendientes', is('status', 'pendiente')], ['Terminadas', is('status', 'completado')], ['Terminadas en ' + year, courseYear]],
       certification: [['En proceso', is('status', 'en_proceso')], ['Vencidas', cert('vencida')], ['Por vencer (90 días)', cert('por_vencer')], ['Vigentes', cert('vigente')], ['Obtenidas en ' + year, certYear]],
       research: [['Todas', null], ['Con documento', r => !!r.document_path], ['Con reflexión propia', r => !!(r.reflection || r.impact_reason)], ['Sin evaluar', r => !r.evidence_level || r.evidence_level === 'sin_evaluar']],
       insight: [['Todas', null], ['Por aplicar', r => !applied(r)], ['Aplicadas', applied]],
@@ -3647,7 +4009,7 @@ window.M = window.M || {};
     const db = store.db, t = today();
     const by = (field, order) => r => order.indexOf(r[field]);
     if (kind === 'book') return by('status', ['leyendo', 'pendiente', 'terminado']);
-    if (kind === 'course') return by('status', ['en_curso', 'pendiente', 'completado']);
+    if (kind === 'course' || kind === 'degree') return by('status', ['en_curso', 'pendiente', 'completado']);
     if (kind === 'case') return by('study_status', ['aprendiendo', 'pendiente', 'aprendido']);
     if (kind === 'certification') return r => ['en_proceso', 'vencida', 'por_vencer', 'revocada', 'vigente'].indexOf(metrics.certState(db, r, t).key);
     return () => 0;
@@ -3685,6 +4047,7 @@ window.M = window.M || {};
         ...db.books.filter(b => b.status === 'terminado').map(b => ({ on: b.finished_on, size: b.total_pages || 0, days: span(b) })),
         ...db.book_reads.filter(x => x.finished_on).map(x => ({ on: x.finished_on, size: db.books.find(b => b.id === x.book_id)?.total_pages || 0, days: span(x) }))] },
       course: { what: 'Cursos terminados, por la fecha en que los terminaste.', measure: 'Horas', rows: () => db.courses.filter(c => c.status === 'completado').map(c => ({ on: c.finished_on, size: c.duration_hours || 0, days: span(c) })) },
+      degree: { what: 'Carreras terminadas, por la fecha en que las terminaste.', rows: () => store.records('degree').filter(d => d.status === 'completado').map(d => ({ on: d.finished_on, days: span(d) })) },
       certification: { what: 'Certificaciones obtenidas, por su fecha de emisión.', rows: () => db.certifications.filter(c => c.status === 'obtenida').map(c => ({ on: c.issued_on })) },
       research: { what: 'Investigaciones guardadas, por la fecha en que las conservaste.', rows: () => db.research.map(x => ({ on: x.conserved_on })) },
       case: { what: 'Casos de estudio, por la fecha en que los registraste.', rows: () => store.records('case').map(x => ({ on: day(x) })) },
@@ -3692,7 +4055,7 @@ window.M = window.M || {};
       document: { what: 'Documentos, por su fecha o, si no tienen, la de registro.', rows: () => store.records('document').map(x => ({ on: x.dated_on || day(x) })) }
     };
     SOURCES.all = { what: 'Todo junto: libros y cursos terminados, certificaciones obtenidas y lo demás por su fecha.',
-      rows: () => ['book', 'course', 'certification', 'research', 'case', 'document'].flatMap(k => SOURCES[k].rows()) };
+      rows: () => ['book', 'course', 'degree', 'certification', 'research', 'case', 'document'].flatMap(k => SOURCES[k].rows()) };
     const source = SOURCES[kind], done = source.rows();
     const dated = done.filter(x => x.on);
     const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -3928,7 +4291,7 @@ window.M = window.M || {};
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
-  const ALL_KINDS = ['book', 'course', 'certification', 'research', 'case', 'document'];
+  const ALL_KINDS = ['book', 'course', 'degree', 'certification', 'research', 'case', 'document'];
   const allState = { q: '', tile: null, status: '', area: '' };
   const STATES = { curso: ['En curso', 'info'], pendiente: ['Pendiente', 'mute'], hecho: ['Terminado', 'pos'] };
   function stateOf(r) {
@@ -3994,6 +4357,7 @@ window.M = window.M || {};
   /** Fuera las columnas que no tienen nada en ningún registro. */
   const filled = (cols, rows) => cols.filter(c => rows.some(r => (c.get(r) ?? '—') !== '—'));
   const progressCell = r => {
+    if (r.kind === 'degree') { const d = M.degree.progressOf(r); return d.list.length ? progress(d.ratio) : '—'; }
     const p = r.kind === 'course' ? M.routeProgress(r) : r.kind === 'document' ? r.progress || 0 : 0;
     return p || (r.kind === 'course' && r.status === 'en_curso') ? progress(p / 100) : '—';
   };
@@ -4117,7 +4481,7 @@ window.M = window.M || {};
         (!q || norm([r.title, M.authorNames(r), r.holder, r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
         .sort((a, b) => (lent ? (a.holding === 'me_prestaron') - (b.holding === 'me_prestaron') : 0) || STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || rank(a) - rank(b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       let content;
-      if (!all.length) content = emptyState('Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
+      if (!all.length) content = emptyState(kind === 'degree' ? 'Sube el PDF de tu pensum o de tu récord de notas y las materias se ponen solas.' : 'Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
       else if (!rows.length) content = emptyState(lent && !q ? 'No tienes libros prestados. Se marca en Editar → ¿Dónde está?' : 'Sin coincidencias');
       else if (lent) {
         const n = k => rows.filter(r => r.holding === k).length;
@@ -4186,7 +4550,7 @@ window.M = window.M || {};
       h('a.grow', { href: '#/' + KINDS[i.node.kind].route + '/' + i.node.id }, i.node.title), h('small.muted', 'vía ' + [...i.via].slice(0, 2).join(', ')))))] : null;
   }
 
-  const TABLE_NAMES = { cases: 'Caso', documents: 'Documento', doc_updates: 'Actualización', nodes: 'Ficha', books: 'Libro', courses: 'Curso', certifications: 'Certificación', research: 'Investigación', insights: 'Enseñanza', competencies: 'Competencia', sessions: 'Sesión', quotes: 'Cita', lessons: 'Lección', assessments: 'Evaluación', renewals: 'Renovación', links: 'Conexión', practices: 'Aplicación', competency_levels: 'Nivel', book_reads: 'Lectura anterior', activities: 'Actividad', routes: 'Ruta', timetable: 'Horario', goals: 'Objetivo', taxonomy: 'Clasificación' };
+  const TABLE_NAMES = { degrees: 'Carrera', subjects: 'Materia', cases: 'Caso', documents: 'Documento', doc_updates: 'Actualización', nodes: 'Ficha', books: 'Libro', courses: 'Curso', certifications: 'Certificación', research: 'Investigación', insights: 'Enseñanza', competencies: 'Competencia', sessions: 'Sesión', quotes: 'Cita', lessons: 'Lección', assessments: 'Evaluación', renewals: 'Renovación', links: 'Conexión', practices: 'Aplicación', competency_levels: 'Nivel', book_reads: 'Lectura anterior', activities: 'Actividad', routes: 'Ruta', timetable: 'Horario', goals: 'Objetivo', taxonomy: 'Clasificación' };
   const FIELD_NAMES = { title: 'título', status: 'estado', current_page: 'página', progress: 'progreso', level: 'nivel', finished_on: 'finalización', started_on: 'inicio', rating: 'valoración', impact: 'impacto', notes: 'apuntes', reflection: 'reflexión', tags: 'etiquetas', topic_id: 'clasificación', done_on: 'completada', due_on: 'fecha', expires_on: 'vencimiento', institution: 'institución', platform: 'plataforma', instructor: 'instructor', url: 'página web', duration_hours: 'horas', plan_time: 'hora', plan_minutes: 'minutos al día', plan_from: 'en horario desde', plan_to: 'en horario hasta', total_pages: 'páginas', holding: 'dónde está', holder: 'lo tiene', format: 'formato', study_status: 'estado', doc_type: 'tipo de documento', issuer: 'emisor', issued_on: 'obtenida', review_on: 'revisar el', review_every: 'revisar cada', title: 'título', disambiguator: 'autor o institución', kind: 'tipo' };
   const FILE_FIELDS = { cover_url: 'portada', cover_path: 'portada', document_path: 'archivo', progress_on: null };
   const OPS = { INSERT: ['Creado', 'pos'], UPDATE: ['Cambiado', 'info'], DELETE: ['Eliminado', 'neg'] };
@@ -4214,7 +4578,7 @@ window.M = window.M || {};
 
   /** Cambia el estado desde la ficha. Entrar o salir de «terminado» pide confirmación porque toca avance y fecha. */
   function stateSwitch(rec) {
-    const options = { book: E.bookStatus, course: E.courseStatus }[rec.kind];
+    const options = { book: E.bookStatus, course: E.courseStatus, degree: E.courseStatus }[rec.kind];
     if (!options) return null;
     const table_ = KINDS[rec.kind].table, end = rec.kind === 'book' ? 'terminado' : 'completado';
     const set = status => {
@@ -4222,7 +4586,7 @@ window.M = window.M || {};
       const d = { ...rec, status };
       SPECS[rec.kind].normalize(d, rec);
       const row = { id: rec.id, status, started_on: d.started_on || null, finished_on: d.finished_on || null,
-        ...(rec.kind === 'book' ? { current_page: d.current_page } : { progress: d.progress }) };
+        ...(rec.kind === 'book' ? { current_page: d.current_page } : rec.kind === 'course' ? { progress: d.progress } : {}) };
       // Un toque y listo; si fue sin querer, se deshace desde el aviso
       const before = Object.fromEntries(Object.keys(row).map(k => [k, rec[k] ?? null]));
       const put = x => attempt(() => store.apply([{ t: table_, op: 'update', row: x }]));
@@ -5184,7 +5548,7 @@ window.M = window.M || {};
   const shown = () => store.all('nodes').filter(n => !['route', 'insight', 'competency'].includes(n.kind));
   const open = id => {
     const n = store.get('nodes', id);
-    if (['book', 'course', 'certification', 'research', 'case', 'document'].includes(n.kind)) M.openEdit(KINDS[n.kind].route, n);
+    if (['book', 'course', 'degree', 'certification', 'research', 'case', 'document'].includes(n.kind)) M.openEdit(KINDS[n.kind].route, n);
     else location.hash = '#/' + KINDS[n.kind].route + '/' + id;
   };
 
@@ -5381,7 +5745,7 @@ window.M = window.M || {};
   // Tres destinos; cada uno agrupa sus secciones.
   const NAV = [
     ['Inicio', [['', 'Ahora aprendiendo', 'proceso']]],
-    ['Biblioteca', [['todo', 'Todo', 'todo'], ['libros', 'Libros', 'book'], ['cursos', 'Cursos', 'course'], ['certificaciones', 'Certificaciones', 'certification'], ['investigaciones', 'Investigaciones', 'research'], ['casos', 'Casos de estudio', 'case'], ['documentacion', 'Documentación', 'documentacion']]],
+    ['Biblioteca', [['todo', 'Todo', 'todo'], ['libros', 'Libros', 'book'], ['cursos', 'Cursos', 'course'], ['universidad', 'Universidad', 'degree'], ['certificaciones', 'Certificaciones', 'certification'], ['investigaciones', 'Investigaciones', 'research'], ['casos', 'Casos de estudio', 'case'], ['documentacion', 'Documentación', 'documentacion']]],
     ['Plan', [['cronograma', 'Cronograma', 'schedule']]]
   ];
   const ROUTES = Object.fromEntries([...NAV.flatMap(g => g[1]), ['ajustes', 'Ajustes', 'settings']].map(([path, label, view]) => [path, { label, view }]));
