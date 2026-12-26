@@ -1482,10 +1482,14 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   #main .shelf:not(.covers) .shelf-text>:not(b,small){margin-top:4px}
   #main .shelf:not(.covers) .shelf-text>small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #main .shelf:not(.covers)>.shelf-item>.badge{align-self:flex-start;margin:auto 14px 12px}
-  /* Los cursos van numerados en su orden */
-  #main .shelf.numbered{counter-reset:curso}
-  #main .shelf.numbered>.shelf-item{counter-increment:curso}
-  #main .shelf.numbered>.shelf-item::after{content:counter(curso);position:absolute;top:8px;left:8px;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;display:grid;place-items:center;border-radius:13px;background:rgb(20 18 16 / .78);color:#fff;font:700 12px/1 var(--sans,inherit);box-shadow:0 0 0 1px rgb(255 255 255 / .35)}
+}
+/* El menú se aparta mientras se baja y vuelve al subir */
+@media (max-width:700px){
+  :root #bar .bar-nav,:root #bar .bar-find{transition:translate .3s cubic-bezier(.3,.7,.3,1),transform .15s}
+  :root body.scrolled-down:not(:has(dialog[open])) #bar :is(.bar-nav,.bar-find):not(:focus-within){translate:0 calc(100% + 40px + env(safe-area-inset-bottom))}
+}
+@media (min-width:701px){
+  #bar.over::before{content:'';position:absolute;inset:-10px -14px -8px;z-index:-1;background:var(--bg)}
 }
 /* Entrada en el teléfono: pantalla completa, el nombre arriba y el formulario al alcance del pulgar */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
@@ -2767,6 +2771,10 @@ window.M = window.M || {};
       if (table_) ops.push(id ? upd(table_, { id: rid, ...detail }) : add(table_, { id: rid, ...detail }));
       if (spec.authors) ops.push(...authorOps(rid, v.authors));
       if (kind === 'certification' && !id && rec.course_id) ops.push(add('links', { source_id: rid, target_id: rec.course_id, relation: 'origen' }));
+      if (kind === 'certification' && detail.issued_on) {
+        const from = id ? M.originOf(rec) : rec.course_id && { kind: 'course', id: rec.course_id };
+        if (from?.kind === 'course') ops.push(finishBy(store.record(from.id), detail.issued_on));
+      }
       spec.after?.(ops, { id: rid, rec, detail, isNew: !id });
       try { store.apply(ops); }
       catch (e) { for (const p of uploaded) await M.files.remove(p); throw e; }
@@ -3076,7 +3084,10 @@ window.M = window.M || {};
           if (!d[k]) throw new M.StoreError('Para ponerlo en el cronograma, indica ' + ask);
         if ('progress' in d) d.progress = d.progress || 0;
         if (d.status === 'en_curso' && !d.started_on) d.started_on = today();
-        if (d.status === 'completado') { d.finished_on = d.finished_on || today(); d.progress = 100; }
+        if (d.status === 'completado') {
+          d.finished_on = certDate(rec) || d.finished_on || today(); d.progress = 100;
+          if (d.started_on && certDate(rec) && d.started_on > d.finished_on) d.started_on = null;
+        }
         else d.finished_on = null;
       },
       // Una línea por curso: los que ya estaban conservan su check, por nombre
@@ -3107,7 +3118,7 @@ window.M = window.M || {};
         { label: 'Finalizado', width: '115px', get: r => r.finished_on ? fdate(r.finished_on) : '—', sort: r => r.finished_on || '' },
         { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort }
       ],
-      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Progreso', store.all('lessons').some(l => l.course_id === rec.id) && progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Termina según cronograma', rec.plan_to && M.endCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url, rec)]]), prose('Apuntes', rec.notes), refresher(rec)],
+      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Progreso', store.all('lessons').some(l => l.course_id === rec.id) && progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Termina según cronograma', rec.plan_to && M.endCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url, rec)]]), refresher(rec)],
       work: rec => {
         const tests = store.all('assessments').filter(a => a.course_id === rec.id);
         const openTest = () => formModal('Añadir evaluación', [
@@ -3307,6 +3318,17 @@ window.M = window.M || {};
     author: { fields: () => [], summary: () => [h('p.muted', 'Sus obras aparecen en la pestaña Conexiones.')], work: () => [] }
   };
 
+  /** La fecha del certificado de un curso, si lo tiene: es la de su finalización, por encima de cualquier otra. */
+  function certDate(rec) {
+    return (rec?.id && store.linksOf(rec.id).filter(x => x.link.relation === 'origen' && !x.outgoing && x.other.kind === 'certification')
+      .map(x => store.record(x.other.id)?.issued_on).filter(Boolean).sort().pop()) || null;
+  }
+  const finishBy = (course, on) => upd('courses', { id: course.id, status: 'completado', progress: 100, finished_on: on, ...(course.started_on > on ? { started_on: null } : {}) });
+  /** Pone al día los cursos terminados cuyo certificado dice otra fecha. */
+  function certDates() {
+    const ops = store.records('course').filter(c => c.status === 'completado' && certDate(c) && certDate(c) !== c.finished_on).map(c => finishBy(c, certDate(c)));
+    if (ops.length) store.apply(ops);
+  }
   function originOf(rec) {
     return store.linksOf(rec.id).find(x => x.link.relation === 'origen' && x.outgoing)?.other || null;
   }
@@ -3326,7 +3348,7 @@ window.M = window.M || {};
   const originalFields = SPECS.insight.fields;
   SPECS.insight.fields = rec => originalFields(rec).map(f => f.k === 'origin_id' && rec.id ? { ...f, def: originOf(rec)?.id } : f);
 
-  Object.assign(M, { fileLink, logUpdate, SPECS, editRecord, deleteRecord, logSession, authorNames, topicName, topicOptions, originOf, ops: { add, upd, del } });
+  Object.assign(M, { certDate, certDates, fileLink, logUpdate, SPECS, editRecord, deleteRecord, logSession, authorNames, topicName, topicOptions, originOf, ops: { add, upd, del } });
 })(window.M);
 </script>
 <script>
@@ -3833,7 +3855,7 @@ window.M = window.M || {};
     return box;
   }
   function shelf(rows, open, group, covers, line) {
-    const box = h('div.shelf' + (covers ? '.covers' : rows.every(r => r.kind === 'course') ? '.numbered' : ''));
+    const box = h('div.shelf' + (covers ? '.covers' : ''));
     let last = null;
     for (const r of rows) {
       const state = STATES[stateOf(r)], g = group?.(r);
@@ -4025,7 +4047,7 @@ window.M = window.M || {};
       const row = { id: rec.id, status, started_on: d.started_on || null, finished_on: d.finished_on || null,
         ...(rec.kind === 'book' ? { current_page: d.current_page } : { progress: d.progress }) };
       const apply = () => attempt(() => store.apply([{ t: table_, op: 'update', row }]), 'Estado: ' + options[status]);
-      if (status === end) M.ui.confirmBox('Marcar como ' + options[end].toLowerCase(), 'El avance pasa al 100% y se guarda la fecha de hoy.', 'Marcar', apply);
+      if (status === end) M.ui.confirmBox('Marcar como ' + options[end].toLowerCase(), M.certDate(rec) ? 'Termina el ' + fdate(M.certDate(rec)) + ', la fecha de su certificado.' : 'El avance pasa al 100% y se guarda la fecha de hoy.', 'Marcar', apply);
       else if (rec.status === end) M.ui.confirmBox('Cambiar a ' + options[status].toLowerCase(), 'Se quitará la fecha de finalización. El avance se conserva.', 'Cambiar', apply);
       else apply();
     };
@@ -5254,8 +5276,17 @@ window.M = window.M || {};
     if (next) location.hash = '#/' + next;
   }, { passive: true });
 
-  /* En PC la cabecera sube junto con la página, para que se vea todo */
-  const lift = y => { const el = document.getElementById('bar'); if (el) el.style.translate = y && matchMedia('(min-width:701px)').matches ? '0 -' + Math.min(y, 80) + 'px' : ''; };
+  /* En PC la cabecera se oculta al bajar y vuelve en cuanto se sube, en cualquier punto de la página */
+  let off = 0, was = 0;
+  const lift = y => {
+    const el = document.getElementById('bar');
+    if (!el) return;
+    y = Math.max(0, y);
+    off = y ? Math.max(0, Math.min(80, off + y - was)) : 0; was = y;
+    const pc = matchMedia('(min-width:701px)').matches;
+    el.style.translate = pc && off ? '0 -' + off + 'px' : '';
+    el.classList.toggle('over', pc && off < 80 && y > off);
+  };
   document.addEventListener('scroll', e => { if (e.target.classList?.contains('page')) lift(e.target.scrollTop); }, true);
   addEventListener('hashchange', () => lift(0));
 
@@ -5564,6 +5595,7 @@ window.M = window.M || {};
     } finally { state.applying = false; }
     patch({ version: row.version, dirty: false });
     await files.sweep(db);
+    M.certDates();
   }
 
   /** Cuando no se puede saber cuál vale, decide la persona: nunca se pisa nada en silencio. */
