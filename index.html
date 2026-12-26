@@ -4322,9 +4322,9 @@ window.M = window.M || {};
       'Trabajo en equipo': 'equipo,teamwork,colaboracion',
       'Negociación': 'negocia,negotiat,conflicto',
       'Persuasión': 'persua,influencia,influir,convencer,seduccion,leyes del poder',
-      'Relaciones': 'amor,pareja,relacion,codependencia,amigos,limites',
+      'Relaciones': 'amor$,amores$,pareja,relacion,codependencia,amigos,limites',
       'Inteligencia emocional': 'emocion,emotional,empatia,enamorate,autoestima,ansiedad,estres,paz interior,poder del ahora,mindfulness,meditacion',
-      'Disciplina y hábitos': 'disciplina,habito,habit,constancia,minimalis',
+      'Disciplina y hábitos': 'disciplina,habito,habit$,habits$,constancia,minimalis',
       'Gestión del tiempo': 'tiempo,time management,productiv,productivity,semana laboral,organizacion personal,enfoque',
       'Mentalidad y propósito': 'mentalidad,mindset,proposito,sentido,crecimiento,exito,fracaso,motivacion,monje,mente millonaria',
       'Pensamiento crítico': 'critico,critical thinking,logica,decision,problem solving,resolucion de problemas,sesgo,pensar',
@@ -4349,14 +4349,14 @@ window.M = window.M || {};
       'Ingeniería de datos': 'data engineer,warehouse,etl$,sql$,database,base de datos,pipeline',
       'Gobierno de datos': 'governance,gobierno de datos,data management,gestion de datos,calidad de datos',
       'Ciencia de datos': 'data science,ciencia de datos,machine learning,aprendizaje automatico',
-      'Programación': 'python,programa,programming,javascript,codigo,code,software,desarrollo web',
+      'Programación': 'python,programacion,programar,programador,programming,javascript,codigo,code$,coding,software,desarrollo web',
       'Inteligencia artificial': 'inteligencia artificial,artificial intelligence,ia$,ai$,claude,chatgpt,llm$,machine learning',
       'Automatización': 'automatiza,automation,power platform,power automate,power apps,no code',
       'Nube y seguridad': 'cloud,nube,azure,aws$,ciberseguridad,cybersecurity,seguridad informatica'
     }],
     ['negocios', 'Negocios', {
       'Gestión de proyectos': 'proyecto,project,scrum,agile,agil,pmp$',
-      'Estrategia': 'estrateg,strateg,oceano azul,leyes del poder,competitiv',
+      'Estrategia': 'estrateg(?!ias y habilidades),strateg,oceano azul,leyes del poder,competitiv',
       'Emprendimiento': 'emprend,entrepreneur,startup,negocios,business model,modelo de negocio',
       'Finanzas personales': 'dinero,rico,riqueza,millonari,ahorro,cuadrante del flujo',
       'Finanzas e inversión': 'finanza,finance,financial,inversi,invest(?!ig),contabilidad,accounting,presupuesto,valoracion,economi',
@@ -4367,7 +4367,7 @@ window.M = window.M || {};
       'Experiencia de usuario': 'ux$,user experience,experiencia de usuario,usabilidad',
       'Interfaces': 'ui$,interfaz,interfaces,figma,web design,diseno web',
       'Diseño gráfico': 'diseno grafico,graphic,ilustra,photoshop,tipografia,color',
-      'Innovación': 'innova,design thinking,producto,product',
+      'Innovación': 'innova,design thinking,producto$,productos$,product$,products$',
       'Video y foto': 'video,fotografi,photograph,edicion,audiovisual'
     }],
     ['salud', 'Salud', {
@@ -4671,7 +4671,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       });
       const [group, , list] = rules.find(g => g[0] === view), all = skillsIn(group, list);
       const best = [...all].sort((a, b) => b.done - a.done || b.total - a.total);
-      const keep = new Set(best.slice(0, Math.max(5, all.filter(a => a.done).length)));
+      const keep = new Set(best.slice(0, Math.max(5, all.filter(a => a.total).length))); // todo lo que tienes se ve, terminado o no
       return all.filter(a => keep.has(a));
     };
     const order = { curso: 0, pendiente: 1, hecho: 3 };
