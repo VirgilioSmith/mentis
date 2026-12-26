@@ -4414,21 +4414,122 @@ window.M = window.M || {};
     return hits.filter(a => !hits.some(b => b.to - b.from > a.to - a.from && b.from <= a.from && b.to >= a.to))
       .filter(a => !seen.has(a.name) && seen.add(a.name)).map(({ group, name }) => ({ group, name }));
   }
-  M.subjectSkills = subjectSkills;
   /* Aprende de las correcciones: «Programación I» vale para la II y la III, y para lo que se llame casi igual */
   const FILLER = /^(?:de|del|la|las|lo|los|el|y|e|en|a|al|para|con|por|the|of|and|to|introduccion|fundamentos|principios|laboratorio|taller|nivel|[ivx]+|\d+)$/;
   const wordsOf = title => { const all = norm(title).split(/[^a-z0-9]+/).filter(Boolean), good = all.filter(w => !FILLER.test(w)); return new Set(good.length ? good : all); };
   const alike = (a, b) => { const both = [...a].filter(w => b.has(w)).length; return both / (a.size + b.size - both); };
-  /** El clasificador de este momento: primero lo corregido, después lo parecido, luego las palabras. */
+  // Una habilidad por línea y sus ejemplos; «otra» son temas que no tocan ninguna habilidad del radar
+  const EXAMPLES = `blandas/Comunicación|comunicacion efectiva|comunicacion asertiva|expresion y dialogo|como hablar con cualquiera|conversaciones dificiles|saber escuchar|interpersonal skills|comunicacion interpersonal|lenguaje corporal|asertividad|dialogo y debate|etiqueta y protocolo|relaciones publicas|feedback
+blandas/Oratoria|hablar bien en publico|presentaciones de alto impacto|ted talks|arte de exponer|voz y diccion|locucion|debate y argumentacion|vencer el miedo escenico|speaking
+blandas/Liderazgo|liderar personas|direccion de personas|habilidades directivas|habilidades gerenciales|el lider que no tenia cargo|supervision efectiva|gerencia de personas|management skills|mentoria|delegar|influencia del lider|dirigir|gerente|supervisor|mandos medios|supervision de equipos|jefatura|coach
+blandas/Trabajo en equipo|dinamicas de grupo|trabajo colaborativo|equipos de alto rendimiento|cooperacion|integracion de equipos|cinco disfunciones de un equipo|teams
+blandas/Negociación|tecnicas de acuerdo|resolucion de disputas|mediacion|arbitraje y mediacion|obtenga el si|rompe la barrera del no|manejo de conflictos|acuerdos
+blandas/Persuasión|poder y manipulacion|arte de la seduccion|psicologia de la persuasion|48 leyes|carisma|influence|manipulacion mental|leer a las personas
+blandas/Relaciones|vida en pareja|matrimonio|apego|familia y pareja|lenguajes del amor|noviazgo|hombres son de marte|vinculos afectivos|desapego|citas
+blandas/Inteligencia emocional|manejo de emociones|control de la ira|autoconocimiento|resiliencia|autocontrol|sanar heridas|gestionar sentimientos|autocuidado|self awareness|quererse a uno mismo|inteligencia emocional
+blandas/Disciplina y hábitos|rutinas de la manana|el club de las 5 de la manana|habitos atomicos|fuerza de voluntad|autodisciplina|vivir con menos|orden en casa|deja de procrastinar|consistencia|rutina diaria
+blandas/Gestión del tiempo|administracion del tiempo|organizate con eficacia|procrastinacion|agenda y prioridades|deep work|trabajo profundo|esencialismo|getting things done|planificacion personal|priorizar tareas
+blandas/Mentalidad y propósito|desarrollo personal|superacion personal|crecimiento personal|ikigai|el hombre en busca de sentido|piense|actitud positiva|vision de vida|metas personales|proyecto de vida|cambia tu vida|ganador|reinventarte|los secretos|alquimista
+blandas/Pensamiento crítico|razonamiento|argumentacion|pensar rapido pensar despacio|resolver problemas|analisis de problemas|falacias|toma de decisiones personales|pensamiento sistemico|modelos mentales|juicio critico
+blandas/Creatividad|pensamiento lateral|lluvia de ideas|roba como un artista|imaginacion|originalidad|tecnicas creativas|pensamiento creativo
+blandas/Storytelling|contar una historia que conecta|arte de narrar|guion|escribir relatos|narrar|story
+marketing/Estrategia de marketing|plan de mercadeo|investigacion de mercados|comportamiento del consumidor|comercializacion|segmentacion|fundamentos de la comercializacion|gerencia de mercadeo|marketing internacional|consumidor|producto precio plaza|neuromarketing|growth|trade marketing
+marketing/Ventas|cierre|tecnicas comerciales|vendedor|vendedor mas grande del mundo|prospeccion|ejecutivo comercial|negocios al por menor|retail|punto de venta|embudo comercial|closing|fuerza comercial
+marketing/Persuasión y copy|redaccion publicitaria|textos que venden|anuncios que convierten|titulares|escribir para vender|publicidad escrita
+marketing/Marca|identidad corporativa|marca personal|imagen corporativa|gestion de marcas|logotipo e identidad|imagen y reputacion
+marketing/Marketing digital|publicidad en internet|posicionamiento en buscadores|facebook ads|tienda online|campanas digitales|inbound|afiliados|publicidad digital|dropshipping|shopify|embudos|mailing
+marketing/Redes y contenido|instagram|tiktok|youtube|creacion de contenidos|influencers|podcast|blog|community manager|contenido viral|instagram para empresas|linkedin para empresas|facebook|redes para negocios
+marketing/Analítica de marketing|google analytics|medicion de campanas|kpis de mercadeo|atribucion|conversion|metricas digitales
+marketing/Servicio al cliente|atencion al cliente|calidad en el servicio|call center|hospitalidad|satisfaccion del usuario|protocolo de servicio|soporte a clientes
+datos/Análisis de datos|estadistica inferencial|bioestadistica|muestreo|metodos cuantitativos|tablas dinamicas|hojas de calculo|spss|modelos estadisticos|exploracion de datos|econometria|r studio|probabilidades|analisis cuantitativo|variables y distribuciones|encuestas|series temporales|pronosticos
+datos/Inteligencia de negocio|indicadores de gestion|kpi|cubos olap|reporteria gerencial|cuadro de mando|looker|qlik|inteligencia comercial|informes gerenciales con datos|dax
+datos/Visualización|graficos y tablas|infografias|mapas y graficas|diseno de reportes visuales|d3|contar con graficos|representacion grafica de informacion|cartografia
+datos/Ingeniería de datos|almacen de datos|datawarehouse|modelado de datos|hadoop|spark|postgresql|mysql|mongodb|nosql|lagos de datos|oracle|procesamiento masivo|integracion de datos|modelo entidad relacion|administrador de base|consultas|snowflake|kafka|databricks|mysql|cassandra|redshift|migracion de datos
+datos/Gobierno de datos|privacidad de datos|proteccion de datos personales|datos maestros|catalogo de datos|politicas de informacion|dama|linaje|gobernabilidad de tecnologia de la informacion|etica de los datos
+datos/Ciencia de datos|modelos predictivos|clasificacion y regresion|mineria|clustering|scikit learn|modelos supervisados|estadistica bayesiana|kaggle|prediccion|patrones|pandas|modelado estadistico avanzado|regresion logistica|big data y prediccion|optimizacion de modelos
+datos/Programación|java|c sharp|php|react|html y css|backend|frontend|full stack|orientada a objetos|api rest|git y github|testing|pruebas unitarias|estructuras discretas|computacion|algoritmia|django|node|desarrollo movil|flutter|kotlin|ingenieria de requisitos|patrones|compiladores|teoria de la computacion|automatas|paradigmas|sistemas distribuidos|depuracion|scripting|java basico|tecnologias web|angular|typescript|logica computacional|desarrollo de videojuegos|unity|rust|golang|spring
+datos/Inteligencia artificial|prompt engineering|gpt|modelos de lenguaje|aprendizaje por refuerzo|deep learning|vision por computadora|agentes|redes neuronales|procesamiento de senales e imagenes|reconocimiento facial|reconocimiento de escenas|sistemas expertos|representacion del conocimiento|generativa|copilot|chatbots|tensorflow|razonamiento automatico|planificacion inteligente|heuristicas
+datos/Automatización|rpa|macros|vba|zapier|n8n|flujos de trabajo|bots|robotizacion de procesos|low code|make|airtable
+datos/Nube y seguridad|hardware|linux|windows server|docker|kubernetes|devops|virtualizacion|cisco ccna|comptia|infraestructura|telecomunicaciones|internet de las cosas|protocolos de red|firewall|malware|evidencia digital|soporte tecnico|mantenimiento de computadoras|google cloud|terraform|conectividad|administracion de sistemas|servidores|vulnerabilidades|pentesting|ensamblaje de computadoras|administracion de servicios de ti|administracion de redes|administracion de sistemas y servidores|servicios de tecnologia de la informacion|delitos informaticos|teleinformatica|telematica|dispositivos|respaldo y recuperacion
+negocios/Gestión de proyectos|pmbok|metodologias agiles|kanban|cronograma y alcance|formulacion y evaluacion|jira|oficina de proyectos|product owner|marco logico|planificacion de obras|capstone|gestion de alcance y riesgos
+negocios/Estrategia|planeacion estrategica|direccion de empresas|gerencia|gestion empresarial|balanced scorecard|ventaja competitiva|administracion|organizacion y direccion|alta gerencia|fundamentos de gerencia|politica empresarial|teoria administrativa|proceso administrativo|foda|analisis del entorno|globalizacion|gerencia informatica|okr|de bueno a excelente
+negocios/Emprendimiento|lean startup|crea tu empresa|canvas|de cero a uno|crear una empresa|innovacion empresarial y emprendedores|pymes|franquicias|autoempleo|freelance|formacion de empresa|empresario|negocio propio
+negocios/Finanzas personales|padre rico padre pobre|el hombre mas rico de babilonia|libertad financiera|salir de deudas|presupuesto familiar|ingresos pasivos|jubilacion|educacion financiera|mentalidad de abundancia|money
+negocios/Finanzas e inversión|bolsa de valores|macroeconomia|microeconomia|matematica financiera|trading|criptomonedas|bitcoin|bienes raices|banca|contable|estados financieros|cuentas nacionales|costos|credito y cobranza|tesoreria|seguros|mercado de capitales|sistema tributario|warren buffett|el inversor inteligente|acciones|fiscal|analisis financiero|teoria de juegos|sistemas monetarios|economia politica|cuentas publicas|presupuestos publicos|contabilidad de costos|juegos y decisiones economicas
+negocios/Operaciones y calidad|cadena de valor|iso 9001|produccion|inventarios|almacen|compras|aduanas|manufactura|mejora continua|kaizen|ingenieria de metodos|control estadistico|mantenimiento industrial|importacion y exportacion|comercio exterior|seguridad e higiene industrial|transporte|planta|factores humanos|ergonomia|compras internacionales|logistica internacional|politicas aduaneras|comercio internacional|gestion de seguros y transporte|proveedores|tiempos y movimientos|metodos de trabajo|distribucion fisica
+negocios/Personas|gestion humana|gestion del talento|nomina|reclutamiento|clima laboral|cultura organizacional|compensacion y beneficios|capacitacion de empleados|evaluacion del desempeno|comportamiento organizacional|people analytics|entrevista de trabajo|relaciones laborales
+diseno/Experiencia de usuario|investigacion con usuarios|prototipado|accesibilidad|arquitectura de informacion|interaccion humano computador|pruebas con usuarios|journey map|heuristicas de nielsen
+diseno/Interfaces|diseno de pantallas|sistemas de diseno|sketch|maquetacion|adobe xd|diseno de apps|componentes visuales|wireframes
+diseno/Diseño gráfico|illustrator|canva|indesign|composicion visual|dibujo|teoria del color|diagramacion|dibujo tecnico|autocad|animacion|arte digital|graficos vectoriales|modelado 3d|blender|carteles|dibujo asistido por computadora|solidworks|dibujo mecanico|corel draw
+diseno/Innovación|creacion de productos|disrupcion|design sprint|el dilema de los innovadores|gestion de la innovacion|patentes|transformacion digital|desarrollo de nuevos productos
+diseno/Video y foto|premiere|cine|camara|after effects|produccion audiovisual|iluminacion|montaje|lightroom|television|masterizacion de sonido|grabacion en estudio|microfonia|multimedia|edicion con premiere|dispositivos multimedia|davinci
+salud/Nutrición|alimentacion saludable|recetas|vitaminas|ayuno|vegetariano|macros y calorias|dietetica|bromatologia|azucar|keto|metabolismo
+salud/Ejercicio|gimnasio|yoga|correr|pesas|cardio|futbol|calistenia|maraton|rendimiento fisico|boxeo|natacion|fuerza y resistencia
+salud/Descanso|insomnio|por que dormimos|ritmo circadiano|siesta|higiene del sueno|dormir bien
+salud/Salud mental|depresion|psicoterapia|trauma|terapia cognitiva|bienestar emocional|duelo|adicciones|burnout|respiracion consciente|ataques de panico|psiquiatria
+salud/Salud general|primeros auxilios|anatomia|fisiologia|enfermeria|farmacologia|patologia|cardiologia|pediatria|microbiologia|cirugia|medicina interna|semiologia|epidemiologia|salud publica|hematologia|inmunologia|ginecologia|clinica|odontologia|cuidados del adulto|neurologia|endocrinologia|dermatologia|oncologia|embriologia|histologia|parasitologia|urologia|nefrologia|geriatria|obstetricia|radiologia|anestesiologia|bioquimica clinica
+cultura/Literatura|cien anos de soledad|clasicos|don quijote|1984|relatos|literaria|el principito|ensayos|ciencia ficcion|fantasia|romance|poemas|garcia marquez|harry potter|teatro
+cultura/Historia|segunda guerra mundial|imperio romano|sapiens|antiguedad|revolucion|vida de napoleon|memorias|geopolitica|independencia|trujillo|edad media|guerra fria
+cultura/Filosofía|meditaciones de marco aurelio|seneca|nietzsche|platon|existencialismo|sentido de la existencia|logica y metafisica|el arte de vivir|moral|epicteto|socrates
+cultura/Psicología|mente humana|freud|personalidad|inconsciente|desarrollo humano|aprendizaje y memoria|neurociencia|psicometria|psicoanalisis|psicopatologia|motivacion humana|psicodiagnostico|adolescencia|infancia
+cultura/Ciencia|cosmos|universo|relatividad|genetica|evolucion|ecologia|breve historia del tiempo|agujeros negros|quantum|geologia|naturaleza
+cultura/Idiomas|aprender italiano|gramatica|vocabulario|toefl|ielts|aleman|chino mandarin|traduccion|creole|creol|pronunciacion|linguistica|fonetica|lenguas extranjeras|conversacion en otro idioma
+otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constitucional|derecho laboral|derecho internacional|derecho comercial|legislacion|notarial|criminologia|practica juridica|jurisprudencia|circuitos electricos|electronica digital|electronica analogica|electrotecnia|microcontroladores|electronica de potencia|instrumentacion|hidraulica|neumatica|estatica|dinamica|mecanica de fluidos|mecanica de solidos|termodinamica|resistencia de materiales|topografia|hormigon|estructuras|motores|didactica|pedagogia|practica docente|curriculum|evaluacion de los aprendizajes|gestion en el aula|planificacion educativa|educacion inicial|recursos didacticos|orientacion escolar|necesidades educativas|turismo|guia turistico|hoteleria|geografia turistica|agronomia|suelos|cultivos|veterinaria|zootecnia|teologia|biblia|musica|guitarra|coro|danza|ballet|internado|seminario|practica profesional|proyecto de vida universitaria|sociologia juridica|trabajo social|antropologia|materiales|procesos quimicos|farmacia industrial|senales y sistemas|gestion educativa|atencion a la diversidad educativa|demografia|morfosintaxis|gramatica castellana avanzada|baloncesto|voleibol|ajedrez|judo|deporte universitario|procedimientos civiles|contratos y garantias|arquitectura de edificios|instalaciones electricas|energia renovable|mecanica automotriz|soldadura|psicomotricidad|educacion especial|literatura infantil en el aula|folklore|artesania|resistencia de materiales|minerales|petroleo`;
+  /* El modelo: regresión logística sobre las palabras del título. Se entrena aquí mismo, en milésimas,
+     con los ejemplos de abajo, el diccionario y lo que la persona ha corregido, que pesa más. */
+  const PLAIN = /^(?:curso|completo|basic[oa]s?|avanzad[oa]s?|practic[oa]s?|esencial(?:es)?|principiantes|todos|desde|cero|como|general(?:es)?|aplicad[oa]s?|moderno|guia|manual|aprende|aprender|un|una|su|tu|se|que|es|mi|sin|sobre|for|in|with|your|how|a)$/;
+  const pieces = title => {
+    const w = norm(title).split(/[^a-z0-9]+/).filter(x => x && !FILLER.test(x) && !PLAIN.test(x)), out = new Set();
+    w.forEach((x, i) => { out.add('=' + x); if (x.length > 5) out.add(x.slice(0, 5)); if (x.length > 7) { out.add(x.slice(0, 7)); out.add('~' + x.slice(-5)); } if (i) out.add(w[i - 1].slice(0, 5) + ' ' + x.slice(0, 5)); });
+    return [...out];
+  };
+  function train(samples) {
+    const labels = [...new Set(samples.map(s => s.label))], ids = new Map(), K = labels.length;
+    const data = samples.map(s => ({ y: labels.indexOf(s.label), k: s.weight || 1, f: pieces(s.text).map(p => { if (!ids.has(p)) ids.set(p, ids.size); return ids.get(p); }) })).filter(d => d.f.length);
+    const W = new Float32Array(ids.size * K), z = new Float32Array(K);
+    const score = f => { z.fill(0); const n = 1 / Math.sqrt(f.length); for (const j of f) for (let c = 0; c < K; c++) z[c] += W[j * K + c] * n; let top = -Infinity, sum = 0; for (const v of z) top = Math.max(top, v); for (let c = 0; c < K; c++) sum += z[c] = Math.exp(z[c] - top); for (let c = 0; c < K; c++) z[c] /= sum; return n; };
+    for (let e = 0; e < 30; e++) for (let i = 0; i < data.length; i++) {
+      const d = data[(i * 397 + e) % data.length], n = score(d.f), step = 1.5 * d.k / (1 + e * .08);
+      for (const j of d.f) for (let c = 0; c < K; c++) W[j * K + c] += step * n * ((c === d.y ? 1 : 0) - z[c]) - step * 1e-3 * W[j * K + c];
+    }
+    return title => {
+      const all = pieces(title), f = all.map(p => ids.get(p)).filter(j => j != null);
+      if (!f.length) return null;
+      score(f);
+      const best = z.indexOf(Math.max(...z));
+      // Cuánto del título conoce: con una palabra de cinco no se arriesga
+      const whole = all.filter(p => p[0] === '='), known = whole.filter(p => ids.has(p) || p.length > 5 && ids.has(p.slice(1, 6)) || p.length > 8 && ids.has('~' + p.slice(-5))).length / whole.length;
+      return { label: labels[best], sure: z[best] * known };
+    };
+  }
+  M.classifier = () => classifier();
+  let trained = null;
+  function modelNow(marks) {
+    const sign = JSON.stringify(marks.map(m => [m.title, m.skills]));
+    if (trained?.sign === sign) return trained.ask;
+    const plainWords = (group, name, words, weight) => words.split(',').map(w => ({ text: w.replace(/\(\?.*?\)|[$?()|]/g, ' '), label: group + '/' + name, weight }));
+    const samples = [
+      ...EXAMPLES.split('\n').flatMap(l => { const [label, ...list] = l.split('|'); return list.map(text => ({ text, label })); }),
+      ...SKILLS.flatMap(([g, , list]) => Object.entries(list).flatMap(([name, words]) => [...plainWords(g, name, words, .6), ...plainWords(g, name, SUBJECT_WORDS[name] || '', .6)])),
+      ...marks.flatMap(m => (m.skills.length ? m.skills : ['generica']).flatMap(label => Array(6).fill({ text: m.title, label }))) // lo que dice la persona cuenta por seis
+    ];
+    trained = { sign, ask: train(samples) };
+    return trained.ask;
+  }
+  /** El clasificador de este momento: lo corregido, lo parecido, las palabras claras y, para lo demás, el modelo. */
   function classifier() {
     const rules = skillRules(), words = subjectRules(), marks = marksOf().map(m => ({ m, set: wordsOf(m.title) }));
     const all = rules.flatMap(([group, , list]) => list.map(([name]) => ({ group, name })));
     const give = m => all.filter(k => m.skills.includes(k.group + '/' + k.name));
+    const ask = modelNow(marks.map(x => x.m));
+    // Solo decide si está seguro; si duda, queda sin clasificar para que lo diga la persona
+    const guess = title => { const g = ask(title); return g && g.sure >= .5 && g.label !== 'otra' ? g.label === 'generica' ? { skills: [], generic: true, guess: true } : { skills: all.filter(k => k.group + '/' + k.name === g.label), guess: true } : null; };
     return { rules, of(r, subject) {
       const set = wordsOf(subject || r.title), near = marks.map(x => ({ m: x.m, like: alike(set, x.set) })).sort((a, b) => b.like - a.like)[0];
       if (near && near.like >= .6) { const skills = give(near.m); return { skills, generic: !skills.length, mark: near.like === 1 ? near.m : null }; }
-      if (!subject) return { skills: skillsOf(r, rules) };
-      return { skills: subjectSkills(subject, words), generic: GENERIC.test(norm(subject).replace(/\s+/g, ' ')) };
+      if (subject && GENERIC.test(norm(subject).replace(/\s+/g, ' '))) return { skills: [], generic: true };
+      const clear = subject ? subjectSkills(subject, words) : skillsOf({ title: r.title }, rules);
+      return clear.length ? { skills: clear } : guess(subject || r.title) || { skills: subject ? [] : skillsOf(r, rules) };
     } };
   }
 
@@ -4552,7 +4653,7 @@ window.M = window.M || {};
     /* La clasificación: qué hay en cada habilidad; tocar algo permite cambiarlo */
     const sort = () => {
       const group = (label, list, small) => list.length ? h('section.radar-list', h('h3', label, h('small', small || String(list.length))),
-        h('ul', [...list].sort((x, y) => x.name.localeCompare(y.name, 'es')).map(x => h('li', h('button', { type: 'button', onclick: () => assign(x) }, h('span', x.name), h('small', x.mark ? 'Puesto por ti' : scope === 'all' ? x.subject ? 'Materia' : KINDS[x.r.kind].one : '')))))) : null;
+        h('ul', [...list].sort((x, y) => x.name.localeCompare(y.name, 'es')).map(x => h('li', h('button', { type: 'button', onclick: () => assign(x) }, h('span', x.name), h('small', x.mark ? 'Puesto por ti' : x.guess ? 'Modelo' : scope === 'all' ? x.subject ? 'Materia' : KINDS[x.r.kind].one : '')))))) : null;
       body.replaceChildren(h('div.sorter', [group('Sin clasificar', rows.filter(x => !x.skills.length && !x.generic)),
         rules.map(([key, label, list]) => { const parts = list.map(([name]) => group(name, rows.filter(x => x.skills.some(k => k.group === key && k.name === name)))).filter(Boolean); return parts.length ? [h('h4', label), h('div.sorter-area', parts)] : null; }),
         group('Genéricas, sin peso', rows.filter(x => x.generic))]));
