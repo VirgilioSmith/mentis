@@ -88,9 +88,7 @@ input:not([type=checkbox]),select,textarea{width:100%;height:32px;padding:4px 10
 textarea{height:auto;resize:vertical}
 .field[hidden]{display:none}
 .more{grid-column:1/-1}
-.more summary{cursor:pointer;font-weight:700;font-size:12px;color:var(--mute);padding:4px 0}
-details.more{font-size:inherit;color:inherit}
-.more>.form{margin-top:10px}
+.form:has(>.half)>:not(.half){grid-column:1/-1}
 .pick-stars{display:flex;gap:2px}
 .pick-stars button{border:0;background:none;padding:0 3px;font-size:24px;line-height:32px;color:var(--line);cursor:pointer}
 .pick-stars button.on{color:#e0a100}
@@ -897,7 +895,6 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
   :root .stats-table.by-month th,:root .stats-table.by-month td{padding-block:6px}
   :root:root .page.nf .billboard .bb-chip.alert{display:flex;justify-content:space-between;align-items:center;min-height:46px;height:auto;padding:0 16px;border-radius:16px;background:var(--surface);box-shadow:var(--shadow);line-height:1.3}
   :root:root .page.nf .billboard .bb-chip.alert::after{content:'›';font-size:20px;font-weight:400}
-  :root details.more>summary{padding-block:12px}
   :root #bar .brand{padding-block:9px}
 }
 /* iPhone: los campos de fecha y hora respetan el ancho y la altura de los demás */
@@ -1086,6 +1083,7 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   .drawer li:has(>input[type=checkbox])>button{grid-column:3;grid-row:1/span 2}
   .modal .form>*{grid-column:1/-1;min-width:0}
   .modal .form>.half{grid-column:auto}
+  :root .modal .field>input:not([type=checkbox],[type=hidden],[type=file]),:root .modal .field>select{height:46px;min-height:46px;box-sizing:border-box}
   .table-wrap tbody tr.group{display:block;padding:0}
   .table-wrap tbody tr.group th{display:block;width:100%;padding:14px 14px 6px}
   .page-head .tools.lib input{flex:1 1 30%;min-width:0}
@@ -2332,7 +2330,6 @@ window.M = window.M || {};
   function form(fields, values = {}) {
     const readers = {};
     const el = h('form.form', { novalidate: true });
-    let more = null;
     const conditional = [];
     for (const f of fields) {
       if (f.section) { el.append(h('h3.form-section', f.section)); continue; }
@@ -2400,9 +2397,8 @@ window.M = window.M || {};
         f.hint && h('small', f.hint));
       if (f.wide && (f.type === 'stars' || f.combo)) label.classList.add('wide');
       if (f.when) conditional.push([label, f.when]);
-      if (f.more && !more) el.append(more = h('details.more.wide', h('summary', f.fold || 'Más detalles'), h('div.form')));
       if (f.half) label.classList.add('half');
-      (f.more ? more.lastElementChild : el).append(label);
+      el.append(label);
     }
     // Campos que solo aplican según lo elegido (la fecha de fin, solo si está terminado)
     const refresh = () => { const now = Object.fromEntries(Object.entries(readers).map(([k, r]) => [k, r()])); conditional.forEach(([node, when]) => { node.hidden = !when(now); }); };
@@ -2723,7 +2719,7 @@ window.M = window.M || {};
     const rec = id ? store.record(id) : { ...preset };
     const table_ = KINDS[kind].table;
     const specFields = () => [...spec.fields(rec), ...(['document', 'research', 'case'].includes(kind)
-      ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path', more: true }] : [])];
+      ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path' }] : [])];
     const pathOf = tid => store.topicPath(tid).map(x => x.name).join(' › ');
     const values = { ...rec, contents: kind === 'course' && id ? lessonsOf(id).map(l => l.title).join('\n') : '', is_path: kind === 'course' && !!id && lessonsOf(id).length > 0, authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
     const fields = [
@@ -2732,8 +2728,7 @@ window.M = window.M || {};
       ...(spec.authors ? [{ k: 'authors', label: 'Autores', hint: 'Separa varios con punto y coma', list: store.records('author').map(a => a.title) }] : []),
       ...(kind === 'author' || kind === 'certification' ? [] : [{ k: 'topic', label: 'Clasificación', wide: true, placeholder: 'Ej. Salud, o Salud › Sueño',
         combo: topicOptions().map(o => o[1])}]),
-      ...specFields().filter(f => !f.more && !f.first),
-      ...specFields().filter(f => f.more)
+      ...specFields().filter(f => !f.first)
     ];
     let shut, changed;
     const movable = !!id && MOVABLE.includes(kind) && !(kind === 'certification' && rec.document_path);
@@ -2786,8 +2781,7 @@ window.M = window.M || {};
       if (location.hash.endsWith('/' + id)) { history.replaceState(null, '', '#/' + KINDS[kind_].route + '/' + id); M.render(); }
       editRecord(kind_, id, {}, done);
     }, changed?.() ?? false);
-    // El tipo casi nunca se cambia: va de último, dentro de los detalles
-    (box.querySelector('form details.more>.form') || box.querySelector('form')).append(h('div.field.wide.kind-pick', h('span', 'Tipo'), h('span.seg', MOVABLE.map(k =>
+    box.querySelector('form').prepend(h('div.field.wide.kind-pick', { role: 'group', 'aria-label': 'Tipo' }, h('span.seg', MOVABLE.map(k =>
       h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': String(k === kind), onclick: () => k !== kind && to(k) }, KINDS[k].one)))));
   }
 
@@ -3007,17 +3001,17 @@ window.M = window.M || {};
     book: {
       authors: true,
       fields: () => [
-        { k: 'status', label: 'Estado', type: 'select', options: E.bookStatus, req: true },
-        { k: 'total_pages', label: 'Páginas', type: 'number', min: 1 },
-        { k: 'started_on', label: 'Empecé el', type: 'date' },
-        { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'terminado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
-        { k: 'format', label: 'Formato', type: 'select', options: E.bookFormat },
-        { k: 'holding', label: '¿Dónde está?', type: 'select', options: E.holding },
-        { k: 'holder', label: '¿Quién?', when: v => v.holding === 'prestado' || v.holding === 'me_prestaron', hint: 'A quién se lo presté, o quién me lo prestó' },
-        { k: 'rating', label: 'Valoración', type: 'stars' },
-        { k: 'isbn', label: 'ISBN', hint: 'Está junto al código de barras; con él aparece la portada (se pide a Google Books)', more: true },
-        { k: 'cover_url', label: 'Enlace de la portada', type: 'url', more: true },
-        { k: 'cover', label: 'Portada', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path', more: true }
+        { k: 'status', label: 'Estado', type: 'select', options: E.bookStatus, req: true, half: true },
+        { k: 'holding', label: '¿Dónde está?', type: 'select', options: E.holding, half: true },
+        { k: 'holder', label: '¿Quién?', when: v => v.holding === 'prestado' || v.holding === 'me_prestaron', placeholder: 'A quién se lo presté, o quién me lo prestó' },
+        { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'terminado', hint: 'Vacío cuenta como hoy' },
+        { k: 'started_on', label: 'Empecé el', type: 'date', half: true },
+        { k: 'total_pages', label: 'Páginas', type: 'number', min: 1, half: true },
+        { k: 'format', label: 'Formato', type: 'select', options: E.bookFormat, half: true },
+        { k: 'rating', label: 'Valoración', type: 'stars', half: true },
+        { k: 'isbn', label: 'ISBN', hint: 'Con él aparece la portada (se pide a Google Books)' },
+        { k: 'cover_url', label: 'Enlace de la portada', type: 'url' },
+        { k: 'cover', label: 'Portada', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path' }
       ],
       normalize(d, rec) {
         // La página ya no se edita, pero la guardada se conserva
@@ -3064,11 +3058,11 @@ window.M = window.M || {};
         { k: 'is_path', label: 'Es una ruta', type: 'switch', half: true },
         { k: 'contents', label: 'Cursos de la ruta', type: 'textarea', rows: 6, when: v => v.is_path, placeholder: 'Escribe uno por línea, o pega la lista completa', hint: 'Cada uno tendrá su check. Si quitas una línea o apagas la ruta, se quita' },
         { k: 'finished_on', label: 'Terminado el', type: 'date', wide: true, when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy' },
-        { k: 'url', label: 'Página del curso', type: 'url', wide: true, placeholder: 'https://…' },
-        { k: 'plan_from', label: 'Empiezo el', type: 'date', half: true, more: true, fold: 'Cronograma y más detalles' },
-        { k: 'plan_to', label: 'Pienso terminar el', type: 'date', half: true, more: true },
-        { k: 'plan_time', label: 'Hora de estudio', type: 'time', half: true, more: true },
-        { ...reviewField, hint: null, half: true, more: true }
+        { k: 'plan_from', label: 'Empiezo el', type: 'date', half: true },
+        { k: 'plan_to', label: 'Pienso terminar el', type: 'date', half: true },
+        { k: 'plan_time', label: 'Hora de estudio', type: 'time', half: true },
+        { ...reviewField, hint: null, half: true },
+        { k: 'url', label: 'Página del curso', type: 'url', wide: true, placeholder: 'https://…' }
       ],
       normalize(d, rec) {
         planReview(d, rec);
@@ -3161,18 +3155,16 @@ window.M = window.M || {};
     research: {
       authors: true,
       fields: () => [
-        { section: 'Evidencia (lo que dice la fuente)' },
-        { k: 'source', label: 'Fuente original' },
-        { k: 'published_on', label: 'Publicación', type: 'date' },
+        { k: 'source', label: 'Fuente original', half: true },
+        { k: 'published_on', label: 'Publicación', type: 'date', half: true },
+        { k: 'document', label: 'Documento PDF', type: 'file', accept: 'application/pdf', store: 'document_path' },
+        { k: 'url', label: 'Enlace', type: 'url', placeholder: 'https://…' },
+        { k: 'evidence_level', label: 'Nivel de evidencia', type: 'select', options: E.evidence, half: true },
+        { k: 'conserved_on', label: 'Conservada el', type: 'date', req: true, def: today(), half: true },
         { k: 'doi', label: 'DOI' },
-        { k: 'url', label: 'Enlace', type: 'url' },
-        { k: 'evidence_level', label: 'Nivel de evidencia', type: 'select', options: E.evidence },
-        { k: 'conserved_on', label: 'Conservada el', type: 'date', req: true, def: today() },
-        { k: 'document', label: 'Documento PDF', type: 'file', accept: 'application/pdf', store: 'document_path', wide: true },
         { k: 'summary', label: 'Resumen', type: 'textarea' },
         { k: 'findings', label: 'Hallazgos principales', type: 'textarea' },
         { k: 'limitations', label: 'Limitaciones', type: 'textarea' },
-        { section: 'Mi interpretación (opinión personal)' },
         { k: 'impact_reason', label: '¿Por qué me impactó?', type: 'textarea' },
         { k: 'reflection', label: 'Reflexión personal', type: 'textarea' },
         { k: 'applications', label: 'Aplicaciones prácticas', type: 'textarea' }
@@ -3261,12 +3253,12 @@ window.M = window.M || {};
     case: {
       distinct: 'subject',
       fields: () => [
-        { k: 'subject', label: 'Es', type: 'select', options: E.caseSubject, req: true, def: 'persona' },
-        { k: 'outcome', label: 'Resultado', type: 'select', options: E.caseOutcome, req: true, def: 'exito' },
-        { k: 'study_status', label: 'Estudio', type: 'select', options: E.studyStatus, def: 'aprendiendo' },
-        { k: 'industry', label: 'Sector o campo' },
+        { k: 'subject', label: 'Es', type: 'select', options: E.caseSubject, req: true, def: 'persona', half: true },
+        { k: 'outcome', label: 'Resultado', type: 'select', options: E.caseOutcome, req: true, def: 'exito', half: true },
+        { k: 'study_status', label: 'Estado', type: 'select', options: E.studyStatus, def: 'aprendiendo', half: true },
+        { k: 'industry', label: 'Sector o campo', half: true },
+        { k: 'url', label: 'Enlace', type: 'url', placeholder: 'https://…' },
         { k: 'period', label: 'Época', placeholder: '1990–2010' },
-        { k: 'url', label: 'Fuente (enlace)', type: 'url' },
         { k: 'story', label: '¿Qué pasó?', type: 'textarea' },
         { k: 'decisions', label: 'Decisiones clave', type: 'textarea' },
         { k: 'causes', label: '¿Por qué tuvo éxito o fracasó?', type: 'textarea' },
@@ -3290,19 +3282,19 @@ window.M = window.M || {};
     document: {
       distinct: 'doc_type',
       fields: () => [
-        { k: 'doc_type', label: 'Tipo', type: 'select', options: E.docType, req: true, def: 'apuntes' },
-        { k: 'study_status', label: 'Estudio', type: 'select', options: E.studyStatus, def: 'aprendiendo' },
-        { k: 'progress', label: 'Avance (%)', type: 'number', min: 0, max: 100 },
-        { k: 'dated_on', label: 'Fecha', type: 'date', def: today() },
-        { k: 'review_on', label: 'Próxima revisión', type: 'date' },
-        { k: 'issuer', label: 'Origen o emisor' },
-        { k: 'document', label: 'Archivo (PDF o imagen)', type: 'file', accept: 'application/pdf,image/png,image/jpeg,image/webp', store: 'document_path', wide: true },
-        { k: 'url', label: 'Enlace', type: 'url', wide: true },
-        { k: 'notes', label: 'Notas', type: 'textarea' },
-        { k: 'plan_time', label: 'Hora de estudio', type: 'time', more: true },
-        { k: 'plan_minutes', label: 'Minutos al día', type: 'number', min: 1, max: 1440, more: true },
-        { k: 'plan_from', label: 'Empiezo el', type: 'date', more: true },
-        { k: 'plan_to', label: 'Pienso terminar el', type: 'date', more: true }
+        { k: 'doc_type', label: 'Clase', type: 'select', options: E.docType, req: true, def: 'apuntes', half: true },
+        { k: 'issuer', label: 'Origen o emisor', half: true },
+        { k: 'study_status', label: 'Estado', type: 'select', options: E.studyStatus, def: 'aprendiendo', half: true },
+        { k: 'dated_on', label: 'Fecha', type: 'date', def: today(), half: true },
+        { k: 'plan_from', label: 'Empiezo el', type: 'date', half: true },
+        { k: 'plan_to', label: 'Pienso terminar el', type: 'date', half: true },
+        { k: 'plan_time', label: 'Hora de estudio', type: 'time', half: true },
+        { k: 'plan_minutes', label: 'Minutos al día', type: 'number', min: 1, max: 1440, half: true },
+        { k: 'review_on', label: 'Próxima revisión', type: 'date', half: true },
+        { k: 'progress', label: 'Avance (%)', type: 'number', min: 0, max: 100, half: true },
+        { k: 'document', label: 'Archivo (PDF o imagen)', type: 'file', accept: 'application/pdf,image/png,image/jpeg,image/webp', store: 'document_path' },
+        { k: 'url', label: 'Enlace', type: 'url', placeholder: 'https://…' },
+        { k: 'notes', label: 'Notas', type: 'textarea' }
       ],
       actions: rec => [btn('Actualizar', () => logUpdate(rec.id))],
       summary: rec => [facts([['Tipo', E.docType[rec.doc_type]], ['Estudio', E.studyStatus[rec.study_status]], ['Avance', rec.progress != null && progress(rec.progress / 100)], ['Estado', badge(...M.DOC_STATUS[M.docState(rec)])], ['Próxima revisión', rec.review_on && fdate(rec.review_on)], ['Origen', rec.issuer], ['Fecha', rec.dated_on && fdate(rec.dated_on)], ['Archivo', fileLink(rec.document_path, 'Descargar')], ['Enlace', extLink(rec.url, rec)]]), prose('Notas', rec.notes)],
