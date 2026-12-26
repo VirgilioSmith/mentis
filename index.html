@@ -706,8 +706,8 @@ button.stat.on{border-color:var(--solid)}
 .settings .span{max-height:320px}
 
 /* Tema oscuro: el control apagado también se distingue */
-html[data-theme=dark] .switch input:not(:checked){background:#454A58}
-html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
+html[data-theme=dark] :is(.switch input,input.switch):not(:checked){background:#454A58}
+html[data-theme=dark] :is(.switch input,input.switch):not(:checked)::after{background:#D9D9DE}
 
 /* Red: leyenda que filtra, zoom y arrastre */
 .net-legend{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 6px}
@@ -1943,7 +1943,7 @@ window.M = window.M || {};
     save() { /* la cuenta es el único sitio donde se guarda */ }
   };
 
-  const mem = new Map();
+  const mem = new Map(), coming = new Map();
   /** Un archivo que dejó una versión anterior. No crea el almacén si no existía. */
   const legacy = async path => {
     try {
@@ -2037,8 +2037,18 @@ window.M = window.M || {};
       mem.set(path, { blob: file, name: file.name });
       return path;
     },
-    async get(path) {
+    /** Lo que este equipo ya tiene. */
+    async local(path) {
       if (!mem.has(path)) { const old = await legacy(path); if (old) mem.set(path, old); }
+      return mem.get(path);
+    },
+    /** El archivo; si aún está solo en la cuenta, se trae ahora. Pedirlo dos veces no lo baja dos veces. */
+    remote: null,
+    async get(path) {
+      const here = await this.local(path);
+      if (here || !this.remote) return here;
+      if (!coming.has(path)) coming.set(path, this.remote(path).then(f => { if (f && !mem.has(path)) mem.set(path, f); }).finally(() => coming.delete(path)));
+      await coming.get(path);
       return mem.get(path);
     },
     remove: async path => { mem.delete(path); },
@@ -5607,9 +5617,9 @@ window.M = window.M || {};
     say('Guardando en tu cuenta…');
     const used = [...files.referenced(db)], there = await cloudFiles(s.uid), names = {};
     for (const path of used) {
-      const f = await files.get(path);
-      if (!f) continue;
-      names[path] = f.name;
+      const f = await files.local(path);
+      if (f || remoteNames[path]) names[path] = f ? f.name : remoteNames[path];
+      if (!f) continue; // sigue en la cuenta; aquí todavía no ha hecho falta
       if (!there.has(path)) await authed('/storage/v1/object/mentis/' + s.uid + '/' + encodeURIComponent(path), { method: 'POST', body: f.blob, raw: true, headers: { 'Content-Type': f.blob.type, 'x-upsert': 'true' } });
     }
     const version = (s.version || 0) + 1;
@@ -5632,6 +5642,25 @@ window.M = window.M || {};
     return true;
   }
 
+  /** Los archivos no hacen esperar para entrar: cada uno llega cuando se mira, y los demás por detrás. */
+  let remoteNames = {}, warming = false;
+  files.remote = async path => {
+    const s = read();
+    if (!s) return null;
+    try {
+      const blob = await (await authed('/storage/v1/object/authenticated/mentis/' + s.uid + '/' + encodeURIComponent(path))).blob();
+      return { blob, name: remoteNames[path] || path };
+    } catch (e) { if (!e.status) throw e; return null; }
+  };
+  async function warm() {
+    if (warming) return;
+    warming = true;
+    const missing = [...files.referenced(store.db)];
+    const bring = async () => { for (let path; (path = missing.shift());) await files.get(path); };
+    try { await Promise.all([bring(), bring(), bring()]); } catch (e) { /* sin conexión: llegarán al mirarlos */ }
+    warming = false;
+  }
+
   /** Trae la cuenta a este equipo. */
   async function pull() {
     const s = read(), changes = s.changes || 0;
@@ -5639,16 +5668,7 @@ window.M = window.M || {};
     const [row] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=data,version')).json();
     const db = M.validateAll(row.data.db);
     db.demo = !!row.data.db.demo;
-    // Varios a la vez: una galería de certificados no debe alargar la entrada
-    const missing = [...files.referenced(db)];
-    const bring = async () => { for (let path; (path = missing.pop());) {
-      if (await files.get(path)) continue;
-      try {
-        const blob = await (await authed('/storage/v1/object/authenticated/mentis/' + s.uid + '/' + encodeURIComponent(path))).blob();
-        await files.set(path, { blob, name: row.data.names?.[path] || path });
-      } catch (e) { if (!e.status) throw e; }
-    } };
-    await Promise.all(Array.from({ length: 6 }, bring));
+    remoteNames = row.data.names || {};
     if ((read().changes || 0) !== changes) return; // se editó mientras llegaba: lo verá la próxima vuelta
     state.applying = true;
     try {
@@ -5660,6 +5680,7 @@ window.M = window.M || {};
     patch({ version: row.version, dirty: false });
     await files.sweep(db);
     M.certDates();
+    warm();
   }
 
   /** Cuando no se puede saber cuál vale, decide la persona: nunca se pisa nada en silencio. */
@@ -5710,7 +5731,7 @@ window.M = window.M || {};
     say(pending ? 'Hay cambios por guardar.' : 'Guardado en tu cuenta.');
     if (pending) return;
     // Ya está en la cuenta: se trae a la memoria lo que hubiera en archivos antiguos y se limpia el navegador
-    for (const path of files.referenced(store.db)) await files.get(path);
+    for (const path of files.referenced(store.db)) await files.local(path);
     M.forgetBrowser();
   };
   // Las operaciones van en fila, nunca a la vez
