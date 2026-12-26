@@ -1195,7 +1195,6 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   .bar-tools>.plan-add{display:none}
   body:has(.plan-head .tools>.btn.primary) .bar-tools>.plan-add{display:grid}
   /* La ficha abre con una cabecera del color del contenido, el mismo de su póster */
-  .drawer.h0{--f:#7A5A3A}.drawer.h1{--f:#4F6354}.drawer.h2{--f:#8A6248}.drawer.h3{--f:#7A4C43}.drawer.h4{--f:#5C6140}
   /* Inicio como cartelera: un póster grande, el fondo teñido con su color y filas de pósters */
   :root{--h0:#7A5A3A;--h1:#4F6354;--h2:#8A6248;--h3:#7A4C43;--h4:#5C6140}
   :root:root .page.nf .billboard{flex:none;container-type:normal;background:none;box-shadow:none;overflow:visible;border-radius:0}
@@ -1314,6 +1313,40 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 }
 @media (max-width:700px) and (prefers-reduced-motion:no-preference){
   .drawer.enter.fly{animation:fade .22s ease-out}
+}
+/* La ficha en la computadora toma el color de su portada, como en el teléfono */
+.drawer.h0{--f:#7A5A3A}.drawer.h1{--f:#4F6354}.drawer.h2{--f:#8A6248}.drawer.h3{--f:#7A4C43}.drawer.h4{--f:#5C6140}
+@media (min-width:701px){
+  :root:root .drawer{--top:var(--f,#7A5A3A)}
+  :root:root .drawer>header{position:relative;isolation:isolate;overflow:hidden;flex:none;align-items:flex-start;gap:20px;padding:22px 22px 44px 26px;color:#FBF6EC;background:linear-gradient(180deg,var(--top) 0,color-mix(in srgb,var(--top) 66%,#0d0b09) 100%);transition:background .3s}
+  :root:root .drawer>:is(.drawer-web,.doc-art){background:var(--top)}
+  :root:root .drawer>.drawer-web{box-sizing:border-box;padding:22px 26px 0;object-fit:contain}
+  :root:root .drawer>:is(.drawer-web,.doc-art)+header{background:linear-gradient(180deg,var(--top) 0,color-mix(in srgb,var(--top) 72%,#0d0b09) 100%);padding-top:18px}
+  :root:root .drawer>header::before,:root:root .drawer>header::after{display:none}
+  :root:root .drawer>header :is(h2,small,.tag,p){color:inherit}
+  :root:root .drawer>header .drawer-id{flex:1;align-items:flex-end;gap:22px}
+  :root:root .drawer>header .drawer-id>div{padding-bottom:4px;min-width:0}
+  :root:root .drawer>header .drawer-id .cover{width:124px;height:186px;border:0;border-radius:9px;overflow:hidden;box-shadow:0 22px 38px -12px rgb(0 0 0 / .6),0 0 0 1px rgb(255 255 255 / .1)}
+  :root:root .drawer>header .drawer-id .cover img{width:100%;height:100%;object-fit:cover}
+  :root:root .drawer>header .drawer-id .cover>svg{display:none}
+  :root:root .drawer>header .drawer-id .cover:not(:has(>img)){display:grid;place-items:center;background:linear-gradient(160deg,rgb(255 255 255 / .24),rgb(255 255 255 / .07))}
+  :root:root .drawer>header .drawer-id .cover:not(:has(>img))::before{display:none}
+  :root:root .drawer>header .drawer-id .cover-title{display:block;padding:0 10px;font:400 15px/1.2 var(--serif);color:#FBF6EC;text-align:center}
+  :root:root .drawer>header .drawer-logo{width:92px;height:92px;border-radius:22px;background:rgb(255 255 255 / .14);box-shadow:none;color:#FBF6EC}
+  :root:root .drawer>header .drawer-logo>svg{width:42px;height:42px}
+  :root:root .drawer>header .drawer-logo .site-ic{width:92px;height:92px;background:transparent;padding:18px;border-radius:22px;color:#FBF6EC}
+  :root:root .drawer>header .drawer-id small{align-items:flex-start;opacity:.82}
+  :root:root .drawer>header .drawer-id small>svg{flex:none;margin-top:2px}
+  .drawer>header .drawer-by{display:block}
+  :root:root .drawer>header .drawer-id h2{font-size:30px;line-height:1.16;margin:6px 0 0;text-wrap:balance;overflow-wrap:anywhere}
+  :root:root .drawer>header :is(.drawer-by,.site-row){margin:8px 0 0;font-size:14px;opacity:.88}
+  :root:root .drawer>:is(.drawer-web,.doc-art)+header .drawer-id>:is(.drawer-logo,.cover){display:none}
+  :root:root .drawer>header .drawer-actions :is(.btn,button){border:0;background:rgb(20 16 12 / .32);color:#FBF6EC;box-shadow:none}
+  :root:root .drawer>header .drawer-actions :is(.btn,button):hover{background:rgb(20 16 12 / .5)}
+  :root:root .drawer>header .drawer-actions .icon-btn{border-radius:12px}
+  :root:root .drawer>header+*{position:relative;margin:-22px 0 0;padding:20px 24px 8px;border-radius:24px 24px 0 0;background:var(--surface)}
+  :root:root .drawer>.drawer-body{padding-inline:24px;padding-bottom:22px}
+  :root:root .drawer>header+.drawer-body{padding-top:22px}
 }
 @keyframes rise-pc{from{opacity:0;transform:translateY(8px)}}
 @keyframes side{from{opacity:0;transform:translateX(36px)}}
@@ -1481,7 +1514,7 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   :root:root .drawer>header>.drawer-actions>.icon-btn{width:40px;padding:0;display:grid;place-items:center}
   :root:root .drawer>header>.drawer-actions>:first-child{margin-left:auto}
   /* Cerrar se queda a mano aunque se baje */
-  :root:root .drawer>header>.drawer-actions>.icon-btn:last-child{position:fixed;z-index:3;top:calc(12px + env(safe-area-inset-top));left:14px;background:rgb(20 16 12 / .5)}
+  :root:root .drawer>.icon-btn{position:fixed;z-index:3;top:calc(12px + env(safe-area-inset-top));left:14px;width:40px;height:40px;padding:0;display:grid;place-items:center;border:0;border-radius:999px;background:rgb(20 16 12 / .5);color:#FBF6EC;box-shadow:none;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
   :root:root .drawer>header>img.drawer-web{order:1;width:100%;height:auto;max-height:none;aspect-ratio:1200/630;background:none;object-fit:cover;border-radius:16px;box-shadow:0 22px 40px -14px rgb(0 0 0 / .65)}
   :root:root .drawer>header.webbed .drawer-logo{display:none}
   :root:root .drawer>header>.drawer-id{order:2;display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;text-align:center}
@@ -1536,6 +1569,11 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 .file-pick>img:not([hidden])+svg{display:none}
 .file-pick>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .file-pick:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+/* El certificado dentro de la ficha de su curso */
+.block.cert>header:last-child{border-bottom:0}
+.block.cert>.doc-art{padding:16px;background:var(--bg)}
+.block.cert>.doc-art>img{max-height:300px;box-shadow:0 10px 22px -10px rgb(0 0 0 / .4)}
+.cert-file{padding:12px}
 /* Certificados: galería, y el documento a la vista en su ficha */
 .doc-art{display:block;flex:none;width:100%;padding:22px;border:0;background:#1f1c18;cursor:zoom-in;text-align:center}
 .doc-art>img{display:inline-block;max-width:100%;max-height:min(46vh,440px);vertical-align:top;border-radius:6px;box-shadow:0 18px 34px -12px rgb(0 0 0 / .65)}
@@ -1717,7 +1755,7 @@ window.M = window.M || {};
       if (!row) continue;
       if (DETAIL.has(table)) { const n = byId[id]; if (!n || KINDS[n.kind].table !== table) fail('Registro sin ficha principal'); }
       order(row.started_on, row.finished_on, 'La finalización no puede ser anterior al inicio');
-      order(row.plan_from, row.plan_to, 'El horario termina antes de empezar');
+      order(row.plan_from, row.plan_to, 'La fecha de terminar es anterior a la de empezar');
       order(row.issued_on, row.expires_on, 'El vencimiento no puede ser anterior a la obtención');
       order(row.starts_on, row.ends_on, (table === 'routes' ? 'La etapa' : 'El objetivo') + ' termina antes de empezar');
       if (table === 'books') {
@@ -2668,10 +2706,10 @@ window.M = window.M || {};
 
   /** Alta y edición de cualquier registro. */
   /** El nombre del certificado sale de su archivo; los que pone la cámara no dicen nada. */
-  function certName(file) {
+  function certName(file, given) {
     const raw = file.name.replace(/\.[^.]+$/, '').replace(/[_\-.]+/g, ' ').replace(/\s*\(\d+\)\s*$/, '').replace(/\s+/g, ' ').trim();
     const dull = !/[a-záéíóúñ]{3}/i.test(raw) || /^(img|image|imagen|foto|photo|pxl|dsc|scan|screenshot|captura|whatsapp|document|documento|file|archivo|fullsize|certificate|certificado)\b/i.test(raw) || !/\s/.test(raw) && /\d/.test(raw);
-    const base = dull ? 'Certificado' : (raw[0].toUpperCase() + raw.slice(1)).slice(0, 120), used = new Set(store.records('certification').map(c => c.title));
+    const base = given || (dull ? 'Certificado' : (raw[0].toUpperCase() + raw.slice(1)).slice(0, 120)), used = new Set(store.records('certification').map(c => c.title));
     let name = base;
     for (let n = 2; used.has(name); n++) name = base + ' ' + n;
     return name;
@@ -2700,10 +2738,11 @@ window.M = window.M || {};
       const rid = id || uid();
       if (kind === 'certification') {
         if (!id && !v.document) throw new M.StoreError('Elige la foto o el PDF de tu certificado');
-        if (!id) v.title = certName(v.document);
+        if (!id) v.title = certName(v.document, rec.title);
       }
       const detail = {};
       for (const f of specFields()) if (f.k && f.type !== 'file') detail[f.k] = v[f.k];
+      if (kind === 'certification' && !id && rec.issuer) detail.issuer = rec.issuer;
       spec.normalize?.(detail, rec);
       const uploaded = [], replaced = [];
       for (const f of specFields()) if (f.type === 'file' && v[f.k]) {
@@ -2724,11 +2763,12 @@ window.M = window.M || {};
       const topic = kind === 'author' || kind === 'certification' ? { id: rec.topic_id ?? null, ops: [] } : topicFrom(v.topic);
       const node = {
         id: rid, kind, title: v.title, topic_id: topic.id, tags: rec.tags || [],
-        disambiguator: spec.authors ? String(v.authors || '').split(';')[0].trim() : (spec.distinct ? detail[spec.distinct] || '' : '')
+        disambiguator: spec.authors ? String(v.authors || '').split(';')[0].trim() : (spec.distinct ? detail[spec.distinct] ?? rec[spec.distinct] ?? '' : '')
       };
       const ops = [...topic.ops, id ? upd('nodes', node) : add('nodes', node)];
       if (table_) ops.push(id ? upd(table_, { id: rid, ...detail }) : add(table_, { id: rid, ...detail }));
       if (spec.authors) ops.push(...authorOps(rid, v.authors));
+      if (kind === 'certification' && !id && rec.course_id) ops.push(add('links', { source_id: rid, target_id: rec.course_id, relation: 'origen' }));
       spec.after?.(ops, { id: rid, rec, detail, isNew: !id });
       try { store.apply(ops); }
       catch (e) { for (const p of uploaded) await M.files.remove(p); throw e; }
@@ -3018,20 +3058,23 @@ window.M = window.M || {};
         { k: 'institution', label: 'Institución', list: [...new Set(store.records('course').map(c => c.institution).filter(Boolean))] },
         { k: 'platform', label: 'Plataforma o lugar', list: [...new Set(store.records('course').map(c => c.platform).filter(Boolean))] },
         { k: 'url', label: 'Página del curso', type: 'url', wide: true, placeholder: 'https://…' },
-        { k: 'is_path', label: 'Es una ruta de aprendizaje (tiene varios cursos dentro)', type: 'switch', hint: 'Al apagarlo se quita su lista de cursos' },
+        { k: 'is_path', label: 'Es una ruta de aprendizaje (tiene varios cursos dentro)', type: 'switch', wide: true, hint: 'Al apagarlo se quita su lista de cursos' },
         { k: 'contents', label: 'Cursos de la ruta', type: 'textarea', rows: 6, when: v => v.is_path, placeholder: 'Escribe uno por línea, o pega la lista completa', hint: 'Cada uno tendrá su check. Si quitas una línea, se quita ese curso' },
         { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
+        { k: 'plan_from', label: 'Empiezo el', type: 'date' },
+        { k: 'plan_to', label: 'Pienso terminar el', type: 'date' },
+        { k: 'plan_time', label: 'Hora de estudio', type: 'time', hint: 'Con las dos fechas y la hora sale en tu cronograma' },
         { k: 'duration_hours', label: 'Duración (horas)', type: 'number', min: 0, more: true },
-        { ...reviewField, more: true },
-        { k: 'plan_from', label: 'En horario desde', type: 'date', more: true, hint: 'El día en que empieza a salir en tu Plan' },
-        { k: 'plan_time', label: 'Horario diario', type: 'time', more: true, hint: 'La hora a la que lo estudias cada día' }
+        { ...reviewField, more: true }
       ],
       normalize(d, rec) {
         planReview(d, rec);
-        // Lo que ya no se pregunta se conserva; si cambia el día de empezar, el final se corre lo mismo
+        // Lo que ya no se pregunta se conserva
         if (!('started_on' in d)) d.started_on = rec?.started_on || null;
-        if (rec?.plan_to && 'plan_from' in d && d.plan_from !== rec.plan_from) d.plan_to = d.plan_from && rec.plan_from
-          ? M.iso(new Date(M.parse(rec.plan_to).getTime() + Math.round((M.parse(d.plan_from) - M.parse(rec.plan_from)) / 864e5) * 864e5 + 432e5)) : null;
+        // Con algún dato del cronograma hacen falta los demás: si no, el curso no saldría y no se sabría por qué
+        const want = ['plan_from', 'plan_to', 'plan_time'], changed = want.some(k => k in d && (d[k] || null) !== (rec?.[k] || null));
+        if (changed && want.some(k => d[k])) for (const [k, ask] of [['plan_from', 'cuándo empiezas'], ['plan_to', 'cuándo piensas terminar'], ['plan_time', 'a qué hora lo estudias']])
+          if (!d[k]) throw new M.StoreError('Para ponerlo en el cronograma, indica ' + ask);
         if ('progress' in d) d.progress = d.progress || 0;
         if (d.status === 'en_curso' && !d.started_on) d.started_on = today();
         if (d.status === 'completado') { d.finished_on = d.finished_on || today(); d.progress = 100; }
@@ -3253,10 +3296,10 @@ window.M = window.M || {};
         { k: 'document', label: 'Archivo (PDF o imagen)', type: 'file', accept: 'application/pdf,image/png,image/jpeg,image/webp', store: 'document_path', wide: true },
         { k: 'url', label: 'Enlace', type: 'url', wide: true },
         { k: 'notes', label: 'Notas', type: 'textarea' },
-        { k: 'plan_time', label: 'Horario diario: hora', type: 'time', more: true },
+        { k: 'plan_time', label: 'Hora de estudio', type: 'time', more: true },
         { k: 'plan_minutes', label: 'Minutos al día', type: 'number', min: 1, max: 1440, more: true },
-        { k: 'plan_from', label: 'En horario desde', type: 'date', more: true },
-        { k: 'plan_to', label: 'Hasta', type: 'date', more: true }
+        { k: 'plan_from', label: 'Empiezo el', type: 'date', more: true },
+        { k: 'plan_to', label: 'Pienso terminar el', type: 'date', more: true }
       ],
       actions: rec => [btn('Actualizar', () => logUpdate(rec.id))],
       summary: rec => [facts([['Tipo', E.docType[rec.doc_type]], ['Estudio', E.studyStatus[rec.study_status]], ['Avance', rec.progress != null && progress(rec.progress / 100)], ['Estado', badge(...M.DOC_STATUS[M.docState(rec)])], ['Próxima revisión', rec.review_on && fdate(rec.review_on)], ['Origen', rec.issuer], ['Fecha', rec.dated_on && fdate(rec.dated_on)], ['Archivo', fileLink(rec.document_path, 'Descargar')], ['Enlace', extLink(rec.url, rec)]]), prose('Notas', rec.notes)],
@@ -3333,7 +3376,6 @@ window.M = window.M || {};
     return tints.get(src);
   }
   function lightDrawer(el, src) {
-    if (!matchMedia('(max-width:700px)').matches) return;
     const head = el.querySelector('header');
     if (!head.querySelector('.web-glow')) head.prepend(h('img.web-glow', { src, alt: '', 'aria-hidden': 'true', referrerpolicy: 'no-referrer' }));
     tint(src).then(color => { if (color && el.isConnected) { el.style.setProperty('--top', color); M.paintBar(); } });
@@ -3630,6 +3672,7 @@ window.M = window.M || {};
   function fodaDialog() {
     const rules = skillRules(), small = matchMedia('(max-width:700px)').matches;
     const rows = ['book', 'course', 'certification', 'document'].flatMap(k => store.records(k))
+      .filter(r => r.kind !== 'certification' || M.originOf(r)?.kind !== 'course') // el certificado de un curso ya cuenta con su curso
       .map(r => ({ r, state: stateOf(r), skills: skillsOf(r, rules) }));
     // General resume: una punta por área, con el promedio de sus habilidades que tienen algo en tu biblioteca.
     // Dentro de un área cada punta es una habilidad (cinco como mínimo)
@@ -4003,7 +4046,7 @@ window.M = window.M || {};
   };
   /** El certificado se ve al abrir su ficha; al tocarlo, a pantalla completa. */
   const isDoc = rec => rec.kind === 'certification' && !!rec.cover_path;
-  function docArt(rec) {
+  function docArt(rec, inside) {
     const img = h('img', { alt: 'Certificado: ' + rec.title });
     const box = h('button.doc-art', { type: 'button', 'aria-label': 'Ver el certificado en grande', onclick: () => {
       const dlg = h('dialog.viewer', { 'aria-label': rec.title, onclick: e => { if (e.target === dlg) shut(); } },
@@ -4013,9 +4056,19 @@ window.M = window.M || {};
       document.body.append(dlg);
       dlg.showModal();
     } }, img);
-    img.addEventListener('load', () => { const el = box.closest('.drawer'); if (el) M.lightDrawer(el, img.src); });
+    if (!inside) img.addEventListener('load', () => { const el = box.closest('.drawer'); if (el) M.lightDrawer(el, img.src); });
     M.files.get(rec.cover_path).then(f => { if (f) img.src = M.fileUrl(rec.cover_path, f.blob); else box.remove(); }).catch(() => box.remove());
     return box;
+  }
+  /** El certificado de un curso se sube desde su ficha y es el mismo que sale en Certificaciones. */
+  function courseCert(rec) {
+    if (rec.kind !== 'course') return null;
+    const cert = store.record(store.linksOf(rec.id).find(x => x.link.relation === 'origen' && !x.outgoing && x.other.kind === 'certification')?.other.id);
+    if (!cert && rec.status === 'pendiente') return null;
+    return h('section.block.cert', h('header', h('h3', 'Certificado'), cert
+      ? h('a.link', { href: '#/certificaciones/' + cert.id }, fdate(cert.issued_on) || 'Ver ficha')
+      : btn('Subir certificado', () => M.editRecord('certification', null, { title: rec.title, issuer: rec.institution || rec.platform || '', topic_id: rec.topic_id, issued_on: rec.finished_on || today(), course_id: rec.id }), { icon: 'plus' })),
+      cert && (isDoc(cert) ? docArt(cert, true) : h('p.cert-file', M.fileLink(cert.document_path, 'Descargar'))));
   }
   function drawer(id, close) {
     const rec = store.record(id);
@@ -4033,9 +4086,11 @@ window.M = window.M || {};
           M.siteOf(rec) ? h('p.site-row', M.siteOf(rec).name) : null)),
         !phoneNow() ? null : isDoc(rec) ? docArt(rec) : webArt(rec),
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
-          iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), iconBtn('x', 'Cerrar', close))),
+          iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), phoneNow() ? null : iconBtn('x', 'Cerrar', close))),
       stateSwitch(rec),
-      h('div.drawer-body', spec.summary(rec), linkBox(rec)));
+      h('div.drawer-body', spec.summary(rec), courseCert(rec), linkBox(rec)),
+      // En el teléfono la ✕ va aparte de la cabecera: queda siempre a la vista al bajar
+      phoneNow() ? iconBtn('x', 'Cerrar', close) : null);
   }
 
   /** Sin enlace no hay portada: se pega aquí mismo, sin abrir el formulario. */
@@ -4058,7 +4113,7 @@ window.M = window.M || {};
       h('div', input, h('button.btn.primary', { type: 'submit' }, 'Guardar')));
   }
 
-  Object.assign(M, { libIcons, thumb, shelf, shelfLine, views: { ...(M.views || {}), listPage, todo: allPage }, drawer, cover, historyList, statsDialog });
+  Object.assign(M, { libIcons, thumb, shelf, shelfLine, byState, stateRank: r => STATE_ORDER[stateOf(r)], views: { ...(M.views || {}), listPage, todo: allPage }, drawer, cover, historyList, statsDialog });
 })(window.M);
 </script>
 <script>
@@ -4067,7 +4122,7 @@ window.M = window.M || {};
 (function (M) {
   'use strict';
   const { h, norm, today, addDays, fdate, num, E, KINDS, store, metrics } = M;
-  const { btn, badge, table, emptyState } = M.ui;
+  const { btn, badge, emptyState } = M.ui;
 
   const state = { q: '', status: '' };
   const STATUS = { al_dia: ['Al día', 'pos'], por_revisar: ['Por revisar', 'warn'], desactualizado: ['Desactualizado', 'neg'], sin_fecha: ['Sin revisión', 'mute'] };
@@ -4081,18 +4136,12 @@ window.M = window.M || {};
 
   const updatesOf = id => store.all('doc_updates').filter(u => u.document_id === id).sort((a, b) => b.on_date.localeCompare(a.on_date) || b.created_at.localeCompare(a.created_at));
 
-  /** Una fila por documento; certificaciones e investigaciones se leen de su ficha, sin copiarlas. */
+  /** Una por documento; las investigaciones con archivo se leen de su ficha, sin copiarlas. */
   function rows() {
-    const fromCert = { vigente: 'al_dia', por_vencer: 'por_revisar', vencida: 'desactualizado' };
     return [
       ...store.records('document').map(r => {
         const last = updatesOf(r.id)[0];
         return { rec: r, type: E.docType[r.doc_type], status: docState(r), updated: last?.on_date || r.dated_on, next: r.review_on, count: updatesOf(r.id).length, path: r.document_path, url: r.url };
-      }),
-      ...store.records('certification').filter(r => r.document_path).map(r => {
-        const c = metrics.certState(store.db, r, today());
-        const renewals = store.all('renewals').filter(x => x.certification_id === r.id);
-        return { rec: r, type: 'Certificado', status: fromCert[c.key] || 'sin_fecha', updated: renewals.map(x => x.issued_on).sort().pop() || r.issued_on, next: c.expires, count: renewals.length, path: r.document_path, url: r.verify_url };
       }),
       ...store.records('research').filter(r => r.document_path).map(r => ({ rec: r, type: 'Investigación', status: 'sin_fecha', updated: r.conserved_on, next: null, count: 0, path: r.document_path, url: r.url }))
     ].sort((a, b) => String(a.next || '9999').localeCompare(String(b.next || '9999')) || a.rec.title.localeCompare(b.rec.title, 'es'));
@@ -4102,7 +4151,7 @@ window.M = window.M || {};
     const all = rows();
     const href = r => '#/' + (r.rec.kind === 'document' ? 'documentacion' : KINDS[r.rec.kind].route) + '/' + r.rec.id;
     const create = () => M.editRecord('document', null, {}, id => { location.hash = '#/documentacion/' + id; });
-    const body = h('div.page-body.card');
+    const body = h('div.page-body');
     const bar = h('div.tilebar');
     const tiles = [['Desactualizados', 'desactualizado'], ['Por revisar (30 días)', 'por_revisar'], ['Sin revisión', 'sin_fecha'], ['Al día', 'al_dia']];
     const draw = () => {
@@ -4110,19 +4159,14 @@ window.M = window.M || {};
       bar.replaceChildren(M.statTiles(tiles.map(([label, key]) => [label, all.filter(r => r.status === key).length]), picked < 0 ? null : picked, i => { state.status = i == null ? '' : tiles[i][1]; draw(); }));
       const q = norm(state.q);
       const list = all.filter(r => (!state.status || r.status === state.status) &&
-        (!q || norm([r.rec.title, r.rec.issuer, r.rec.tags.join(' '), M.topicName(r.rec), r.type].join(' ')).includes(q)));
+        (!q || norm([r.rec.title, r.rec.issuer, r.rec.tags.join(' '), M.topicName(r.rec), r.type].join(' ')).includes(q)))
+        .sort((a, b) => M.stateRank(a.rec) - M.stateRank(b.rec)); // dentro de cada estado, primero lo que toca revisar antes
       body.replaceChildren(!all.length ? emptyState('Todavía no hay documentos.', btn('Registrar documento', create, { kind: 'primary', icon: 'plus' }))
-        : matchMedia('(max-width:700px)').matches && list.length ? M.shelf(list.map(r => r.rec), rec => { location.hash = href(list.find(r => r.rec.id === rec.id)); })
-        : table('documentacion', [
-          { label: 'Documento', sort: r => r.rec.title, get: r => h('a', { href: href(r) }, h('b', r.rec.title)) },
-          { label: 'Tipo', width: '130px', sort: r => r.type, get: r => r.type },
-          { label: 'Estado', width: '140px', sort: r => r.status, get: r => badge(...STATUS[r.status]) },
-          { label: 'Actualizado', width: '120px', sort: r => r.updated || '', get: r => fdate(r.updated) },
-          { label: 'Próxima revisión', width: '140px', sort: r => r.next || '9999', get: r => fdate(r.next) },
-          { label: 'Cambios', width: '90px', num: true, sort: r => r.count, get: r => r.count || '—' },
-          { label: 'Archivo', width: '110px', get: r => M.fileLink(r.path, 'Descargar') || h('span.muted', 'Sin archivo') },
-          { label: '', width: '120px', get: r => r.rec.kind === 'document' ? btn('Actualizar', () => M.logUpdate(r.rec.id)) : '' }
-        ], list, r => { location.hash = href(r); }, 'Sin coincidencias'));
+        : !list.length ? emptyState('Sin coincidencias')
+        : M.shelf(list.map(r => r.rec), rec => { location.hash = href(list.find(r => r.rec.id === rec.id)); }, M.byState(list.map(r => r.rec)), false, rec => {
+          const it = list.find(r => r.rec.id === rec.id);
+          return it.next && (it.status === 'desactualizado' || it.status === 'por_revisar') ? STATUS[it.status][0] + ' · ' + fdate(it.next) : M.shelfLine(rec);
+        }));
     };
     draw();
 
@@ -4133,7 +4177,7 @@ window.M = window.M || {};
           ...M.libIcons('document'),
           btn('Documento', create, { kind: 'primary', icon: 'plus' }))),
       bar,
-      body);
+      h('section.card.fill', body));
   }
 
   /** Tarjeta de Inicio: certificaciones que piden renovación y lo último que se actualizó. */
@@ -4390,7 +4434,7 @@ window.M = window.M || {};
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
       billboard(recent.slice(0, 5), alerts),
-      row('Seguir aprendiendo', recent, fromItem),
+      row('Seguir aprendiendo', recent.slice(1), fromItem), // el primero ya está en grande arriba
       row('Por empezar', pendingWithCover(), rec => card({ rec })),
       row('Novedades', M.newsList(), n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n })) ||
         h('section.flix-row.news-empty', { 'aria-label': 'Novedades' }, h('header', h('h2', 'Novedades')),
