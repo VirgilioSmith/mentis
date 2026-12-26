@@ -1962,6 +1962,27 @@ window.M = window.M || {};
     } catch (e) { /* el navegador no deja tocar su almacén */ }
   };
 
+  /** La fecha más reciente, ya pasada, que aparece en un texto. Si «03/04/2025» puede ser dos días distintos, no se adivina. */
+  const MONTHS = ['ene|jan', 'feb', 'mar', 'abr|apr', 'may', 'jun', 'jul', 'ago|aug', 'sep|set', 'oct', 'nov', 'dic|dec'];
+  M.dateIn = text => {
+    const t = String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' '), found = [];
+    const put = (x, y, m, d) => {
+      // «Válido hasta», «expires on»: esa no es la fecha en que se terminó
+      if (/(?:venc|vigen|valid|expir)[^.]{0,24}$/.test(t.slice(Math.max(0, x.index - 40), x.index))) return;
+      const on = String(y).padStart(4, '0') + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'), real = new Date(on + 'T00:00:00Z');
+      if (y >= 1970 && !isNaN(real) && real.toISOString().slice(0, 10) === on && on <= M.today()) found.push(on);
+    };
+    const month = w => MONTHS.findIndex(x => new RegExp('^(?:' + x + ')').test(w)) + 1;
+    const name = '((?:ene|jan|feb|mar|abr|apr|may|jun|jul|ago|aug|sep|set|oct|nov|dic|dec)[a-z]*)\\.?';
+    for (const x of t.matchAll(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th|o)?(?: dias?)?(?: del mes)?(?: de| of)?[ -]' + name + '(?:,? del? ano| del?|,| of)?[ -]?,? ?(\\d{4})\\b', 'g'))) put(x, +x[3], month(x[2]), +x[1]);
+    for (const x of t.matchAll(new RegExp('\\b' + name + ' (\\d{1,2})(?:st|nd|rd|th)?,? (?:de |del )?(\\d{4})\\b', 'g'))) put(x, +x[3], month(x[1]), +x[2]);
+    for (const x of t.matchAll(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/g)) put(x, +x[1], +x[2], +x[3]);
+    for (const x of t.matchAll(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b/g)) {
+      const a = +x[1], b = +x[2];
+      if (a > 12 || a === b) put(x, +x[3], b, a); else if (b > 12) put(x, +x[3], a, b);
+    }
+    return found.sort().pop() || null;
+  };
   const files = {
     check(file) {
       if (!TYPES.includes(file.type)) throw new M.StoreError('Solo se admiten PDF, PNG, JPG o WebP');
@@ -1985,21 +2006,29 @@ window.M = window.M || {};
         throw new M.StoreError(heic ? 'Este navegador no abre fotos HEIC. Súbela desde tu iPhone o guárdala como JPG.' : 'No se pudo abrir esa imagen');
       } finally { URL.revokeObjectURL(url); }
     },
-    /** La primera página de un PDF, como imagen. Si no se puede leer, null: el PDF se guarda igual. */
-    async pdfImage(file) {
+    /** Abre un PDF, hace algo con su primera página y lo cierra. Si no se puede leer, null. */
+    async pdfPage(file, use) {
       try {
         const base = new URL('pdf/', document.baseURI), pdf = await import(new URL('pdf.min.mjs', base).href);
         pdf.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', base).href;
         const task = pdf.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }), doc = await task.promise;
-        try {
-          const page = await doc.getPage(1), one = page.getViewport({ scale: 1 });
-          const viewport = page.getViewport({ scale: 1700 / Math.max(one.width, one.height) }), c = document.createElement('canvas');
-          c.width = Math.round(viewport.width); c.height = Math.round(viewport.height);
-          await page.render({ canvasContext: c.getContext('2d'), viewport, background: '#fff' }).promise;
-          const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .9));
-          return blob && new File([blob], file.name.replace(/\.pdf$/i, '') + '.jpg', { type: 'image/jpeg' });
-        } finally { task.destroy(); }
-      } catch (e) { console.warn('PDF sin vista previa', e); return null; }
+        try { return await use(await doc.getPage(1)); } finally { task.destroy(); }
+      } catch (e) { console.warn('PDF sin leer', e); return null; }
+    },
+    /** La primera página de un PDF, como imagen. Si no se puede leer, null: el PDF se guarda igual. */
+    pdfImage(file) {
+      return this.pdfPage(file, async page => {
+        const one = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: 1700 / Math.max(one.width, one.height) }), c = document.createElement('canvas');
+        c.width = Math.round(viewport.width); c.height = Math.round(viewport.height);
+        await page.render({ canvasContext: c.getContext('2d'), viewport, background: '#fff' }).promise;
+        const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .9));
+        return blob && new File([blob], file.name.replace(/\.pdf$/i, '') + '.jpg', { type: 'image/jpeg' });
+      });
+    },
+    /** La fecha escrita en un certificado en PDF, o null. */
+    pdfDate(file) {
+      return this.pdfPage(file, async page => M.dateIn((await page.getTextContent()).items.map(x => x.str).join(' ')));
     },
     async put(file) {
       file = await this.ready(file);
@@ -2745,11 +2774,13 @@ window.M = window.M || {};
         combo: topicOptions().map(o => o[1])}]),
       ...specFields().filter(f => !f.first)
     ];
-    let shut, changed;
+    let shut, changed, reading = null, dated = false;
     const movable = !!id && MOVABLE.includes(kind) && !(kind === 'certification' && rec.document_path);
     formModal((id ? 'Editar ' : 'Registrar ') + KINDS[kind].one.toLowerCase(), fields, values, async v => {
       const rid = id || uid();
       if (kind === 'certification') {
+        const on = await reading;
+        if (on && !dated) v.issued_on = on;
         if (!id && !v.document) throw new M.StoreError('Elige la foto o el PDF de tu certificado');
         if (!id) v.title = certName(v.document, rec.title);
       }
@@ -2792,8 +2823,28 @@ window.M = window.M || {};
       for (const p of replaced) await M.files.remove(p);
       if (done) done(rid);
     }, movable ? { extra: (close, dirty) => { shut = close; changed = dirty; return []; } } : {});
-    if (!movable) return;
     const box = [...document.querySelectorAll('dialog')].pop();
+    if (kind === 'certification') {
+      // La fecha buena es la del certificado: si el PDF la trae escrita, se pone sola; la que escribas tú manda
+      const file = box.querySelector('#f-document'), day = box.querySelector('#f-issued_on'), note = h('small', { role: 'status' });
+      day.after(note);
+      day.addEventListener('input', () => { dated = true; note.textContent = ''; });
+      file.addEventListener('change', () => {
+        const f = file.files[0];
+        dated = false; reading = null; note.textContent = '';
+        if (!f) return;
+        const ask = 'Pon la fecha que dice tu certificado';
+        if (!/pdf$/i.test(f.type)) { note.textContent = ask; return; }
+        note.textContent = 'Leyendo la fecha…';
+        const mine = reading = M.files.pdfDate(f).then(on => {
+          if (mine !== reading || dated) return null;
+          if (on) day.value = on;
+          note.textContent = on ? 'Leída de tu certificado' : ask;
+          return on;
+        });
+      });
+    }
+    if (!movable) return;
     const to = kind_ => moveKind(rec, kind_, () => {
       (shut || (() => box.querySelector('.modal-head button, header button')?.click()))();
       // Sin «hashchange», que cerraría el formulario recién abierto
@@ -4945,7 +4996,7 @@ window.M = window.M || {};
 
   function roadmap() {
     const names = paths(), t = today();
-    if (!names.length) return h('section.card.fill', h('div.page-body', emptyState('Arma un programa de aprendizaje con cursos, libros, documentación e investigaciones.', btn('Nuevo programa', () => editPath(null), { kind: 'primary', icon: 'plus' }))));
+    if (!names.length) return h('section.card', h('div.page-body', emptyState('Arma un programa de aprendizaje con cursos, libros, documentación e investigaciones.', btn('Nuevo programa', () => editPath(null), { kind: 'primary', icon: 'plus' }))));
     if (!names.includes(path)) { inside = false; path = names[0]; }
     if (!inside) return h('div.paths',
       h('div.path-bar', h('div.tools', btn('Programa', () => editPath(null), { icon: 'plus' }))),
