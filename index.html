@@ -2829,10 +2829,12 @@ window.M = window.M || {};
 
   function deleteRecord(rec, done) {
     const spec = KINDS[rec.kind];
-    confirmBox('Eliminar ' + spec.one.toLowerCase(), '«' + rec.title + '» se eliminará junto con sus sesiones, notas y conexiones. No se puede deshacer.', 'Eliminar', async () => {
+    const cert = rec.kind === 'certification';
+    confirmBox(cert ? 'Borrar certificado' : 'Eliminar ' + spec.one.toLowerCase(), cert ? '«' + rec.title + '» y su archivo se borran de tu cuenta. ' + (M.originOf(rec)?.kind === 'course' ? 'El curso se queda. ' : '') + 'No se puede deshacer.'
+      : '«' + rec.title + '» se eliminará junto con sus sesiones, notas y conexiones. No se puede deshacer.', cert ? 'Borrar' : 'Eliminar', async () => {
       const paths = [rec.cover_path, rec.document_path].filter(Boolean);
       const orphanAuthors = store.authorsOf(rec.id).filter(a => store.linksOf(a.id).every(x => x.other.id === rec.id) && !a.tags.length);
-      if (!attempt(() => store.apply([del('nodes', rec.id), ...orphanAuthors.map(a => del('nodes', a.id))]), 'Eliminado')) return;
+      if (!attempt(() => store.apply([del('nodes', rec.id), ...orphanAuthors.map(a => del('nodes', a.id))]), cert ? 'Certificado borrado' : 'Eliminado')) return;
       for (const p of paths) await M.files.remove(p);
       done?.();
     });
@@ -4041,11 +4043,16 @@ window.M = window.M || {};
   };
   /** El certificado se ve al abrir su ficha; al tocarlo, a pantalla completa. */
   const isDoc = rec => rec.kind === 'certification' && !!rec.cover_path;
+  /** Borra el certificado y su archivo. Si vino de un curso, el curso se queda. */
+  function dropCert(rec, after) {
+    M.deleteRecord(rec, () => { after?.(); if (location.hash.endsWith('/' + rec.id)) location.hash = '#/certificaciones'; });
+  }
   function docArt(rec, inside) {
     const img = h('img', { alt: 'Certificado: ' + rec.title });
     const box = h('button.doc-art', { type: 'button', 'aria-label': 'Ver el certificado en grande', onclick: () => {
       const dlg = h('dialog.viewer', { 'aria-label': rec.title, onclick: e => { if (e.target === dlg) shut(); } },
-        h('header', iconBtn('x', 'Cerrar', () => shut()), h('b', rec.title), M.fileLink(rec.document_path || rec.cover_path, 'Descargar')), h('img', { src: img.src, alt: img.alt }));
+        h('header', iconBtn('x', 'Cerrar', () => shut()), h('b', rec.title), M.fileLink(rec.document_path || rec.cover_path, 'Descargar'),
+          rec.kind === 'certification' ? iconBtn('trash', 'Borrar certificado', () => dropCert(rec, shut)) : null), h('img', { src: img.src, alt: img.alt }));
       const shut = () => { dlg.close(); dlg.remove(); };
       dlg.addEventListener('cancel', () => dlg.remove());
       document.body.append(dlg);
@@ -4061,7 +4068,7 @@ window.M = window.M || {};
     const cert = store.record(store.linksOf(rec.id).find(x => x.link.relation === 'origen' && !x.outgoing && x.other.kind === 'certification')?.other.id);
     if (!cert && rec.status === 'pendiente') return null;
     return h('section.block.cert', h('header', h('h3', 'Certificado'), cert
-      ? h('a.link', { href: '#/certificaciones/' + cert.id }, fdate(cert.issued_on) || 'Ver ficha')
+      ? [h('a.link', { href: '#/certificaciones/' + cert.id }, fdate(cert.issued_on) || 'Ver ficha'), btn('Borrar', () => dropCert(cert), { icon: 'trash' })]
       : btn('Subir certificado', () => M.editRecord('certification', null, { title: rec.title, issuer: rec.institution || rec.platform || '', topic_id: rec.topic_id, issued_on: rec.finished_on || today(), course_id: rec.id }), { icon: 'plus' })),
       cert && (isDoc(cert) ? docArt(cert, true) : h('p.cert-file', M.fileLink(cert.document_path, 'Descargar'))));
   }
@@ -4081,7 +4088,7 @@ window.M = window.M || {};
           M.siteOf(rec) ? h('p.site-row', M.siteOf(rec).name) : null)),
         !phoneNow() ? null : isDoc(rec) ? docArt(rec) : webArt(rec),
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
-          iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), phoneNow() ? null : iconBtn('x', 'Cerrar', close))),
+          rec.kind === 'certification' ? btn('Borrar', () => dropCert(rec), { icon: 'trash' }) : iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), phoneNow() ? null : iconBtn('x', 'Cerrar', close))),
       stateSwitch(rec),
       h('div.drawer-body', spec.summary(rec), courseCert(rec), linkBox(rec)),
       // En el teléfono la ✕ va aparte de la cabecera: queda siempre a la vista al bajar
