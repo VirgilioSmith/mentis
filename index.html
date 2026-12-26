@@ -875,6 +875,11 @@ html[data-theme=dark] :is(.switch input,input.switch):not(:checked)::after{backg
 @media (min-width:701px){.sorter-area{display:block;columns:2;column-gap:10px}.sorter-area .radar-list{break-inside:avoid;margin-bottom:10px}}
 .sorter h4,.skill-pick h4{margin:10px 0 0;font:600 12px 'Open Sans',system-ui,sans-serif;color:var(--ink-2)}
 .skill-pick{display:grid;gap:8px}
+.subject-skill{flex:none;max-width:42%;min-height:32px;padding:4px 12px;border:0;border-radius:16px;background:var(--surface-3);font:600 12px/1.25 'Open Sans',system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.drawer .subjects .rows li{flex-wrap:nowrap}
+.drawer .subjects .rows li .grow{flex:1 1 0;min-width:0}
+.subject-skill.none{padding-right:0;text-align:right;background:none;color:var(--ink-2)}
+.subject-skill.todo{background:none;box-shadow:inset 0 0 0 1px var(--ink-2)}
 .skill-pick .chips{display:flex;flex-wrap:wrap;gap:8px}
 .skill-pick .chips button{min-height:38px;padding:0 14px;border:0;border-radius:999px;background:var(--surface-3);font:600 13px 'Open Sans',system-ui,sans-serif;color:var(--ink);cursor:pointer}
 .skill-pick .chips button.on{background:var(--solid);color:var(--on-solid)}
@@ -4074,6 +4079,11 @@ window.M = window.M || {};
       { k: 'credits', label: 'Créditos', type: 'number', min: 0, max: 100 }, { k: 'grade', label: 'Nota' }, { k: 'status', label: 'Estado', type: 'select', options: M.E.subjectStatus, req: true }
     ], s || { term: list.at(-1)?.term, status: 'pendiente' }, v => store.apply([s ? upd('subjects', { id: s.id, ...v }) : add('subjects', { ...v, degree_id: rec.id, position: (list.at(-1)?.position ?? -1) + 1 })]),
     s ? { extra: close => [btn('Borrar', () => { close(); attempt(() => store.apply([del('subjects', s.id)]), 'Materia borrada'); }, { icon: 'trash' })] } : {});
+    // Al lado de cada materia, la habilidad que suma en el radar; al tocarla se cambia
+    const model = M.classifier(), skillOf = s => {
+      const x = { name: s.title, ...model.of(null, s.title) }, label = x.skills.map(k => k.name).join(', ') || (x.generic ? 'Sin peso' : 'Sin clasificar');
+      return h('button.subject-skill' + (x.skills.length ? '' : x.generic ? '.none' : '.todo'), { type: 'button', 'aria-label': s.title + ': ' + label + '. Cambiar habilidad', onclick: () => M.assignSkills(x, list.map(y => y.title)) }, label);
+    };
     const NEXT = { pendiente: 'cursando', cursando: 'aprobada', aprobada: 'pendiente' };
     const step = s => { const to = NEXT[s.status]; attempt(() => store.apply([upd('subjects', { id: s.id, status: to })])); toast(M.E.subjectStatus[to] + ': ' + s.title, 'ok', () => attempt(() => store.apply([upd('subjects', { id: s.id, status: s.status })]))); };
     return h('section.block.subjects', h('header', h('h3', 'Materias'), h('span.muted', list.length ? p.ok.length + ' de ' + list.length : ''), btn('Materia', () => edit(null), { icon: 'plus' })),
@@ -4081,7 +4091,7 @@ window.M = window.M || {};
         terms.map(t => { const own = list.filter(s => (s.term || '') === t); return [h('h4.group', t || 'Sin período', h('small', own.filter(s => s.status === 'aprobada').length + '/' + own.length)), h('ul.rows', own.map(s => h('li.' + s.status,
           h('button.subject-check', { type: 'button', 'aria-label': s.title + ': ' + M.E.subjectStatus[s.status] + '. Cambiar', onclick: () => step(s) }),
           h('button.link.grow', { type: 'button', onclick: () => edit(s) }, s.title, h('small', [s.code, s.credits != null ? M.num(s.credits, 1) + ' cr' : null, s.status === 'cursando' ? 'Cursando' : null].filter(Boolean).join(' · '))),
-          s.grade ? h('b', s.grade) : null)))]; })]
+          s.grade ? h('b', s.grade) : null, skillOf(s))))]; })]
         : M.ui.emptyState('Sin materias. En «Editar» puedes subir el PDF.'));
   }
 
@@ -4521,7 +4531,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const rules = skillRules(), words = subjectRules(), marks = marksOf().map(m => ({ m, set: wordsOf(m.title) }));
     const all = rules.flatMap(([group, , list]) => list.map(([name]) => ({ group, name })));
     const give = m => all.filter(k => m.skills.includes(k.group + '/' + k.name));
-    const ask = modelNow(marks.map(x => x.m));
+    const ask = title => modelNow(marks.map(x => x.m))(title); // se entrena solo cuando hace falta
     // Solo decide si está seguro; si duda, queda sin clasificar para que lo diga la persona
     const guess = title => { const g = ask(title); return g && g.sure >= .5 && g.label !== 'otra' ? g.label === 'generica' ? { skills: [], generic: true, guess: true } : { skills: all.filter(k => k.group + '/' + k.name === g.label), guess: true } : null; };
     return { rules, of(r, subject) {
@@ -4579,6 +4589,38 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     if (AREA_ICONS[key]) s.innerHTML = AREA_ICONS[key]; // constantes de este archivo
     return s;
   };
+
+  /** Elegir a mano la habilidad de algo; names son los demás títulos, para avisar de los que cambian con él. */
+  function assignSkills(x, names, after) {
+    const id = k => k.group + '/' + k.name, chosen = new Set(x.skills.map(id)), mine = wordsOf(x.name);
+    const rules = () => skillRules();
+    const twins = [...new Set(names.filter(n => n !== x.name && alike(wordsOf(n), mine) >= .6))];
+    let generic = !!x.generic;
+    const first = x.skills[0]?.group;
+    const save = () => {
+      const list = [...chosen], old = marksOf().filter(m => alike(wordsOf(m.title), mine) === 1);
+      const ok = attempt(() => store.apply([...old.map(m => M.ops.del('skill_marks', m.id)), M.ops.add('skill_marks', { title: x.name, skills: list })]));
+      after?.(); paint();
+      return ok;
+    };
+    const chip = (label, on, onclick) => h('button' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), onclick }, label);
+    const box = h('div.skill-pick');
+    const paint = () => box.replaceChildren(...[
+      twins.length ? h('p.muted', 'Cambia también: ' + twins.join(', ') + '.') : null,
+      h('div.chips', chip('Genérica, sin peso', generic, () => { chosen.clear(); generic = true; save(); }), chip('+ Crear habilidad', false, create)),
+      // Primero el área en la que está ahora
+      ...[...rules()].sort((a, b) => (b[0] === first) - (a[0] === first)).flatMap(([key, label, list]) => [h('h4', label), h('div.chips', list.map(([name]) => { const k = key + '/' + name; return chip(name, chosen.has(k), () => { if (!chosen.delete(k)) chosen.add(k); generic = !chosen.size; save(); }); }))])
+    ].filter(Boolean));
+    const create = () => M.ui.formModal('Crear habilidad', [{ k: 'name', label: 'Nombre', req: true }, { k: 'area', label: 'Área', type: 'select', options: rules().map(([key, label]) => [key, label]), req: true }], { area: x.skills[0]?.group || 'datos' }, v => {
+      const name = v.name?.replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (!name) throw new M.StoreError('Nombre: es obligatorio', 'name');
+      const same = rules().flatMap(([key, , list]) => list.map(([n]) => [key, n])).find(([, n]) => norm(n) === norm(name));
+      chosen.add(same ? same.join('/') : v.area + '/' + name); generic = false; save();
+    });
+    paint();
+    M.ui.modal(x.name, box, c => [btn('Listo', c, { kind: 'primary' })]);
+  }
+  M.assignSkills = assignSkills;
 
   /** scope: la sección desde la que se abre; en «Todo» cuenta la biblioteca entera. */
   function fodaDialog(scope = 'all') {
@@ -4658,36 +4700,11 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
         rules.map(([key, label, list]) => { const parts = list.map(([name]) => group(name, rows.filter(x => x.skills.some(k => k.group === key && k.name === name)))).filter(Boolean); return parts.length ? [h('h4', label), h('div.sorter-area', parts)] : null; }),
         group('Genéricas, sin peso', rows.filter(x => x.generic))]));
     };
-    const assign = x => {
-      const id = k => k.group + '/' + k.name, chosen = new Set(x.skills.map(id)), mine = wordsOf(x.name);
-      const twins = [...new Set(rows.filter(y => y.name !== x.name && alike(wordsOf(y.name), mine) >= .6).map(y => y.name))];
-      let generic = !!x.generic;
-      const first = x.skills[0]?.group;
-      const save = () => {
-        const list = [...chosen], old = marksOf().filter(m => alike(wordsOf(m.title), mine) === 1);
-        const ok = attempt(() => store.apply([...old.map(m => M.ops.del('skill_marks', m.id)), M.ops.add('skill_marks', { title: x.name, skills: list })]));
-        const at = body.parentElement.scrollTop;
-        load(); sort(); paint();
-        body.parentElement.scrollTop = at;
-        return ok;
-      };
-      const chip = (label, on, onclick) => h('button' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), onclick }, label);
-      const box = h('div.skill-pick');
-      const paint = () => box.replaceChildren(...[
-        twins.length ? h('p.muted', 'Cambia también: ' + twins.join(', ') + '.') : null,
-        h('div.chips', chip('Genérica, sin peso', generic, () => { chosen.clear(); generic = true; save(); }), chip('+ Crear habilidad', false, create)),
-        // Primero el área en la que está ahora
-        ...[...rules].sort((a, b) => (b[0] === first) - (a[0] === first)).flatMap(([key, label, list]) => [h('h4', label), h('div.chips', list.map(([name]) => { const k = key + '/' + name; return chip(name, chosen.has(k), () => { if (!chosen.delete(k)) chosen.add(k); generic = !chosen.size; save(); }); }))])
-      ].filter(Boolean));
-      const create = () => M.ui.formModal('Crear habilidad', [{ k: 'name', label: 'Nombre', req: true }, { k: 'area', label: 'Área', type: 'select', options: rules.map(([key, label]) => [key, label]), req: true }], { area: x.skills[0]?.group || 'datos' }, v => {
-        const name = v.name?.replace(/\s+/g, ' ').trim().slice(0, 60);
-        if (!name) throw new M.StoreError('Nombre: es obligatorio', 'name');
-        const same = rules.flatMap(([key, , list]) => list.map(([n]) => [key, n])).find(([, n]) => norm(n) === norm(name));
-        chosen.add(same ? same.join('/') : v.area + '/' + name); generic = false; save();
-      });
-      paint();
-      M.ui.modal(x.name, box, c => [btn('Listo', c, { kind: 'primary' })]);
-    };
+    const assign = x => assignSkills(x, rows.map(y => y.name), () => {
+      const at = body.parentElement.scrollTop;
+      load(); sort();
+      body.parentElement.scrollTop = at;
+    });
     const flip = btn('Ver clasificación', () => {
       sorting = !sorting;
       flip.textContent = sorting ? 'Ver radar' : 'Ver clasificación';
