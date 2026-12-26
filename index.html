@@ -1190,13 +1190,6 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   body:has(.plan-head .tools>.btn.primary) .bar-tools>.plan-add{display:grid}
   /* La ficha abre con una cabecera del color del contenido, el mismo de su póster */
   .drawer.h0{--f:#7A5A3A}.drawer.h1{--f:#4F6354}.drawer.h2{--f:#8A6248}.drawer.h3{--f:#7A4C43}.drawer.h4{--f:#5C6140}
-  :root:root .drawer>header{flex-direction:column-reverse;align-items:stretch;gap:14px;padding:12px 16px 22px;margin-bottom:12px;border-radius:0 0 26px 26px;color:#FBF6EC;
-    background:radial-gradient(120% 90% at 80% 0,rgba(255,236,200,.28),transparent 60%),linear-gradient(170deg,var(--f,#7A5A3A),#1C1813 120%)}
-  :root:root .drawer>header :is(h2,small,.tag){color:inherit}
-  :root:root .drawer>header .drawer-id h2{font-size:27px;line-height:1.15;margin-top:6px}
-  .drawer>header .drawer-id small{opacity:.75;letter-spacing:.12em;text-transform:uppercase;font-size:10px}
-  .drawer>header .drawer-actions{justify-content:flex-end}
-  :root:root .drawer>header .drawer-actions :is(.btn,button){background:rgba(255,255,255,.14);border-color:transparent;color:#FBF6EC;box-shadow:none;border-radius:999px}
   /* Inicio como cartelera: un póster grande, el fondo teñido con su color y filas de pósters */
   :root{--h0:#7A5A3A;--h1:#4F6354;--h2:#8A6248;--h3:#7A4C43;--h4:#5C6140}
   :root:root .page.nf .billboard{flex:none;container-type:normal;background:none;box-shadow:none;overflow:visible;border-radius:0}
@@ -1350,11 +1343,6 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   :root:root .page.nf .billboard .bb-stage.web .bb-text{flex:none}
   :root:root .page.nf .billboard .bb-stage.web .site-row{display:none}
   :root:root .page.nf .billboard .bb-stage.web::before,:root:root .page.nf .billboard .bb-stage.web::after{display:none}
-  :root:root .drawer>header.webbed{position:relative;overflow:hidden;isolation:isolate;background:#17161a}
-  :root:root .drawer>header.webbed::before,:root:root .drawer>header.webbed::after{display:none}
-  :root:root .drawer>header.webbed>.web-glow{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;margin:0;filter:blur(38px) saturate(1.25) brightness(.5);transform:scale(1.6)}
-  :root:root .drawer>header.webbed>img.drawer-web{width:100%;max-height:none;background:none;border-radius:14px;object-fit:cover;box-shadow:0 18px 34px -12px rgb(0 0 0 / .65)}
-  :root:root .drawer>header.webbed .drawer-logo{display:none}
 }
 /* La portada en la biblioteca */
 :is(.shelf,.finder) .tile.mark.pic{position:relative;width:100%;height:auto;aspect-ratio:1200/630;border-radius:0;box-shadow:none}
@@ -1411,10 +1399,6 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web>a>:not(b){display:none}
   :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web :is(small,b,.nf-by,.nf-info span,em){color:#fff}
   :root:root .page.nf .flix-row[aria-label='Seguir aprendiendo'] .nf-card.web b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:13px;line-height:1.2}
-  /* Ficha: el logo sin el cuadro blanco */
-  :root:root .drawer>header .drawer-logo{background:rgba(255,255,255,.14);box-shadow:none}
-  :root:root .drawer>header .drawer-logo .site-ic{background:transparent;padding:10px;border-radius:16px;color:#FBF6EC}
-  :root:root .drawer>header .site-row .site-ic{background:transparent}
 }
 /* Biblioteca, computadora: todas las tarjetas del mismo tamaño y alineadas; los libros siguen en su estante */
 @media (min-width:701px){
@@ -1450,6 +1434,51 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   #gate .gate-card .btn{flex:none;height:54px;font-size:16.5px}
   #gate .gate-tabs button{height:44px;font-size:15px}
 }
+/* Ficha en el teléfono: el color de la portada llena la pantalla hasta el borde de arriba; la portada al centro y los datos en una hoja */
+.drawer-by{display:none}
+@media (max-width:700px){
+  :root:root .drawer{--top:var(--f,#7A5A3A);padding:0;background:var(--top);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  :root:root .drawer>header{position:relative;isolation:isolate;overflow:hidden;flex:none;display:flex;flex-direction:column;align-items:center;gap:0;margin:0;border-radius:0;color:#FBF6EC;
+    padding:calc(12px + env(safe-area-inset-top)) 20px 50px;background:linear-gradient(180deg,var(--top) 0,var(--top) 18%,color-mix(in srgb,var(--top) 62%,#0d0b09) 100%)}
+  :root:root .drawer>header::before,:root:root .drawer>header::after{display:none}
+  :root:root .drawer>header>.web-glow{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;margin:0;filter:blur(38px) saturate(1.8) brightness(.5);transform:scale(1.5);opacity:.6;
+    -webkit-mask-image:linear-gradient(180deg,transparent 14%,#000 60%);mask-image:linear-gradient(180deg,transparent 14%,#000 60%)}
+  :root:root .drawer>header>.drawer-actions{order:0;align-self:stretch;display:flex;gap:8px;min-height:40px;margin:0 -6px 14px}
+  :root:root .drawer>header>.drawer-actions :is(.btn,button){height:40px;min-width:40px;border:0;border-radius:999px;background:rgb(20 16 12 / .34);color:#FBF6EC;box-shadow:none;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  :root:root .drawer>header>.drawer-actions>.icon-btn{width:40px;padding:0;display:grid;place-items:center}
+  :root:root .drawer>header>.drawer-actions>:first-child{margin-left:auto}
+  /* Cerrar se queda a mano aunque se baje */
+  :root:root .drawer>header>.drawer-actions>.icon-btn:last-child{position:fixed;z-index:3;top:calc(12px + env(safe-area-inset-top));left:14px;background:rgb(20 16 12 / .5)}
+  :root:root .drawer>header>img.drawer-web{order:1;width:100%;height:auto;max-height:none;aspect-ratio:1200/630;background:none;object-fit:cover;border-radius:16px;box-shadow:0 22px 40px -14px rgb(0 0 0 / .65)}
+  :root:root .drawer>header.webbed .drawer-logo{display:none}
+  :root:root .drawer>header>.drawer-id{order:2;display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;text-align:center}
+  :root:root .drawer>header.webbed>.drawer-id{margin-top:18px}
+  :root:root .drawer>header .drawer-id .cover{width:min(44vw,178px);height:auto;aspect-ratio:2/3;border-radius:10px;overflow:hidden;box-shadow:0 24px 44px -12px rgb(0 0 0 / .6),0 0 0 1px rgb(255 255 255 / .1)}
+  :root:root .drawer>header .drawer-id .cover img{width:100%;height:100%;object-fit:cover}
+  :root:root .drawer>header .drawer-id .cover>svg,:root:root .drawer>header .drawer-id small>svg{display:none}
+  :root:root .drawer>header .drawer-id .cover:not(:has(>img)){display:grid;place-items:center;border:0;background:linear-gradient(160deg,rgb(255 255 255 / .24),rgb(255 255 255 / .07))}
+  :root:root .drawer>header .drawer-id .cover:not(:has(>img))::before{display:none}
+  :root:root .drawer>header .drawer-id .cover-title{display:block;padding:0 12px;font:400 19px/1.2 var(--serif);color:#FBF6EC;text-align:center}
+  :root:root .drawer>header .drawer-logo{width:96px;height:96px;border-radius:24px;background:rgb(255 255 255 / .14);box-shadow:none}
+  :root:root .drawer>header .drawer-logo .site-ic{width:96px;height:96px;background:transparent;padding:18px;border-radius:24px;color:#FBF6EC}
+  :root:root .drawer>header .drawer-logo .site-ic.letter{font-size:40px}
+  :root:root .drawer>header :is(h2,small,.tag,p){color:inherit}
+  :root:root .drawer>header .drawer-id small{justify-content:center;flex-wrap:wrap;opacity:.8;letter-spacing:.1em;text-transform:uppercase;font-size:10.5px}
+  :root:root .drawer>header .drawer-id h2{margin:7px 0 0;font-size:28px;line-height:1.14;text-wrap:balance;overflow-wrap:anywhere}
+  .drawer>header .drawer-by{display:block;margin:7px 0 0;font-size:14.5px;opacity:.88}
+  :root:root .drawer>header .site-row{justify-content:center;margin-top:7px;font-size:13.5px;opacity:.88}
+  /* La hoja con los datos se monta sobre el color */
+  :root:root .drawer>header+*{position:relative;margin:-26px 0 0;padding:20px 16px 10px;border-radius:26px 26px 0 0;background:var(--surface)}
+  :root:root .drawer>.drawer-body{flex:1 0 auto;overflow:visible;padding:14px 16px calc(24px + env(safe-area-inset-bottom));background:var(--surface)}
+  :root:root .drawer>header+.drawer-body{padding-top:22px}
+  :root:root .drawer>.drawer-state{flex-direction:column;align-items:stretch;gap:8px;flex-wrap:nowrap}
+  :root:root .drawer>.drawer-state .tabs{display:flex;padding:4px;border-radius:14px}
+  :root:root .drawer>.drawer-state .tabs button{flex:1 1 auto;height:40px;padding:0 6px;border-radius:11px}
+}
+/* Teléfono acostado: Inicio empieza justo bajo la barra */
+@media (min-width:701px) and (max-height:500px) and (pointer:coarse){#main .page.nf{padding-top:0!important}}
+/* Libros prestados: el botón reparte la pestaña entre los que presté y los que me prestaron */
+.tools>.btn.ic[aria-pressed=true],.bar-tools>.bar-lib[aria-pressed=true]{background:var(--solid);color:var(--on-solid)}
 </style>
 </head>
 <body>
@@ -2004,10 +2033,10 @@ window.M = window.M || {};
   };
   const svgNS = 'http://www.w3.org/2000/svg';
   function icon(name, size = 18) {
-    if (name === 'filter' || name === 'chart' || name === 'foda') {
+    if (name === 'filter' || name === 'chart' || name === 'foda' || name === 'lend') {
       const box = document.createElement('span');
       box.innerHTML = '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        { filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', chart: '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>', foda: '<path d="M12 3l8.5 6.2-3.2 10H6.7l-3.2-10z"/><path d="M12 8l4 3.2-2 5h-4.5L8 11z"/>' }[name] + '</svg>';
+        { filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', chart: '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>', foda: '<path d="M12 3l8.5 6.2-3.2 10H6.7l-3.2-10z"/><path d="M12 8l4 3.2-2 5h-4.5L8 11z"/>', lend: '<path d="M8 4 4 8l4 4M4 8h16M16 12l4 4-4 4M20 16H4"/>' }[name] + '</svg>';
       return box.firstChild;
     }
     const s = document.createElementNS(svgNS, 'svg');
@@ -3079,7 +3108,46 @@ window.M = window.M || {};
   const coverCache = new Map();
 
   /** La tarjeta o la cartelera se tiñen con los colores de la propia imagen, desenfocada detrás. */
+  /** Color dominante de una portada, oscurecido para que el texto claro se lea. Si su sitio no deja leerla, null. */
+  const tints = new Map();
+  function tint(src) {
+    if (!tints.has(src)) tints.set(src, new Promise(done => {
+      const img = new Image();
+      if (!src.startsWith('blob:')) img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => done(null);
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = c.height = 24;
+          const g = c.getContext('2d'); g.drawImage(img, 0, 0, 24, 24);
+          const d = g.getImageData(0, 0, 24, 24).data, sum = [0, 0, 0]; let all = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            const hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]);
+            const w = .004 + ((hi ? (hi - lo) / hi : 0) * hi / 255) ** 2; // pesan más los colores vivos que el blanco o el negro
+            for (let k = 0; k < 3; k++) sum[k] += d[i + k] * w;
+            all += w;
+          }
+          const mean = (sum[0] + sum[1] + sum[2]) / 3; // una portada casi blanca también da un color con vida
+          const rgb = sum.map(v => Math.min(255, Math.max(0, (mean + (v - mean) * 1.7) / all))), light = (.2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2]) / 255;
+          const f = light > .3 ? .3 / light : 1;
+          done('rgb(' + rgb.map(v => Math.round(v * f)).join(' ') + ')');
+        } catch (e) { done(null); }
+      };
+      img.src = src;
+    }));
+    return tints.get(src);
+  }
+  function lightDrawer(el, src) {
+    if (!matchMedia('(max-width:700px)').matches) return;
+    const head = el.querySelector('header');
+    if (!head.querySelector('.web-glow')) head.prepend(h('img.web-glow', { src, alt: '', 'aria-hidden': 'true', referrerpolicy: 'no-referrer' }));
+    tint(src).then(color => { if (color && el.isConnected) { el.style.setProperty('--top', color); M.paintBar(); } });
+  }
+  M.lightDrawer = lightDrawer;
+
   function wash(img) {
+    const sheet = img.closest('.drawer');
+    if (sheet) return lightDrawer(sheet, img.src);
     const host = img.closest('.nf-card, .bb-stage');
     if (!host) return;
     host.style.setProperty('--wash', 'url("' + img.src + '")');
@@ -3124,7 +3192,7 @@ window.M = window.M || {};
     const courseYear = r => r.status === 'completado' && thisYear(r.finished_on);
     const certYear = r => r.status === 'obtenida' && thisYear(r.issued_on);
     return ({
-      book: [['Leyendo', is('status', 'leyendo')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'terminado')], ['Terminados en ' + year, bookYear], ['Lo presté', is('holding', 'prestado')], ['Me lo prestaron', is('holding', 'me_prestaron')]],
+      book: [['Leyendo', is('status', 'leyendo')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'terminado')], ['Terminados en ' + year, bookYear]],
       course: [['En curso', is('status', 'en_curso')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'completado')], ['Terminados en ' + year, courseYear]],
       certification: [['En proceso', is('status', 'en_proceso')], ['Vencidas', cert('vencida')], ['Por vencer (90 días)', cert('por_vencer')], ['Vigentes', cert('vigente')], ['Obtenidas en ' + year, certYear]],
       research: [['Todas', null], ['Con documento', r => !!r.document_path], ['Con reflexión propia', r => !!(r.reflection || r.impact_reason)], ['Sin evaluar', r => !r.evidence_level || r.evidence_level === 'sin_evaluar']],
@@ -3493,7 +3561,7 @@ window.M = window.M || {};
     box.classList.add('k' + nameTone(r.title));
     return box;
   }
-  function shelf(rows, open, group, covers) {
+  function shelf(rows, open, group, covers, line) {
     const box = h('div.shelf' + (covers ? '.covers' : rows.every(r => r.kind === 'course') ? '.numbered' : ''));
     let last = null;
     for (const r of rows) {
@@ -3502,7 +3570,7 @@ window.M = window.M || {};
       const bar = progressCell(r);
       box.append(h('a.shelf-item', { href: '#/' + KINDS[r.kind].route + '/' + r.id, onclick: e => { e.preventDefault(); open(r); } },
         thumb(r, covers),
-        h('span.shelf-text', h('b', r.title), shelfLine(r) === KINDS[r.kind].one && r.kind === 'book' ? null : h('small', r.kind === 'book' || r.cover_path ? siteLine(r, shelfLine(r)) : siteLine(r, shelfLine(r)).slice(-1)), bar instanceof Node ? bar : null),
+        h('span.shelf-text', h('b', r.title), line ? h('small', line(r)) : shelfLine(r) === KINDS[r.kind].one && r.kind === 'book' ? null : h('small', r.kind === 'book' || r.cover_path ? siteLine(r, shelfLine(r)) : siteLine(r, shelfLine(r)).slice(-1)), bar instanceof Node ? bar : null),
         !covers && state ? badge(...state) : null));
     }
     return box;
@@ -3573,17 +3641,24 @@ window.M = window.M || {};
     const cols = () => kind === 'course' || kind === 'book' ? filled(spec.columns(), all) : spec.columns();
     const draw = () => {
       const q = norm(s.q), test = s.tile == null ? null : tiles[s.tile][1];
-      const rows = all.filter(r => (!test || test(r)) &&
+      const lent = kind === 'book' && s.lent;
+      const rows = all.filter(r => (lent ? r.holding === 'prestado' || r.holding === 'me_prestaron' : !test || test(r)) &&
         (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
         (!q || norm([r.title, M.authorNames(r), r.holder, r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
-        .sort((a, b) => STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || rank(a) - rank(b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
+        .sort((a, b) => (lent ? (a.holding === 'me_prestaron') - (b.holding === 'me_prestaron') : 0) || STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || rank(a) - rank(b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       let content;
       if (!all.length) content = emptyState('Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
-      else if (!rows.length) content = emptyState('Sin coincidencias');
+      else if (!rows.length) content = emptyState(lent && !q ? 'No tienes libros prestados. Se marca en Editar → ¿Dónde está?' : 'Sin coincidencias');
+      else if (lent) {
+        const n = k => rows.filter(r => r.holding === k).length;
+        content = shelf(rows, open, r => r.holding === 'prestado' ? 'Los que presté · ' + n('prestado') : 'Los que me prestaron · ' + n('me_prestaron'), true,
+          r => (r.holding === 'prestado' ? 'Lo tiene ' : 'Es de ') + (r.holder || '…'));
+      }
       else if (kind === 'competency') content = competencyCards(rows);
       else content = shelf(rows, open, byState(rows), kind === 'book');
       body.replaceChildren(content);
       document.body.classList.toggle('filtered', !!(s.status || s.area));
+      bar.hidden = !!lent;
       bar.replaceChildren(statTiles(tiles.map(([label, fn]) => [label, fn ? all.filter(fn).length : all.length]), s.tile, i => { s.tile = i; draw(); }));
     };
     draw();
@@ -3592,6 +3667,8 @@ window.M = window.M || {};
       h('header.page-head', h('h1', icon(meta.icon, 20), meta.many),
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar ' + meta.many, value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
+          kind === 'book' ? h('button.btn.ic.ic-lend', { type: 'button', 'aria-label': 'Libros prestados', title: 'Libros prestados', 'aria-pressed': String(!!s.lent),
+            onclick: e => { s.lent = !s.lent; e.currentTarget.setAttribute('aria-pressed', String(s.lent)); draw(); } }, icon('lend', 18)) : null,
           ...(kind === 'competency' ? [] : libIcons(kind, s, draw)),
           btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }))),
       bar,
@@ -3705,6 +3782,7 @@ window.M = window.M || {};
         h('div.drawer-id', rec.kind === 'book' || rec.cover_path ? cover(rec) : M.siteOf(rec) ? h('span.drawer-logo', M.siteIcon(rec)) : null, h('div',
           h('small', icon(meta.icon, 14), meta.one + (path ? ' · ' + path : '')),
           h('h2', rec.title),
+          rec.kind === 'book' && M.authorNames(rec) ? h('p.drawer-by', M.authorNames(rec)) : null,
           M.siteOf(rec) ? h('p.site-row', M.siteOf(rec).name) : null)),
         phoneNow() ? webArt(rec) : null,
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
@@ -4809,7 +4887,12 @@ window.M = window.M || {};
 
   const route = () => { const [, path = '', id = null] = location.hash.split('/'); return { path: ROUTES[path] ? path : '', id }; };
 
-  const paintBar = () => document.querySelector('meta[name=theme-color]').setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#13151C' : '#F5F2EC');
+  // La franja del reloj toma el color de la ficha abierta; sin ficha, el del fondo
+  const paintBar = M.paintBar = () => {
+    const sheet = matchMedia('(max-width:700px)').matches && document.querySelector('#drawer .drawer');
+    document.querySelector('meta[name=theme-color]').setAttribute('content', (sheet && getComputedStyle(sheet).getPropertyValue('--top').trim())
+      || (document.documentElement.dataset.theme === 'dark' ? '#13151C' : '#F5F2EC'));
+  };
   function setTheme(theme) {
     applyTheme(theme);
     M.cloud?.touch();
@@ -4840,6 +4923,9 @@ window.M = window.M || {};
       h('button.bar-find', { type: 'button', 'aria-label': findLabel(path), onclick: () => find(route().path) }, icon('search', 22)),
       h('div.bar-tools', tool('search', 'Buscar (⌘K)', { onclick: () => M.palette() }),
         // En el teléfono los tres iconos y el «+» van arriba: no tapan ninguna tarjeta
+        path === 'libros' ? h('button.bar-tool.bar-lib.bar-lend', { type: 'button', 'aria-label': 'Libros prestados',
+          'aria-pressed': document.querySelector('#main .tools>.ic-lend')?.getAttribute('aria-pressed') || 'false',
+          onclick: e => { const real = document.querySelector('#main .tools>.ic-lend'); real?.click(); e.currentTarget.setAttribute('aria-pressed', real?.getAttribute('aria-pressed') || 'false'); scrollTo(0, 0); } }, icon('lend', 18)) : null,
         ...(inLibrary(path) ? [['stats', 'Estadísticas'], ['foda', 'Fortalezas']].map(([k, label]) =>
           h('button.bar-tool.bar-lib.bar-' + k, { type: 'button', 'aria-label': label, onclick: () => document.querySelector('#main .tools>.ic-' + k)?.click() }, icon(k === 'stats' ? 'chart' : k, 18))) : []),
         inLibrary(path) ? h('button.bar-tool.bar-add', { type: 'button', 'aria-label': 'Registrar',
@@ -4911,11 +4997,19 @@ window.M = window.M || {};
   function renderDrawer() {
     const { path, id } = route();
     const host = document.getElementById('drawer');
-    const scroll = host.querySelector('.drawer-body')?.scrollTop;
+    const scroll = host.querySelector('.drawer-body')?.scrollTop, whole = host.querySelector('.drawer')?.scrollTop, tinted = host.querySelector('.drawer')?.style.getPropertyValue('--top');
+    const same = host.dataset.id === id;
+    host.dataset.id = id || '';
     const el = id && M.drawer(id, closeDrawer), opening = el && !host.querySelector('.drawer');
     if (opening) el.classList.add('enter');
     host.replaceChildren(...(el ? [h('div.scrim', { onclick: closeDrawer }), el] : []));
-    if (el && scroll) el.querySelector('.drawer-body').scrollTop = scroll;
+    if (el && same) {
+      if (scroll) el.querySelector('.drawer-body').scrollTop = scroll;
+      if (tinted) el.style.setProperty('--top', tinted);
+      if (whole) el.scrollTop = whole;
+    }
+    if (el) { const web = M.portada?.(store.record(id)); if (web) M.lightDrawer(el, web); }
+    paintBar();
   }
 
   function render() {
