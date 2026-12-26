@@ -1499,6 +1499,35 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   #main .shelf:not(.covers):has(>h4)>.shelf-item>.badge{display:none}
   #main .shelf:not(.covers):has(>h4)>.shelf-item>.shelf-text{padding-bottom:14px}
 }
+/* Elegir un archivo */
+.file-pick{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:10px 14px;border:1.5px dashed var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font-weight:600;font-size:14px;overflow:hidden}
+.file-pick>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-pick>img{height:64px;max-width:96px;object-fit:contain;border-radius:6px}
+.file-pick>img:not([hidden])+svg{display:none}
+.file-pick>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.file-pick:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+/* Certificados: galería, y el documento a la vista en su ficha */
+.doc-art{display:block;flex:none;width:100%;padding:22px;border:0;background:#1f1c18;cursor:zoom-in;text-align:center}
+.doc-art>img{display:inline-block;max-width:100%;max-height:min(46vh,440px);vertical-align:top;border-radius:6px;box-shadow:0 18px 34px -12px rgb(0 0 0 / .65)}
+#main .shelf:not(.covers)>.shelf-item>.cover.lit.doc>img{max-width:calc(100% - 28px)}
+dialog.viewer{position:fixed;inset:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;background:#0f0e0c;color:#FBF6EC}
+dialog.viewer[open]{display:flex;flex-direction:column}
+.viewer>header{display:flex;align-items:center;gap:12px;flex:none;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.viewer>header>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
+.viewer>header :is(.icon-btn,.link){height:40px;min-width:40px;padding:0 14px;border-radius:999px;background:rgb(255 255 255 / .14);color:#FBF6EC;text-decoration:none;font-weight:600}
+.viewer>header .icon-btn{width:40px;padding:0}
+.viewer>img{flex:1;min-height:0;width:100%;object-fit:contain;padding:6px 10px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
+@media (max-width:700px){
+  :root:root .drawer>header>.doc-art{order:1;padding:0;background:none}
+  .doc-art>img{max-height:52vh;border-radius:10px}
+  .shelf>.shelf-item:has(>.cover.doc){flex-direction:column;align-items:stretch;gap:0;padding:0 0 12px;overflow:hidden;position:relative}
+  .shelf>.shelf-item>.cover.doc{position:relative;isolation:isolate;overflow:hidden;width:100%;height:auto;aspect-ratio:1200/760;border:0;border-radius:0;background:var(--top,#3a332b)}
+  .shelf>.shelf-item>.cover.doc::before{content:'';position:absolute;inset:-30px;z-index:-1;width:auto;height:auto;background:var(--wash) center/cover;filter:blur(26px) saturate(1.7) brightness(.72);opacity:.72}
+  .shelf>.shelf-item>.cover.doc::after{display:none}
+  .shelf>.shelf-item>.cover.doc>img{position:absolute;inset:14px;width:calc(100% - 28px);height:calc(100% - 28px);object-fit:contain;border-radius:4px;filter:drop-shadow(0 10px 16px rgb(0 0 0 / .45))}
+  .shelf>.shelf-item:has(>.cover.doc)>.shelf-text{padding:12px 14px 0}
+  .shelf:has(>h4)>.shelf-item:has(>.cover.doc)>.badge{display:none}
+}
 /* Libros prestados: el botón reparte la pestaña entre los que presté y los que me prestaron */
 .tools>.btn.ic[aria-pressed=true],.bar-tools>.bar-lib[aria-pressed=true]{background:var(--solid);color:var(--on-solid)}
 </style>
@@ -1864,7 +1893,42 @@ window.M = window.M || {};
       if (!TYPES.includes(file.type)) throw new M.StoreError('Solo se admiten PDF, PNG, JPG o WebP');
       if (file.size > MAX_FILE) throw new M.StoreError('El archivo supera 25 MB');
     },
+    /** Las fotos del teléfono (HEIC o muy grandes) pasan a JPG; lo demás queda como está. */
+    async ready(file) {
+      const name = file.name || 'foto', heic = /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(name);
+      if (!heic && !/^image\//.test(file.type)) return file;
+      if (TYPES.includes(file.type) && file.size < 1.5e6) return file;
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = url; });
+        const f = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .88));
+        return blob ? new File([blob], name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+      } catch (e) {
+        throw new M.StoreError(heic ? 'Este navegador no abre fotos HEIC. Súbela desde tu iPhone o guárdala como JPG.' : 'No se pudo abrir esa imagen');
+      } finally { URL.revokeObjectURL(url); }
+    },
+    /** La primera página de un PDF, como imagen. Si no se puede leer, null: el PDF se guarda igual. */
+    async pdfImage(file) {
+      try {
+        const base = new URL('pdf/', document.baseURI), pdf = await import(new URL('pdf.min.mjs', base).href);
+        pdf.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', base).href;
+        const task = pdf.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }), doc = await task.promise;
+        try {
+          const page = await doc.getPage(1), one = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: 1700 / Math.max(one.width, one.height) }), c = document.createElement('canvas');
+          c.width = Math.round(viewport.width); c.height = Math.round(viewport.height);
+          await page.render({ canvasContext: c.getContext('2d'), viewport, background: '#fff' }).promise;
+          const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .9));
+          return blob && new File([blob], file.name.replace(/\.pdf$/i, '') + '.jpg', { type: 'image/jpeg' });
+        } finally { task.destroy(); }
+      } catch (e) { console.warn('PDF sin vista previa', e); return null; }
+    },
     async put(file) {
+      file = await this.ready(file);
       this.check(file);
       const path = M.uid();
       mem.set(path, { blob: file, name: file.name });
@@ -2139,7 +2203,7 @@ window.M = window.M || {};
     for (const f of fields) {
       if (f.section) { el.append(h('h3.form-section', f.section)); continue; }
       const v = values[f.k] ?? f.def ?? '';
-      let input;
+      let input, picker = null;
       if (f.type === 'textarea') { input = h('textarea', { rows: f.rows || 3 }); input.value = v; }
       else if (f.type === 'select') {
         const opts = Array.isArray(f.options) ? f.options : Object.entries(f.options);
@@ -2151,6 +2215,15 @@ window.M = window.M || {};
         input = h('input', { type: 'checkbox', role: 'switch', class: 'switch', checked: !!v });
       } else if (f.type === 'file') {
         input = h('input', { type: 'file', accept: f.accept });
+        const text = h('span', values[f.store] ? 'Cambiar el archivo guardado' : f.pick || 'Elegir archivo'), pic = h('img', { alt: '', hidden: true });
+        input.addEventListener('change', () => {
+          const file = input.files[0];
+          text.textContent = file ? file.name : f.pick || 'Elegir archivo';
+          if (pic.src) URL.revokeObjectURL(pic.src);
+          pic.hidden = true;
+          if (file && !/pdf$/i.test(file.type)) { pic.onload = () => { pic.hidden = false; }; pic.src = URL.createObjectURL(file); }
+        });
+        picker = h('span.file-pick', pic, icon('plus', 18), text, input);
       } else input = h('input', { type: f.type || 'text', value: v, min: f.min, max: f.max, step: f.type === 'number' ? (f.step || 'any') : null, placeholder: f.placeholder, list: f.list ? 'dl-' + f.k : null });
       input.id = 'f-' + f.k;
       input.name = f.k;
@@ -2188,7 +2261,7 @@ window.M = window.M || {};
         extra = list;
       }
       const label = h(f.type === 'stars' || f.combo ? 'div.field' : 'label.field' + (f.wide || f.type === 'textarea' ? '.wide' : ''), f.type === 'stars' || f.combo ? {} : { for: input.id },
-        h('span', f.label, f.req && h('b', ' *')), input, extra,
+        h('span', f.label, f.req && h('b', ' *')), picker || input, extra,
         f.list && h('datalist', { id: 'dl-' + f.k }, f.list.map(x => h('option', { value: x }))),
         f.hint && h('small', f.hint));
       if (f.wide && (f.type === 'stars' || f.combo)) label.classList.add('wide');
@@ -2500,36 +2573,61 @@ window.M = window.M || {};
   }
 
   /** Alta y edición de cualquier registro. */
+  /** El nombre del certificado sale de su archivo; los que pone la cámara no dicen nada. */
+  function certName(file) {
+    const raw = file.name.replace(/\.[^.]+$/, '').replace(/[_\-.]+/g, ' ').replace(/\s*\(\d+\)\s*$/, '').replace(/\s+/g, ' ').trim();
+    const dull = !/[a-záéíóúñ]{3}/i.test(raw) || /^(img|image|imagen|foto|photo|pxl|dsc|scan|screenshot|captura|whatsapp|document|documento|file|archivo|fullsize|certificate|certificado)\b/i.test(raw) || !/\s/.test(raw) && /\d/.test(raw);
+    const base = dull ? 'Certificado' : (raw[0].toUpperCase() + raw.slice(1)).slice(0, 120), used = new Set(store.records('certification').map(c => c.title));
+    let name = base;
+    for (let n = 2; used.has(name); n++) name = base + ' ' + n;
+    return name;
+  }
+
   function editRecord(kind, id, preset = {}, done) {
     const spec = SPECS[kind];
     const rec = id ? store.record(id) : { ...preset };
     const table_ = KINDS[kind].table;
-    const specFields = () => [...spec.fields(rec), ...(['course', 'document', 'certification', 'research', 'case'].includes(kind)
+    const specFields = () => [...spec.fields(rec), ...(['document', 'research', 'case'].includes(kind)
       ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path', more: true }] : [])];
     const pathOf = tid => store.topicPath(tid).map(x => x.name).join(' › ');
     const values = { ...rec, contents: kind === 'course' && id ? lessonsOf(id).map(l => l.title).join('\n') : '', is_path: kind === 'course' && !!id && lessonsOf(id).length > 0, authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
     const fields = [
-      { k: 'title', label: kind === 'insight' ? 'Enseñanza en una frase' : kind === 'course' || kind === 'competency' || kind === 'route' || kind === 'author' || kind === 'case' ? 'Nombre' : 'Título', req: true, wide: true },
+      ...spec.fields(rec).filter(f => f.first),
+      ...(kind === 'certification' && !id ? [] : [{ k: 'title', label: kind === 'insight' ? 'Enseñanza en una frase' : kind === 'course' || kind === 'competency' || kind === 'route' || kind === 'author' || kind === 'case' ? 'Nombre' : 'Título', req: true, wide: true }]),
       ...(spec.authors ? [{ k: 'authors', label: 'Autores', hint: 'Separa varios con punto y coma', list: store.records('author').map(a => a.title) }] : []),
-      ...(kind === 'author' ? [] : [{ k: 'topic', label: 'Clasificación', wide: true, placeholder: 'Ej. Salud, o Salud › Sueño',
+      ...(kind === 'author' || kind === 'certification' ? [] : [{ k: 'topic', label: 'Clasificación', wide: true, placeholder: 'Ej. Salud, o Salud › Sueño',
         combo: topicOptions().map(o => o[1]), hint: 'Toca para ver la lista o escribe una nueva: se crea al guardar' }]),
-      ...specFields().filter(f => !f.more),
+      ...specFields().filter(f => !f.more && !f.first),
       ...specFields().filter(f => f.more)
     ];
     let shut, changed;
-    const movable = !!id && MOVABLE.includes(kind);
+    const movable = !!id && MOVABLE.includes(kind) && !(kind === 'certification' && rec.document_path);
     formModal((id ? 'Editar ' : 'Registrar ') + KINDS[kind].one.toLowerCase(), fields, values, async v => {
       const rid = id || uid();
+      if (kind === 'certification') {
+        if (!id && !v.document) throw new M.StoreError('Elige la foto o el PDF de tu certificado');
+        if (!id) v.title = certName(v.document);
+      }
       const detail = {};
       for (const f of specFields()) if (f.k && f.type !== 'file') detail[f.k] = v[f.k];
       spec.normalize?.(detail, rec);
-      let uploaded = null, replaced = null;
+      const uploaded = [], replaced = [];
       for (const f of specFields()) if (f.type === 'file' && v[f.k]) {
-        uploaded = await M.files.put(v[f.k]);
-        replaced = rec[f.store] || null;
-        detail[f.store] = uploaded;
+        const path = await M.files.put(v[f.k]);
+        uploaded.push(path);
+        if (rec[f.store]) replaced.push(rec[f.store]);
+        detail[f.store] = path;
+        if (kind !== 'certification') continue;
+        // El certificado es su propia portada: la foto misma o la primera página del PDF
+        if (rec.cover_path) replaced.push(rec.cover_path);
+        detail.cover_path = path;
+        if (v[f.k].type === 'application/pdf') {
+          const page = await M.files.pdfImage(v[f.k]);
+          detail.cover_path = page ? await M.files.put(page) : null;
+          if (detail.cover_path) uploaded.push(detail.cover_path);
+        }
       }
-      const topic = kind === 'author' ? { id: rec.topic_id ?? null, ops: [] } : topicFrom(v.topic);
+      const topic = kind === 'author' || kind === 'certification' ? { id: rec.topic_id ?? null, ops: [] } : topicFrom(v.topic);
       const node = {
         id: rid, kind, title: v.title, topic_id: topic.id, tags: rec.tags || [],
         disambiguator: spec.authors ? String(v.authors || '').split(';')[0].trim() : (spec.distinct ? detail[spec.distinct] || '' : '')
@@ -2539,8 +2637,8 @@ window.M = window.M || {};
       if (spec.authors) ops.push(...authorOps(rid, v.authors));
       spec.after?.(ops, { id: rid, rec, detail, isNew: !id });
       try { store.apply(ops); }
-      catch (e) { if (uploaded) await M.files.remove(uploaded); throw e; }
-      if (replaced) await M.files.remove(replaced);
+      catch (e) { for (const p of uploaded) await M.files.remove(p); throw e; }
+      for (const p of replaced) await M.files.remove(p);
       if (done) done(rid);
     }, movable ? { extra: (close, dirty) => { shut = close; changed = dirty; return []; } } : {});
     if (!movable) return;
@@ -2749,22 +2847,9 @@ window.M = window.M || {};
     const day = M.planDates?.().get(r.id)?.from || r.plan_from || r.started_on;
     return day ? fdate(day) + (r.plan_time ? ' · ' + r.plan_time : '') : '—';
   };
+  /** El avance de un curso solo existe si es una ruta: lo dan sus checks, nadie lo escribe. */
+  M.routeProgress = r => store.all('lessons').some(l => l.course_id === r.id) ? metrics.courseProgress(store.db, r) : 0;
   /** Los cursos de una ruta, con su check. */
-  /** El avance se sube desde la ficha. Con lecciones o ya completado, lo marcan ellas o el estado. */
-  function progressSteps(rec) {
-    const now = metrics.courseProgress(store.db, rec);
-    const bar = progress(now / 100);
-    if (rec.status === 'completado' || store.all('lessons').some(l => l.course_id === rec.id)) return bar;
-    const set = to => attempt(() => store.apply([upd('courses', {
-      id: rec.id, progress: to,
-      // Subirlo cuenta como haber avanzado, y un curso pendiente pasa a estar en curso
-      ...(to > now ? { progress_on: today() } : {}),
-      ...(to > now && rec.status === 'pendiente' ? { status: 'en_curso', started_on: rec.started_on || today() } : {})
-    })]));
-    const step = (label, to, name) => h('button.btn', { type: 'button', 'aria-label': name, disabled: to === now, onclick: () => set(to) }, label);
-    return h('div.steps', bar, h('div', step('−10%', Math.max(0, now - 10), 'Bajar el avance un 10%'), step('+10%', Math.min(100, now + 10), 'Subir el avance un 10%')));
-  }
-
   function courseParts(rec) {
         const lessons = lessonsOf(rec.id);
         if (!lessons.length) return null;
@@ -2835,26 +2920,24 @@ window.M = window.M || {};
     course: {
       distinct: 'institution',
       fields: rec => [
-        { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true },
+        { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true, hint: 'Al ponerlo en curso se anota solo el inicio' },
         { k: 'institution', label: 'Institución', list: [...new Set(store.records('course').map(c => c.institution).filter(Boolean))] },
         { k: 'platform', label: 'Plataforma o lugar', list: [...new Set(store.records('course').map(c => c.platform).filter(Boolean))] },
         { k: 'url', label: 'Página del curso', type: 'url', wide: true, placeholder: 'https://…' },
         { k: 'is_path', label: 'Es una ruta de aprendizaje (tiene varios cursos dentro)', type: 'switch', hint: 'Al apagarlo se quita su lista de cursos' },
         { k: 'contents', label: 'Cursos de la ruta', type: 'textarea', rows: 6, when: v => v.is_path, placeholder: 'Escribe uno por línea, o pega la lista completa', hint: 'Cada uno tendrá su check. Si quitas una línea, se quita ese curso' },
-        ...(store.all('lessons').some(l => l.course_id === rec.id) ? [] : [{ k: 'progress', label: 'Progreso %', type: 'number', min: 0, max: 100 }]),
         { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
-        reviewField,
-        { k: 'instructor', label: 'Instructor', more: true },
         { k: 'duration_hours', label: 'Duración (horas)', type: 'number', min: 0, more: true },
-        { k: 'started_on', label: 'Inicio', type: 'date', more: true },
-        { k: 'plan_time', label: 'Horario diario: hora', type: 'time', more: true },
-        { k: 'plan_minutes', label: 'Minutos al día', type: 'number', min: 1, max: 1440, more: true },
-        { k: 'plan_from', label: 'En horario desde', type: 'date', more: true },
-        { k: 'plan_to', label: 'Hasta', type: 'date', more: true },
-        { k: 'notes', label: 'Apuntes', type: 'textarea', rows: 5, more: true }
+        { ...reviewField, more: true },
+        { k: 'plan_from', label: 'En horario desde', type: 'date', more: true, hint: 'El día en que empieza a salir en tu Plan' },
+        { k: 'plan_time', label: 'Horario diario', type: 'time', more: true, hint: 'La hora a la que lo estudias cada día' }
       ],
       normalize(d, rec) {
         planReview(d, rec);
+        // Lo que ya no se pregunta se conserva; si cambia el día de empezar, el final se corre lo mismo
+        if (!('started_on' in d)) d.started_on = rec?.started_on || null;
+        if (rec?.plan_to && 'plan_from' in d && d.plan_from !== rec.plan_from) d.plan_to = d.plan_from && rec.plan_from
+          ? M.iso(new Date(M.parse(rec.plan_to).getTime() + Math.round((M.parse(d.plan_from) - M.parse(rec.plan_from)) / 864e5) * 864e5 + 432e5)) : null;
         if ('progress' in d) d.progress = d.progress || 0;
         if (d.status === 'en_curso' && !d.started_on) d.started_on = today();
         if (d.status === 'completado') { d.finished_on = d.finished_on || today(); d.progress = 100; }
@@ -2888,7 +2971,7 @@ window.M = window.M || {};
         { label: 'Finalizado', width: '115px', get: r => r.finished_on ? fdate(r.finished_on) : '—', sort: r => r.finished_on || '' },
         { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort }
       ],
-      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Instructor', rec.instructor], ['Progreso', progressSteps(rec)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Termina según cronograma', rec.plan_to && M.endCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url, rec)]]), prose('Apuntes', rec.notes), refresher(rec)],
+      summary: rec => [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Progreso', store.all('lessons').some(l => l.course_id === rec.id) && progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Termina según cronograma', rec.plan_to && M.endCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url, rec)]]), prose('Apuntes', rec.notes), refresher(rec)],
       work: rec => {
         const tests = store.all('assessments').filter(a => a.course_id === rec.id);
         const openTest = () => formModal('Añadir evaluación', [
@@ -2904,17 +2987,12 @@ window.M = window.M || {};
 
     certification: {
       distinct: 'issuer',
-      fields: () => [
-        { k: 'issuer', label: 'Institución emisora' },
-        { k: 'status', label: 'Estado', type: 'select', options: E.certStatus, req: true, def: 'obtenida' },
-        { k: 'issued_on', label: 'Fecha de obtención', type: 'date' },
-        { k: 'expires_on', label: 'Vencimiento', type: 'date' },
-        reviewField,
-        { k: 'credential_code', label: 'Código de credencial' },
-        { k: 'verify_url', label: 'Enlace de verificación', type: 'url' },
-        { k: 'document', label: 'Documento acreditativo', type: 'file', accept: 'application/pdf,image/*', store: 'document_path', wide: true }
+      fields: rec => [
+        { k: 'document', label: 'Tu certificado', type: 'file', accept: 'image/*,application/pdf', pick: 'Elegir foto o PDF', store: 'document_path', wide: true, first: true },
+        { k: 'issued_on', label: 'Fecha', type: 'date', wide: true, first: true, def: rec?.id ? null : today() }
       ],
-      normalize: planReview,
+      // Solo se piden el certificado y la fecha; lo demás que ya estuviera guardado se conserva
+      normalize(d, rec) { if (!rec?.id) d.status = d.status || 'obtenida'; else if (d.issued_on && rec.status === 'en_proceso') d.status = 'obtenida'; },
       filter: ['status', E.certStatus],
       columns: () => [
         { label: 'Certificación', get: r => h('b', r.title), sort: r => r.title },
@@ -2926,7 +3004,7 @@ window.M = window.M || {};
       ],
       summary: rec => {
         const s = metrics.certState(store.db, rec, today());
-        return [facts([['Emisor', rec.issuer], ['Estado', badge(s.label, s.tone)], ['Obtenida', rec.issued_on && fdate(rec.issued_on)], ['Vence', s.expires && fdate(s.expires)], ['Código', rec.credential_code], ['Verificación', extLink(rec.verify_url, rec)], ['Documento', fileLink(rec.document_path, 'Descargar')]]), refresher(rec)];
+        return [facts([['Emisor', rec.issuer], ['Estado', (s.expires || rec.status !== 'obtenida') && badge(s.label, s.tone)], ['Fecha', rec.issued_on && fdate(rec.issued_on)], ['Vence', s.expires && fdate(s.expires)], ['Código', rec.credential_code], ['Verificación', extLink(rec.verify_url, rec)], ['Documento', fileLink(rec.document_path, 'Descargar')]]), rec.review_every ? refresher(rec) : null];
       },
       work: rec => {
         const list = store.all('renewals').filter(r => r.certification_id === rec.id).sort((a, b) => b.issued_on.localeCompare(a.issued_on));
@@ -3128,6 +3206,7 @@ window.M = window.M || {};
 
   const state = {}; // filtros por módulo mientras la página está abierta
   const coverCache = new Map();
+  M.fileUrl = (path, blob) => coverCache.get(path) || coverCache.set(path, URL.createObjectURL(blob)).get(path);
 
   /** La tarjeta o la cartelera se tiñen con los colores de la propia imagen, desenfocada detrás. */
   /** Color dominante de una portada, oscurecido para que el texto claro se lea. Si su sitio no deja leerla, null. */
@@ -3171,7 +3250,7 @@ window.M = window.M || {};
     const sheet = img.closest('.drawer');
     if (sheet) return lightDrawer(sheet, img.src);
     // Biblioteca en la computadora: el fondo de cada libro sale de su portada
-    const box = matchMedia('(min-width:701px)').matches && img.closest('.shelf:not(.covers) .cover');
+    const box = img.closest(matchMedia('(min-width:701px)').matches ? '.shelf:not(.covers) .cover' : '.shelf .cover.doc');
     if (box) {
       box.classList.add('lit');
       box.style.setProperty('--wash', 'url("' + img.src + '")');
@@ -3185,7 +3264,7 @@ window.M = window.M || {};
   }
 
   function cover(rec) {
-    const box = h('span.cover.' + M.ui.tone(rec.topic_id), icon(KINDS[rec.kind].icon, 26), h('span.cover-title', rec.title));
+    const box = h('span.cover.' + M.ui.tone(rec.topic_id) + (rec.kind === 'certification' && rec.cover_path ? '.doc' : ''), icon(KINDS[rec.kind].icon, 26), h('span.cover-title', rec.title));
     if (!rec.cover_path && (rec.cover_url || rec.isbn)) {
       // Primero tu enlace; si falla, la portada de Google Books por ISBN. Sin portada, Google responde un relleno de 128 × 170
       const img = h('img', { alt: rec.title, referrerpolicy: 'no-referrer' });
@@ -3556,7 +3635,7 @@ window.M = window.M || {};
   /** Fuera las columnas que no tienen nada en ningún registro. */
   const filled = (cols, rows) => cols.filter(c => rows.some(r => (c.get(r) ?? '—') !== '—'));
   const progressCell = r => {
-    const p = r.kind === 'course' ? metrics.courseProgress(store.db, r) : r.kind === 'document' ? r.progress || 0 : 0;
+    const p = r.kind === 'course' ? M.routeProgress(r) : r.kind === 'document' ? r.progress || 0 : 0;
     return p || (r.kind === 'course' && r.status === 'en_curso') ? progress(p / 100) : '—';
   };
 
@@ -3566,6 +3645,7 @@ window.M = window.M || {};
   function shelfLine(r) {
     const real = r.plan_time && r.status !== 'completado' && r.study_status !== 'aprendido' ? M.planDates().get(r.id) : null;
     const done = stateOf(r) === 'hecho' && (r.finished_on || r.obtained_on);
+    if (r.kind === 'certification' && r.issued_on) return fdate(r.issued_on) + (byWho(r) ? ' · ' + byWho(r) : '');
     if (done) return 'Terminado ' + fdate(done) + (byWho(r) ? ' · ' + byWho(r) : '');
     return real ? short(real.from) + ' → ' + short(real.to) : byWho(r) || KINDS[r.kind].one;
   }
@@ -3800,21 +3880,37 @@ window.M = window.M || {};
       head?.classList.remove('webbed'); head?.querySelector('.web-glow')?.remove(); e.target.remove();
     } }) : null;
   };
+  /** El certificado se ve al abrir su ficha; al tocarlo, a pantalla completa. */
+  const isDoc = rec => rec.kind === 'certification' && !!rec.cover_path;
+  function docArt(rec) {
+    const img = h('img', { alt: 'Certificado: ' + rec.title });
+    const box = h('button.doc-art', { type: 'button', 'aria-label': 'Ver el certificado en grande', onclick: () => {
+      const dlg = h('dialog.viewer', { 'aria-label': rec.title, onclick: e => { if (e.target === dlg) shut(); } },
+        h('header', iconBtn('x', 'Cerrar', () => shut()), h('b', rec.title), M.fileLink(rec.document_path || rec.cover_path, 'Descargar')), h('img', { src: img.src, alt: img.alt }));
+      const shut = () => { dlg.close(); dlg.remove(); };
+      dlg.addEventListener('cancel', () => dlg.remove());
+      document.body.append(dlg);
+      dlg.showModal();
+    } }, img);
+    img.addEventListener('load', () => { const el = box.closest('.drawer'); if (el) M.lightDrawer(el, img.src); });
+    M.files.get(rec.cover_path).then(f => { if (f) img.src = M.fileUrl(rec.cover_path, f.blob); else box.remove(); }).catch(() => box.remove());
+    return box;
+  }
   function drawer(id, close) {
     const rec = store.record(id);
     if (!rec) return null;
     const spec = SPECS[rec.kind], meta = KINDS[rec.kind];
     const path = store.topicPath(rec.topic_id).map(t => t.name).join(' › ');
     return h('aside.drawer.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + M.ui.tone(rec.topic_id), { 'aria-label': meta.one + ': ' + rec.title },
-      phoneNow() ? null : webArt(rec),
-      h('header' + (phoneNow() && M.portada?.(rec) ? '.webbed' : ''),
+      phoneNow() ? null : isDoc(rec) ? docArt(rec) : webArt(rec),
+      h('header' + (phoneNow() && (isDoc(rec) || M.portada?.(rec)) ? '.webbed' : ''),
         M.portada?.(rec) ? h('img.web-glow', { src: M.portada(rec), alt: '', 'aria-hidden': 'true', referrerpolicy: 'no-referrer' }) : null,
-        h('div.drawer-id', rec.kind === 'book' || rec.cover_path ? cover(rec) : M.siteOf(rec) ? h('span.drawer-logo', M.siteIcon(rec)) : h('span.drawer-logo.type', icon(meta.icon, 32)), h('div',
+        h('div.drawer-id', rec.kind === 'book' || (rec.cover_path && !isDoc(rec)) ? cover(rec) : M.siteOf(rec) ? h('span.drawer-logo', M.siteIcon(rec)) : h('span.drawer-logo.type', icon(meta.icon, 32)), h('div',
           h('small', icon(meta.icon, 14), meta.one + (path ? ' · ' + path : '')),
           h('h2', rec.title),
           rec.kind === 'book' && M.authorNames(rec) ? h('p.drawer-by', M.authorNames(rec)) : null,
           M.siteOf(rec) ? h('p.site-row', M.siteOf(rec).name) : null)),
-        phoneNow() ? webArt(rec) : null,
+        !phoneNow() ? null : isDoc(rec) ? docArt(rec) : webArt(rec),
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
           iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), iconBtn('x', 'Cerrar', close))),
       stateSwitch(rec),
@@ -3974,7 +4070,7 @@ window.M = window.M || {};
       ...store.records('book').filter(b => b.status === 'leyendo').map(b => ({ ...item(b, null, '—', true), text: [M.daysOf(b) && M.daysOf(b).n !== item(b, null, '—', true).idle && 'Llevas ' + M.span(M.daysOf(b).n), b.total_pages && plural(b.total_pages, 'página', 'páginas')].filter(Boolean).join(' · ') || null })),
       ...store.records('course').filter(c => c.status === 'en_curso').map(c => {
         const left = db.lessons.filter(l => l.course_id === c.id && !l.done_on).length;
-        return item(c, metrics.courseProgress(db, c) / 100, left ? plural(left, 'lección', 'lecciones') : '—', true);
+        return item(c, db.lessons.some(l => l.course_id === c.id) ? metrics.courseProgress(db, c) / 100 : null, left ? plural(left, 'lección', 'lecciones') : '—', true);
       }),
       ...store.records('case').filter(c => c.study_status === 'aprendiendo').map(c => ({ ...item(c, null, '—', true), text: M.E.caseSubject[c.subject] + ' · ' + M.E.caseOutcome[c.outcome] })),
       ...store.records('document').map(d => ({ d, state: M.docState(d, t) }))
@@ -5273,13 +5369,16 @@ window.M = window.M || {};
     const [row] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=data,version')).json();
     const db = M.validateAll(row.data.db);
     db.demo = !!row.data.db.demo;
-    for (const path of files.referenced(db)) {
+    // Varios a la vez: una galería de certificados no debe alargar la entrada
+    const missing = [...files.referenced(db)];
+    const bring = async () => { for (let path; (path = missing.pop());) {
       if (await files.get(path)) continue;
       try {
         const blob = await (await authed('/storage/v1/object/authenticated/mentis/' + s.uid + '/' + encodeURIComponent(path))).blob();
         await files.set(path, { blob, name: row.data.names?.[path] || path });
       } catch (e) { if (!e.status) throw e; }
-    }
+    } };
+    await Promise.all(Array.from({ length: 6 }, bring));
     if ((read().changes || 0) !== changes) return; // se editó mientras llegaba: lo verá la próxima vuelta
     state.applying = true;
     try {
