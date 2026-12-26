@@ -3612,148 +3612,334 @@ window.M = window.M || {};
   const { btn, attempt, formModal, toast } = M.ui;
 
   const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const NTH = '(?:primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|sext[oa]|septim[oa]|octav[oa]|noven[oa]|decim[oa](?: (?:primer|segund|tercer|cuart|quint|sext)[oa]?)?|undecim[oa]|duodecim[oa]|\\d{1,2}(?:er|ro|do|to|mo|vo|no)?\\.?|[ivx]{1,5})';
-  const PERIOD = '(?:cuatrimestre|semestre|trimestre|bimestre|periodo|nivel|ciclo|ano|bloque|term)';
+  const NTH = '(?:primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|sext[oa]|se[pt]+im[oa]|octav[oa]|noven[oa]|decim[oa] ?(?:primer|segund|tercer|cuart|quint|sext)?[oa]?|undecim[oa]|duodecim[oa]|\\d{1,2}(?:er|ro|do|to|mo|vo|no)?\\.?|[ivx]{1,5})';
+  const PERIOD = '(?:cuatrimestre|semestre|trimestre|bimestre|periodo(?: cuatrimestral| semestral| trimestral| academico)?|nivel|bloque|term)';
   const MONTH = '(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|jul(?:io)?|ago(?:sto)?|sep(?:tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)';
-  const TERM = new RegExp('\\b(?:' + NTH + ' ' + PERIOD + '|' + PERIOD + ':? ?(?:no?\\.? ?)?(?:\\d{4} ?- ?\\d{1,2}|\\d{1,2}|[ivx]{1,5})\\b|' + MONTH + '\\.? ?[-–/a] ?' + MONTH + '\\.?(?: de)? ?\\d{4}|(?:19|20)\\d{2} ?- ?[1-4]\\b)(?: (?:19|20)\\d{2}(?: ?- ?\\d{1,2})?)?', 'gi');
-  const CODE = /^[A-ZÑ]{2,5}[-.]?\d{2,5}[A-Z]?$/;
-  const DEGREE = /\b(licenciatura|licenciad[oa]|ingenieria|maestria|master|magister|mba|doctorado|especialidad|especializacion|tecnico (?:superior|universitario|en)|tecnicatura|tecnologo|diplomado|arquitectura|doctor en)\b/i;
-  const LEVEL = t => /^\W*(?:tecnic|tecnolog)|tecnico superior|tecnicatura/i.test(t) ? 'tecnico' : /maestr|master|magister|mba/i.test(t) ? 'maestria' : /doctorado/i.test(t) ? 'doctorado' : /especiali/i.test(t) ? 'especialidad' : /tecnic|tecnolog/i.test(t) && !/licenc|ingenier/i.test(t) ? 'tecnico' : /diplomado/i.test(t) ? 'diplomado' : /licenc|ingenier|arquitect|doctor en/i.test(t) ? 'licenciatura' : null;
-  const SCHOOL = /\b(universidad|instituto tecn(?:olog)?ico|instituto superior|politecnic[oa]|university|escuela superior)\b/i;
+  const TERM = new RegExp('(?:^|[^a-z0-9])(' + NTH + ' ' + PERIOD + '(?![a-z])|' + PERIOD + '(?: numero)? ?:? ?(?:no?\\.? ?)?(?:\\d{4} ?- ?\\d{1,2}|\\d{1,2}|[ivx]{1,5})(?![a-z0-9])|' + MONTH + '\\.? ?[-–/a] ?' + MONTH + '\\.?(?: de)? ?\\d{4}|(?:19|20)\\d{2} ?- ?[1-4](?!\\d))(?: (?:19|20)\\d{2}(?: ?- ?\\d{1,2})?)?', 'i');
+  const YEAR = new RegExp('^' + NTH + ' ano$', 'i');
+  const CODE = /^(?:[A-ZÑ]{1,3}-)?[A-ZÑ]{2,6}-?[\dO][\dXO]{1,4}(?:-?[A-Z]{1,2}|-\d)?\.?$/;
+  const LOOSE = /^(?:(?=.*\d)(?=.*[A-ZÑ])[A-ZÑ\d-]{4,9}\|?|OPT[A-Z]*)$/; // solo vale dentro de la columna de códigos
+  const DEGREE = /\b(licenciatura|licenciad[oa]|ingenieria|maestria|master|magister|mba|doctorado|especialidad|especializacion|tecnico (?:superior|universitario|en)|tecnicatura|tecnologo|diplomado|arquitectura|medicina|enfermeria|doctor en)\b/i;
+  const LEVEL = t => /^\W*(?:tecnic|tecnolog)|tecnico superior|tecnicatura/i.test(t) ? 'tecnico' : /maestr|master|magister|mba/i.test(t) ? 'maestria' : /doctorado/i.test(t) ? 'doctorado' : /especiali/i.test(t) ? 'especialidad' : /tecnic|tecnolog/i.test(t) && !/licenc|ingenier/i.test(t) ? 'tecnico' : /diplomado/i.test(t) ? 'diplomado' : t ? 'licenciatura' : null;
+  const SCHOOL = /\b(universidad|instituto tecn(?:olog)?ico|instituto superior|instituto especializado|politecnic[oa]|university|escuela superior)\b/i;
+  // Hay pensum que no dicen de quién son: se reconocen por su web, sus siglas o por la forma de sus códigos
+  const SCHOOLS = [[/itla\.edu|\bITLA\b|OAI-001/, 'Instituto Tecnológico de Las Américas (ITLA)'], [/intec\.edu|\bINTEC\b|\bAHO10[12]\b/, 'Instituto Tecnológico de Santo Domingo (INTEC)'], [/unapec\.edu|\bUNAPEC\b|\bUnapec\b/, 'Universidad APEC (UNAPEC)'],
+    [/isfodosu|\bCGO-100\b/i, 'Instituto Superior de Formación Docente Salomé Ureña (ISFODOSU)'], [/uapa\.edu|\bUAPA\b|mediante el decreto 230 del 12 de octubre/, 'Universidad Abierta para Adultos (UAPA)'], [/unicaribe|UNICARIBE/, 'Universidad del Caribe (UNICARIBE)'],
+    [/uafam|\bUAFAM\b|\bCBA-100\b/, 'Universidad Agroforestal Fernando Arturo de Meriño (UAFAM)'], [/ucsd|\bUCSD\b/, 'Universidad Católica Santo Domingo (UCSD)'], [/ufhec|UFHEC/, 'Universidad Federico Henríquez y Carvajal (UFHEC)'], [/\bESP-1100\b[^]*\bIDI-?11\d\d\b/, 'Universidad Federico Henríquez y Carvajal (UFHEC)'], [/C[oó]digo de la Carrera \d{7}/, 'Universidad Católica Santo Domingo (UCSD)'], [/unnatec/i, 'Universidad Nacional Tecnológica (UNNATEC)'],
+    [/unphu/i, 'Universidad Nacional Pedro Henríquez Ureña (UNPHU)'], [/uteco/i, 'Universidad Tecnológica del Cibao Oriental (UTECO)'], [/pucmm/i, 'Pontificia Universidad Católica Madre y Maestra (PUCMM)'], [/unibe\.edu|\bUNIBE\b/, 'Universidad Iberoamericana (UNIBE)'], [/utesa/i, 'Universidad Tecnológica de Santiago (UTESA)'],
+    [/\bUASD\b|uasd\.edu/, 'Universidad Autónoma de Santo Domingo (UASD)'], [/ucateci/i, 'Universidad Católica del Cibao (UCATECI)'], [/\bUCNE\b|ucne\.edu/, 'Universidad Católica Nordestana (UCNE)'], [/unicda/i, 'Universidad Domínico Americano (UNICDA)'], [/\bUCE\b|uce\.edu/, 'Universidad Central del Este (UCE)'], [/udoym|\bO ?& ?M\b/i, 'Universidad Dominicana O&M']];
   // En los nombres gritados en mayúsculas se bajan, dejando romanos y siglas cortas
-  const SMALL = /^(de|del|la|las|los|el|y|e|en|a|para|al|con|por|o|u)$/i;
-  const calmCase = s => /[a-záéíóúñ]/.test(s) ? s : s.toLowerCase().split(' ').map((w, i) => /^[ivx]+$/.test(w) ? w.toUpperCase() : i && SMALL.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  const SMALL = /^(de|del|la|las|los|el|y|e|en|a|para|al|con|por|o|u|su|sus)$/i;
+  const ROMAN = /^\(?[ivx]+[).,:]*$/i;
+  const calmCase = s => /[a-záéíóúñ]{3}/.test(s) ? s : s.toLowerCase().split(' ').map((w, i) => ROMAN.test(w) && w !== 'y' ? w.toUpperCase() : i && SMALL.test(w) ? w : w.replace(/[a-záéíóúñü]/, c => c.toUpperCase())).join(' ');
+  const isWord = t => /[a-záéíóúñ]/i.test(t);
+  const isNumber = t => /^\d{1,4}(?:[.,]\d{1,2})?(?:\*|hrs?\.?)?$/i.test(t);
+  const value = t => /h/i.test(t) ? 0 : Number(t.replace('*', '').replace(',', '.')); // «3hr» son horas, no créditos
+  const GRADE = /^(?:[A-D][+-]?|F|R|I|P|AP|EX|EXO|CONV?|NP|W|--)$/;
+  const passed = g => { const n = isNumber(g) ? value(g) : null; return n != null ? n >= 70 || n > 0 && n <= 4 && /[.,]/.test(g) && n >= 2 : /^(?:[A-C][+-]?|P|AP|EXO?|CONV?)$/.test(g); };
+  const mid = w => (w.x + w.x2) / 2;
+  const tidyTerm = t => { t = t.trim().replace(/\s+/g, ' ').replace(/ n[úu]mero ?:? ?/i, ' ').replace(/ (?:cuatrimestral|semestral|trimestral|acad[ée]mico)$/i, ''); return t.toLowerCase().replace(/^./, c => c.toUpperCase()).replace(/\b[ivx]+\b/gi, x => x.toUpperCase()); };
 
-  /** Junta las palabras de cada hoja en filas, por la altura a la que están. */
-  function rowsOf(page) {
+  /** Las palabras de una hoja, puestas en renglones y con los códigos partidos ya unidos. */
+  function linesOf(page) {
     const words = [];
     for (const it of page.items) {
       if (!it.str.trim()) continue;
-      // Un trozo puede traer varias palabras: cada una toma su parte del ancho
-      const unit = it.w / Math.max(1, it.str.length);
-      for (const m of it.str.matchAll(/\S+/g)) words.push({ t: m[0], x: it.x + m.index * unit, x2: it.x + (m.index + m[0].length) * unit, y: it.y, s: it.s || 10 });
+      const unit = it.w / Math.max(1, it.str.length); // cada palabra toma su parte del ancho del trozo
+      for (const m of it.str.replace(/[‐‑‒−]/g, '-').matchAll(/\S+/g)) words.push({ t: m[0], x: it.x + m.index * unit, x2: it.x + (m.index + m[0].length) * unit, y: it.y, s: it.s || 8 });
     }
     words.sort((a, b) => a.y - b.y || a.x - b.x);
-    const rows = [];
+    const lines = [];
     for (const w of words) {
-      const last = rows.at(-1);
-      if (last && Math.abs(last.y - w.y) <= 3.2) last.words.push(w); else rows.push({ y: w.y, words: [w] });
+      const l = lines.findLast(l => w.y - l.y < 12 && Math.abs(l.y - w.y) <= Math.min(2.4, w.s * .3));
+      if (l) l.words.push(w); else lines.push({ y: w.y, words: [w] });
     }
-    for (const r of rows) {
-      r.words.sort((a, b) => a.x - b.x);
-      // «MAT 101» escrito en dos partes es un solo código
-      for (let i = 0; i < r.words.length - 1; i++) {
-        const a = r.words[i], b = r.words[i + 1];
-        if (/^[A-ZÑ]{3,4}-?$/.test(a.t) && /^\d{3,4}[A-Z]?$/.test(b.t) && b.x - a.x2 < 7 && (i === 0 || a.x - r.words[i - 1].x2 > 7)) r.words.splice(i, 2, { ...a, t: a.t.replace('-', '') + '-' + b.t, x2: b.x2 });
+    for (const l of lines) {
+      l.words.sort((a, b) => a.x - b.x);
+      for (let i = 0; i < l.words.length - 1; i++) {
+        const a = l.words[i], b = l.words[i + 1], gap = b.x - a.x2;
+        // Trozos pegados de una misma palabra, y «MAT 101» o «MAT -101», que es un solo código
+        const glue = gap < Math.max(.6, a.s * .13), code = gap < (/^-/.test(b.t) ? 14 : 9) && (/^[A-ZÑ]{2,6}-?$/.test(a.t) && /^-?\d[\dX]{2,3}[A-Z]?\.?$/.test(b.t) && (/-$/.test(a.t) || /^-/.test(b.t) || a.t.length > 2 && /^\d{3,4}[A-Z]?$/.test(b.t) && i === 0));
+        if (glue && !(CODE.test(a.t) && isWord(b.t) && b.t.length > 2)) { l.words.splice(i, 2, { ...a, t: a.t + b.t, x2: b.x2 }); i = Math.max(-1, i - 2); }
+        else if (/^[A-ZÑ]{2,6}-\d{1,2}$/.test(a.t) && /^\d{2}$/.test(b.t) && gap < 6) { l.words.splice(i, 2, { ...a, t: a.t + b.t, x2: b.x2 }); i = Math.max(-1, i - 2); }
+        else if (code) { l.words.splice(i, 2, { ...a, t: a.t.replace(/-$/, '') + '-' + b.t.replace(/^-/, ''), x2: b.x2 }); i = Math.max(-1, i - 2); }
       }
-      r.text = r.words.map(w => w.t).join(' ');
     }
-    return rows;
+    // «SIS-» arriba y «100» debajo, en la misma casilla
+    lines.forEach((l, i) => l.words.forEach(w => {
+      if (!/^[A-ZÑ]{2,6}-$/.test(w.t)) return;
+      for (const n of lines.slice(i + 1, i + 4)) {
+        const d = n.y - l.y < w.s * 1.9 && n.words.find(z => /^\d{2,4}[A-Z]?$/.test(z.t) && Math.abs(z.x - w.x) < 16);
+        if (d) { w.t += d.t; n.words.splice(n.words.indexOf(d), 1); return; }
+      }
+    }));
+    return lines.filter(l => l.words.length).map(l => ({ ...l, text: l.words.map(w => w.t).join(' ') }));
   }
-
-  const isWord = t => /[a-záéíóúñ]/i.test(t);
-  const GRADE = /^(?:[A-D][+-]?|F|R|I|P|AP|EX|EXO|CONV?|NP|W|--)$/;
-  const isNumber = t => /^\d{1,3}(?:[.,]\d{1,2})?$/.test(t);
-  const value = t => Number(t.replace(',', '.'));
-
-  /** Qué dice cada columna, según su encabezado. */
-  function headOf(row) {
-    const cols = [];
-    for (const w of row.words) {
-      const t = plain(w.t).toLowerCase().replace(/[^a-z]/g, ''), mid = (w.x + w.x2) / 2;
-      if (/^(cr|crs|cred|creds|credito|creditos|uc)$/.test(t)) cols.push({ is: 'credits', x: mid });
-      else if (/^(nota|notas|calificacion|calif|letra|literal|final)$/.test(t)) cols.push({ is: 'grade', x: mid });
-      else if (/^(ht|hp|hi|hs|teoricas?|practicas?|horas?|puntos|pts|pre|prereq|prerequisitos?|prerrequisitos?|requisitos?|correq|correquisitos?)$/.test(t)) cols.push({ is: 'other', x: mid });
-    }
-    const t = plain(row.text).toLowerCase();
-    return cols.some(c => c.is !== 'other') && /asignatura|materia|codigo|clave|curso|descripcion|nombre/.test(t) ? cols : null;
+  /** Agrupa posiciones cercanas en columnas. */
+  function columnsOf(list, at, gap) {
+    const out = [];
+    for (const w of [...list].sort((a, b) => at(a) - at(b))) { const c = out.at(-1); if (c && at(w) - c.to <= gap) { c.to = at(w); c.all.push(w); } else out.push({ from: at(w), to: at(w), all: [w] }); }
+    return out;
   }
-
-  const passed = g => { const n = isNumber(g) ? value(g) : null; return n != null ? n >= 70 || n > 0 && n <= 4 && /[.,]/.test(g) && n >= 2 : /^(?:[A-C][+-]?|P|AP|EXO?|CONV?)$/.test(g); };
+  /** Los trozos de un renglón separados por un hueco: cada uno es una casilla. */
+  function cellsOf(words, gap = 9) {
+    const out = [];
+    for (const w of words) { const c = out.at(-1); if (c && w.x - c.x2 < gap) { c.words.push(w); c.x2 = w.x2; } else out.push({ x: w.x, x2: w.x2, words: [w] }); }
+    for (const c of out) c.text = c.words.map(w => w.t).join(' ');
+    return out;
+  }
 
   /** De las hojas del PDF a la carrera y sus materias. Devuelve null si no reconoce materias. */
   function readDegree(pages) {
-    const subjects = [], out = { title: '', institution: '', level: null, total_credits: null };
-    let head = null, terms = [], titleSize = 0, schoolSize = 0, open = [];
-    pages.forEach(page => {
-      open = [];
-      for (const row of rowsOf(page)) {
-        const flat = plain(row.text), codes = row.words.map((w, i) => CODE.test(w.t) ? i : -1).filter(i => i >= 0);
-        const total = flat.match(/total(?: general)?(?: de)? cred(?:itos|\.)?(?: del? (?:la )?(?:carrera|programa|plan|pensum))?[^0-9]{0,6}(\d{2,3})\b/i);
-        if (total) out.total_credits = Math.max(out.total_credits || 0, Number(total[1]));
-        const found = headOf(row);
-        if (found) { head = found; open = []; continue; }
-        // Una materia empieza en un código seguido de su nombre; un código suelto es un prerrequisito
-        const starts = codes.filter(i => row.words[i + 1] && isWord(row.words[i + 1].t) && !CODE.test(row.words[i + 1].t) && !(GRADE.test(row.words[i + 1].t) && !row.words[i + 2]) && row.words[i + 1].t.length + (row.words[i + 2]?.t.length || 0) > 2 && (i === 0 || starts0(row, i)));
-        if (!starts.length) {
-          const seen = [...flat.matchAll(TERM)];
-          if (seen.length && flat.length < 160 && !total) {
-            let at = 0;
-            terms = seen.map(m => { const before = flat.slice(0, m.index).split(' ').length - 1; at = Math.min(before, row.words.length - 1); return { x: row.words[at].x, name: tidyTerm(row.text.slice(m.index, m.index + m[0].length)) }; });
-            open = [];
-            continue;
-          }
-          if (!subjects.length) {
-            const size = Math.max(...row.words.map(w => w.s));
-            const label = row.text.replace(/^(?:carrera|programa|plan de estudios?|pensum|t[ií]tulo)(?: (?:de|del|acad[eé]mico))?\s*:\s*/i, '').trim();
-            if (SCHOOL.test(flat) && size > schoolSize && row.text.length < 90) { out.institution = calmCase(row.text.replace(/\s*[|·].*$/, '').trim()); schoolSize = size; }
-            else if (DEGREE.test(flat) && size > titleSize && label.length < 110) { out.title = calmCase(label.replace(/^(?:pensum|plan de estudios?)(?: de(?: la)?)?\s+/i, '')); titleSize = size; }
-          }
-          // El nombre de una materia que sigue en el renglón de abajo
-          const first = row.words[0], owner = open.find(o => Math.abs(o.x - first.x) < 5 && row.y - o.y < 15);
-          if (owner && row.words.every(w => isWord(w.t) && !CODE.test(w.t)) && !/total|promedio|indice|credit/i.test(flat) && row.text.length < 60) { owner.s.title = calmCase(owner.raw += ' ' + row.text); owner.y = row.y; }
-          continue;
-        }
-        open = [];
-        starts.forEach((i, n) => {
-          const part = row.words.slice(i, starts[n + 1] ?? row.words.length), code = part[0];
-          let k = 1;
-          const name = [];
-          for (; k < part.length; k++) {
-            const w = part[k], gap = w.x - part[k - 1].x2, apart = gap > 9;
-            if (CODE.test(w.t)) break;
-            if (name.length && GRADE.test(w.t) && apart) break;
-            if (!isWord(w.t) && /\d/.test(w.t) && (apart || !part.slice(k + 1).some(z => isNumber(z.t)))) { if (!(gap < 5 && name.length && part.slice(k + 1).some(z => isNumber(z.t) || GRADE.test(z.t)))) break; }
-            name.push(w);
-          }
-          const rest = part.slice(k).filter(w => !CODE.test(w.t));
-          const s = { code: code.t, title: calmCase(name.map(w => w.t).join(' ').replace(/[\s.…_-]+$/, '')), credits: null, grade: null, term: '' };
-          const near = w => head && [...head].sort((a, b) => Math.abs(a.x - (w.x + w.x2) / 2) - Math.abs(b.x - (w.x + w.x2) / 2))[0];
-          const numbers = rest.filter(w => isNumber(w.t)), letters = rest.filter(w => GRADE.test(w.t));
-          for (const w of [...numbers, ...letters]) {
-            const c = near(w), d = c ? Math.abs(c.x - (w.x + w.x2) / 2) : 99;
-            if (!c || d > 40) continue;
-            if (c.is === 'credits' && isNumber(w.t) && value(w.t) <= 30 && s.credits == null) s.credits = value(w.t);
-            if (c.is === 'grade' && (!s.grade || GRADE.test(w.t))) s.grade = w.t;
-          }
-          if (s.credits == null && !(head && head.some(c => c.is === 'credits') && !numbers.length)) { const c = numbers.filter(w => value(w.t) <= 20 && w.t !== s.grade).at(head ? 0 : -1); if (c) s.credits = value(c.t); }
-          if (!s.grade && letters.length && !head?.some(c => c.is === 'grade')) s.grade = letters[0].t;
-          if (s.grade === '--') s.grade = null;
-          if (terms.length) {
-            const t = terms.length === 1 ? terms[0] : terms[Math.min(terms.length - 1, Math.floor(code.x / page.width * terms.length))];
-            s.term = t.name;
-          }
-          if (s.title.length > 2) { subjects.push(s); if (name[0]) open.push({ s, x: name[0].x, y: row.y, raw: name.map(w => w.t).join(' ') }); }
-        });
+    const out = { title: '', institution: '', level: null, total_credits: null }, raw = [], blocks = [];
+    let now = { year: '', term: '' }, creditX = null, gradeX = [], serial = 0, block = null, after = false; const ends = [];
+    const everything = [];
+    for (const page of pages) {
+      const lines = linesOf(page);
+      everything.push(lines);
+      for (const l of lines) {
+        const t = plain(l.text).match(/total(?: general)?(?: de)? cred(?:itos|\.)?(?: del? (?:la )?(?:carrera|programa|plan|pensum))?[^0-9]{0,8}(\d{2,3})\b|\btotal(?: general)?:? (\d{3}) creditos/i);
+        if (t && Number(t[1] || t[2]) >= 20 && !after) { out.total_credits = Math.max(out.total_credits || 0, Number(t[1] || t[2])); l.end = Number(t[1] || t[2]); }
       }
-    });
-    if (subjects.length < 3) return null;
-    // Repetida en el récord: cuenta la vez que se aprobó
-    const best = new Map(), graded = subjects.some(s => s.grade), last = subjects.at(-1).term;
-    for (const s of subjects) {
-      s.status = s.grade ? (passed(s.grade) ? 'aprobada' : 'pendiente') : graded && s.term === last && subjects.some(x => x.term !== last) ? 'cursando' : 'pendiente';
-      const old = best.get(s.code);
-      if (!old || old.status !== 'aprobada') best.set(s.code, old ? { ...s, term: s.term || old.term } : s);
+      // 1. Dónde empieza cada tabla: columnas de códigos seguidos de un nombre
+      const codes = lines.flatMap(l => l.words.map((w, i) => ({ w, l, next: l.words[i + 1] })).filter(c => CODE.test(c.w.t)));
+      const tables = columnsOf(codes, c => c.w.x, 5).filter(c => {
+        const named = c.all.filter(a => a.next && isWord(a.next.t) && !CODE.test(a.next.t) && a.next.t.length > 1 && a.next.x - a.w.x2 < 90).length;
+        return named >= 1 && named >= c.all.length * .4;
+      }).reduce((list, c) => { const p = list.at(-1); if (p && c.from - p.from < 40) { p.to = c.to; p.all.push(...c.all); } else list.push(c); return list; }, []);
+      const biggest = Math.max(0, ...tables.map(t => t.all.length));
+      const cols = tables.filter(t => t.all.length >= Math.min(3, biggest));
+      if (!cols.length) { for (const l of lines) heading(l.words, l); continue; }
+      cols.forEach((col, n) => {
+        // Dos tablas van una al lado de la otra solo si comparten altura; si no, van una debajo de otra
+        const span = c => [Math.min(...c.all.map(a => a.w.y)), Math.max(...c.all.map(a => a.w.y))], [y0, y1] = span(col), beside = c => c !== col && span(c)[0] < y1 - 4 && span(c)[1] > y0 + 4;
+        const under = Math.min(Infinity, ...cols.filter(c => c !== col && !beside(c) && span(c)[0] >= y1 - 4).map(c => Math.max(y1 + 6, span(c)[0] - 26))), over = Math.max(-1, ...cols.filter(c => c !== col && !beside(c) && span(c)[0] < y1 - 4).map(c => Math.max(span(c)[1] + 6, y0 - 26)));
+        const covers = (c, y) => beside(c) && y > span(c)[0] - 26 && y < span(c)[1] + 40;
+        const left = y => cols.slice(0, n).some(c => covers(c, y)) ? col.from - 4 : -1, right = y => { const c = cols.slice(n + 1).find(c => covers(c, y)); return c ? c.from - 4 : Infinity; };
+        const codeEnd = Math.min(...col.all.map(a => a.w.x)) + 8;
+        const rows = lines.filter(l => l.y >= over && l.y < under).map(l => ({ y: l.y, end: l.end, words: l.words.filter(w => mid(w) >= left(l.y) && w.x < right(l.y)) })).filter(l => l.words.length);
+        const isStart = w => col.all.some(a => a.w === w) || w.x >= col.from - 4 && w.x <= col.to + 4 && LOOSE.test(w.t);
+        // 2. Qué es cada renglón
+        for (const r of rows) {
+          r.text = r.words.map(w => w.t).join(' '); r.flat = plain(r.text);
+          r.code = r.words.find(isStart) || null;
+          if (r.code) continue;
+          const head = r.words.filter(w => /^(asignaturas?|materias?|clave|codigo|cr|crs|creditos?|cred|ht|hp|hi|th|calificacion|nota|letra)$/.test(plain(w.t).toLowerCase().replace(/[^a-z]/g, '')));
+          r.kind = head.length >= 2 || head.length && head.length === r.words.length ? 'head' : '';
+          if (/\b(?:sub-?\s?)?total(?:es)?\b|\basig\./i.test(r.flat) && r.text.length < 90) r.kind = 'total';
+          if (!r.kind && r.words.length > 2 && r.words.every(w => isNumber(w.t)) && !lines.some(l => l.y === r.y && l.words.some(isStart))) r.kind = 'total';
+          const h = heading(r.words, r, true);
+          if (h) { r.kind = r.kind || 'term'; r.set = h; }
+          else if (!r.kind && /^(?:asignaturas |materias |listado |lista |cursos |oferta |bloques? )?(?:de )?(?:asignaturas |materias )?(?:electivas|optativas)\b/i.test(r.flat) && !r.words.some(w => isNumber(w.t)) && r.words.length < 10) { r.kind = 'term'; r.set = { term: 'Optativas' }; }
+        }
+        // Las columnas pueden moverse de una tabla a otra de la misma hoja: cada tabla se mide por su cuenta
+        const pieces = [];
+        for (const r of rows) { const p = pieces.at(-1); if (!p || r.kind && p.some(z => z.code)) pieces.push([r]); else p.push(r); }
+        for (const piece of pieces) if (piece.some(r => r.code)) table(piece, col, cols[0], codeEnd); else for (const r of piece) if (r.kind === 'head') headOf(r, col);
+        // 7. Se recorre de arriba abajo
+        const close = () => { block = null; };
+        for (const r of rows) {
+          if (r.end) ends.push({ n: raw.length, sum: raw.reduce((a, x) => a + (x.credits || 0), 0), of: r.end });
+          if (r.set) { now = r.set.year != null ? { year: r.set.year, term: '' } : { ...now, term: r.set.term }; close(); }
+          if (r.kind === 'total' && block) { r.words.forEach(w => { if (isNumber(w.t)) block.sums.push(value(w.t)); }); const c = r.credit || creditX && r.words.find(w => isNumber(w.t) && Math.abs(mid(w) - creditX.x - col.from) <= 11); if (c && block.total == null && value(c.t) >= 5 && value(c.t) <= 45) { block.total = value(c.t); if (!r.set) block.done = true; } }
+          if (!r.code) continue;
+          if (!block || block.done) { block = { id: ++serial, year: now.year, term: now.term, total: null, sums: [] }; blocks.push(block); }
+          const mine = rows.filter(z => z.of === r), name = mine.flatMap(z => z.name).map(w => w.t).join(' ').replace(/^[\s.…_–-]+|[\s…_–-]+$/g, '').replace(/\s+/g, ' ');
+          const c = mine.map(z => z.credit).find(Boolean);
+          const s = { page, y: r.y, x: col.from, code: r.code.t.replace(/\.$/, ''), title: calmCase(name), credits: c && value(c.t) <= 20 ? value(c.t) : null, grade: null, block };
+          for (const w of r.words) if (gradeX.length && w.x > codeEnd && (GRADE.test(w.t) || isNumber(w.t)) && w !== c && gradeX.some(x => Math.abs(x - mid(w)) <= 40) && (!s.grade || GRADE.test(w.t)) && w.x >= r.limit - 2) s.grade = w.t;
+          if (s.grade === '--') s.grade = null;
+          if (s.title.replace(/[^a-záéíóúñ]/gi, '').length > 1 && !(s.credits == null && /^ciclo\b/i.test(s.title))) raw.push(s);
+        }
+      });
     }
-    // Los períodos, en el orden en que los trae el PDF
-    const order = [...new Set(subjects.map(s => s.term))];
-    out.subjects = [...best.values()].sort((a, b) => order.indexOf(a.term) - order.indexOf(b.term));
+    /** Lo que dice el encabezado: dónde van los créditos y las notas. */
+    function headOf(r, col) {
+      const word = w => plain(w.t).toLowerCase().replace(/[^a-z]/g, ''), before = w => word(r.words[r.words.indexOf(w) - 1] || { t: '' });
+      const cr = r.words.find(w => /^(cr|crs|cred|creds)$/.test(word(w)) && !/^(min|req)$/.test(before(w))) || (!r.words.some(w => word(w) === 'ct' || word(w) === 'horas') && r.words.find(w => /^(creditos?|uc)$/.test(word(w)) && !/^(min|req|co)$/.test(before(w))));
+      const ct = r.words.find(w => word(w) === 'ct'), cp = r.words.find(w => word(w) === 'cp');
+      if (!cr && ct && cp && !r.words.some(w => /^cr/.test(word(w)))) creditX = { x: mid(ct) - col.from, plus: mid(cp) - col.from, exact: true }; // teóricos y prácticos por separado
+      else if (cr && !(creditX?.exact && !/^cr/.test(word(cr)))) creditX = { x: mid(cr) - col.from, exact: /^(cr|crs)$/.test(word(cr)) };
+      const g = r.words.filter(w => /^(nota|notas|calificacion|calif|letra|literal|final)$/.test(word(w)));
+      if (g.length) gradeX = g.map(mid);
+    }
+    /** Una tabla: a cada materia, su nombre entero y sus créditos. */
+    function table(rows, col, first, codeEnd) {
+        // 3. Las columnas de números y cuál es la de créditos
+      const anchors = rows.filter(r => r.code), body = rows.filter(r => !r.kind);
+      const digits = body.flatMap(r => r.words.filter(w => isNumber(w.t) && w.x > codeEnd));
+      const numeric = columnsOf(digits, mid, 4.5).filter(c => c.all.length >= Math.max(1, anchors.length * (anchors.length > 6 ? .3 : .45))).map(c => ({ x: c.all.reduce((a, w) => a + mid(w), 0) / c.all.length, left: Math.min(...c.all.map(w => w.x)) }));
+      for (const r of rows) if (r.kind === 'head' || r.kind === 'term' && r.words.length > 3) headOf(r, col);
+      const near = (list, x, d) => [...list].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)).filter(c => Math.abs(c.x - x) <= d)[0];
+      const credit = creditX && near(numeric, creditX.x + col.from, 22) || creditX && creditX.exact != null && !numeric.length && { x: creditX.x + col.from, left: creditX.x + col.from - 5 } || numeric[0] || null;
+      // 4. Hasta dónde llega el nombre: antes de los números y de cualquier columna de texto que se repite
+      let limit = Math.min(Infinity, ...numeric.map(c => c.left - 1.5));
+      const second = anchors.flatMap(r => cellsOf(r.words.filter(w => w.x > r.code.x2 - 1), 7).slice(1).filter(c => isWord(c.text) && !CODE.test(c.words[0].t) && c.x < limit));
+      const times = {};
+      for (const c of second) times[plain(c.text).toLowerCase()] = (times[plain(c.text).toLowerCase()] || 0) + 1;
+      const same = second.filter(c => times[plain(c.text).toLowerCase()] >= 3 && c.text.length > 1);
+      if (same.length >= anchors.length * .25) limit = Math.min(limit, Math.min(...same.map(c => c.x)) - 1.5);
+      const nameWord = (r, w) => w.x < limit && (!r.code || w !== r.code) && w.x > codeEnd && !CODE.test(w.t.replace(/[,/].*$/, ''));
+      const named = r => r.words.filter(w => nameWord(r, w)), at = (r, x, d) => r.words.find((w, i) => isNumber(w.t) && Math.abs(mid(w) - x) <= d && !/^horas?$/i.test(r.words[i + 1]?.t || ''));
+      const creditOf = r => {
+        const a = credit && at(r, credit.x, 7), b = creditX?.plus && at(r, creditX.plus + col.from, 9);
+        return b ? { ...b, t: String((a ? value(a.t) : 0) + value(b.t)) } : a;
+      };
+      const nameX = (() => { const xs = anchors.map(r => named(r)[0]?.x).filter(x => x != null).sort((a, b) => a - b); return xs[xs.length >> 1]; })();
+      // 5. Una materia sin código, con su nombre y sus créditos en el mismo renglón
+      rows.forEach((r, i) => {
+        if (r.code || r.kind || !creditOf(r) || !named(r).some(w => isWord(w.t)) || Math.abs(named(r)[0].x - nameX) > 5) return;
+        const up = rows.slice(0, i).findLast(z => z.code || z.kind), down = rows.slice(i + 1).find(z => z.code || z.kind);
+        if ((!up?.code || creditOf(up)) && (!down?.code || creditOf(down))) r.code = { t: '', x: nameX - 1, x2: nameX - 1, none: true };
+      });
+      // 6. Cada renglón suelto va con la materia que le toca: el hueco más grande separa una de otra
+      const list = rows.filter(r => r.code), centred = list.some(r => !r.code.none && !named(r).some(w => isWord(w.t)));
+      rows.forEach(r => { if (r.code) r.of = r; });
+      const free = (a, b) => rows.slice(a, b).filter(r => named(r).some(w => isWord(w.t) || /\d/.test(w.t)));
+      list.forEach((r, k) => {
+        const i = rows.indexOf(r), next = list[k + 1], j = next ? rows.indexOf(next) : rows.length, stop = rows.findIndex((z, q) => q > i && q < j && z.kind), size = r.words[0].s;
+        const take = (z, who) => { z.of = who; };
+        if (k === 0 || rows.slice(rows.indexOf(list[k - 1]) + 1, i).some(z => z.kind)) { // por encima de la primera de la tabla
+          let y = r.y;
+          for (let q = i - 1; q >= 0 && !rows[q].kind && !rows[q].of; q--) { if (y - rows[q].y > size * 1.45 || !centred) break; if (named(rows[q]).length) take(rows[q], r); y = rows[q].y; }
+        }
+        if (stop >= 0 || !next) {
+          let y = r.y;
+          for (const z of free(i + 1, stop >= 0 ? stop : j)) { if (z.y - y > size * 1.6 || z.of) break; take(z, r); y = z.y; }
+          return;
+        }
+        const mine = free(i + 1, j);
+        if (!mine.length) { r.split = (r.y + next.y) / 2; return; }
+        const ys = [r.y, ...mine.map(z => z.y), next.y], gaps = ys.slice(1).map((y, q) => y - ys[q]);
+        // Un renglón que acaba en «de», «y»… o el siguiente que empieza en minúscula son el mismo nombre
+        const texts = [r, ...mine, next].map(z => named(z).map(w => w.t).join(' ')), tied = gaps.map((g, q) => texts[q] && texts[q + 1] && (/(?:^|\s)(?:de|del|la|las|los|el|y|e|en|a|al|para|con|por|o)$/i.test(texts[q]) || /^[a-záéíóúñ(]/.test(texts[q + 1]) && !/^\(?[ivx]+\)?$/.test(texts[q + 1])));
+        const open = gaps.map((g, q) => q).filter(q => !tied[q]), pick = open.length ? open : gaps.map((g, q) => q), big = Math.max(...pick.map(q => gaps[q]));
+        let cut = pick.findLast(q => gaps[q] === big);
+        if (big - Math.min(...gaps) < .9) { const want = centred ? (named(r).length && !named(next).length ? 0 : gaps.length >> 1) : gaps.length - 1; cut = [...pick].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0]; }
+        mine.forEach((z, q) => take(z, q < cut ? r : next));
+        r.split = (ys[cut] + ys[cut + 1]) / 2;
+      });
+      // Un número en renglón propio es el crédito de la materia que no lo tiene, o el total del período
+      rows.forEach(r => {
+        if (r.of || r.kind || !creditOf(r) || named(r).some(w => isWord(w.t))) return;
+        const own = list.find((a, k) => { const all = rows.filter(z => z.of === a), top = k && list[k - 1].split || Math.min(...all.map(z => z.y)) - 3, end = a.split || Math.max(...all.map(z => z.y)) + 2; return r.y > top && r.y < end; });
+        if (own && !rows.some(z => z.of === own && creditOf(z))) r.of = own; else r.kind = 'total';
+      });
+      for (const r of rows) { r.credit = creditOf(r); r.name = named(r); r.limit = limit; }
+    }
+    /** ¿Este renglón anuncia un período? */
+    function heading(words, line, quiet) {
+      let found = null;
+      for (const c of cellsOf(words, 14)) {
+        const f = plain(c.text).replace(/\s+/g, ' ').trim();
+        if (YEAR.test(f)) { found = { year: tidyTerm(c.text) }; continue; }
+        const m = f.length < 90 && f.match(TERM);
+        if (m && f.length <= m[0].length + 28 && !/total|credit|aprob|hasta|despues|\bdel?\b.{0,12}$/i.test(f.replace(m[0], ''))) found = { ...(found || {}), term: tidyTerm(c.text.replace(/\s+/g, ' ').slice(m.index + m[0].indexOf(m[1]), m.index + m[0].length)) };
+      }
+      if (found && found.term && found.year != null) delete found.year;
+      if (found && !quiet) now = found.year != null ? { year: found.year, term: '' } : { ...now, term: found.term };
+      return found;
+    }
+    if (raw.length < 3) return null;
+    // Tras el total de la carrera vienen listas de optativas, o el pensum de otra carrera
+    const stop = ends.find((e, i) => e.n > 5 && e.of >= 40 && e.sum >= e.of * .85 && !ends.slice(i + 1).some(z => z.of >= e.of) && !raw.slice(e.n).some(s => s.block.term && s.block.term !== 'Optativas' && !raw.slice(0, e.n).some(z => z.block.term === s.block.term)));
+    if (stop && raw.length > stop.n) raw.length = stop.n;
+    if (raw.filter(s => /\d|[a-z] /i.test(s.block.term) && s.block.term !== 'Optativas').length < raw.length * .5) sideLabels(raw);
+    return finish(out, raw, blocks, everything);
+  }
+
+  /** Hay pensum con el número del período escrito al lado de la tabla, centrado en sus materias. */
+  function sideLabels(raw) {
+    const groups = new Map();
+    for (const s of raw) { const k = s.page; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+    let last = 0;
+    for (const [page, all] of groups) {
+      const rows = [...all].sort((a, b) => a.y - b.y), first = Math.min(...rows.map(s => s.x)), words = page.items.filter(i => i.x < first - 6 && i.str.trim());
+      const labels = words.map(i => { const m = i.str.trim().match(/^(\d{1,2})\s*(?:er|ro|do|to|mo|vo|no)?\.?$/); return m && { n: Number(m[1]), y: i.y, s: i.s }; }).filter(l => l && l.n >= 1 && l.n <= 16 && l.y > rows[0].y - 10 && l.y < rows.at(-1).y + 14).sort((a, b) => a.y - b.y);
+      if (!labels.length || labels.length > rows.length || labels.some((l, i) => i && l.n !== labels[i - 1].n + 1) || labels[0].n !== last + 1) continue;
+      // El reparto de renglones que deja cada número en el centro de los suyos
+      const n = rows.length, k = labels.length, cost = Array.from({ length: k + 1 }, () => Array(n + 1).fill(Infinity)), from = cost.map(c => [...c]);
+      cost[0][0] = 0;
+      for (let g = 1; g <= k; g++) for (let j = g; j <= n; j++) for (let i = g - 1; i < j; i++) {
+        const c = cost[g - 1][i] + ((rows[i].y + rows[j - 1].y) / 2 - labels[g - 1].y + 3) ** 2;
+        if (c < cost[g][j]) { cost[g][j] = c; from[g][j] = i; }
+      }
+      for (let g = k, j = n; g; g--) { const i = from[g][j], block = { side: true, term: 'Cuatrimestre ' + labels[g - 1].n, year: '', total: null, sums: [] }; for (let q = i; q < j; q++) rows[q].block = block; j = i; }
+      last = labels.at(-1).n;
+    }
+    // Lo que queda fuera de esa cuenta son listas de electivas, u otra carrera impresa detrás
+    const inside = raw.filter(s => s.block.side);
+    if (inside.length >= 15) raw.splice(0, raw.length, ...inside);
+  }
+
+  /** Pone nombre a los períodos, quita lo repetido y comprueba las sumas. */
+  function finish(out, raw, blocks, pages) {
+    blocks = [...new Set(raw.map(s => s.block))];
+    const some = raw.filter(s => s.block.term || s.block.year).length >= raw.length * .5, again = new Set();
+    const seen = {};
+    for (const b of blocks) if (b.term && b.year) { if (seen[b.term] != null && seen[b.term] !== b.year) again.add(b.term); seen[b.term] ??= b.year; }
+    blocks.forEach((b, i) => { b.name = !some ? (blocks.length > 1 ? 'Período ' + (i + 1) : '') : b.term ? (again.has(b.term) ? b.year + ' · ' + b.term.toLowerCase() : b.term) : b.year || ''; });
+    let list = raw.map(s => ({ code: s.code, title: s.title, credits: s.credits, grade: s.grade, term: s.block.name, block: s.block }));
+    // Las descripciones del final repiten códigos sin créditos ni período
+    if (list.some(s => s.credits != null)) list = list.filter(s => s.credits != null || s.term || !some);
+    const graded = list.some(s => s.grade), last = list.at(-1).term;
+    const best = new Map();
+    list.forEach((s, i) => {
+      s.status = s.grade ? (passed(s.grade) ? 'aprobada' : 'pendiente') : graded && s.term === last && list.some(x => x.term !== last) ? 'cursando' : 'pendiente';
+      const key = s.code ? s.code + (graded ? '' : '|' + norm(s.title) + '|' + s.term) : (/electiv|optativ/i.test(s.title) ? s.term + i : '') + '|' + norm(s.title), old = best.get(key);
+      if (!old || graded && old.status !== 'aprobada') best.set(key, old ? { ...s, term: s.term || old.term } : s);
+      else s.twice = true;
+    });
+    list = [...best.values()];
+    // Las optativas que el plan ya cuenta con su hueco no se suman otra vez
+    const add = l => l.reduce((n, s) => n + (s.credits || 0), 0), main = list.filter(s => s.term !== 'Optativas');
+    if (main.length < list.length && main.length > 5) list = main;
+    // Cada período se compara con el total que trae escrito
+    let checked = 0, wrong = 0;
+    for (const b of new Set(list.map(s => s.block))) {
+      const own = list.filter(s => s.block === b);
+      if (b.total == null) continue;
+      if (add(own) === b.total || b.sums.includes(add(own))) checked++;
+      else { wrong++; const none = own.filter(s => s.credits == null); if (none.length === 1 && b.total > add(own) && b.total - add(own) <= 12) { none[0].credits = b.total - add(own); wrong--; checked++; } }
+    }
+    if (out.total_credits < add(list) * .6) out.total_credits = null; // no era el total de la carrera
+    const total = add(list), blank = list.filter(s => s.credits == null);
+    if (blank.length === 1 && out.total_credits > total && out.total_credits - total <= 12) blank[0].credits = out.total_credits - total;
+    const order = [...new Set(raw.map(s => s.block.name))];
+    out.stated = out.total_credits; out.checked = checked; out.wrong = wrong;
+    out.subjects = list.sort((a, b) => order.indexOf(a.term) - order.indexOf(b.term)).map(({ block, twice, ...s }) => s);
+    // Si las materias cuadran período por período, manda su suma: el total escrito estaba mal
+    const open = list.some(s => !s.credits); // electivas o pasantías sin créditos escritos: ahí el total del PDF sabe más
+    if (add(list) && (!out.total_credits || add(list) > out.total_credits || checked && !wrong && !open)) out.total_credits = add(list);
+    Object.assign(out, nameOf(pages));
     out.level = LEVEL(plain(out.title));
     return out;
   }
-  // Un código al final de la fila de otra materia es su prerrequisito: el que abre columna deja un hueco y va seguido de un nombre pegado
-  const starts0 = (row, i) => row.words[i].x - row.words[i - 1].x2 > 7 && row.words[i + 1].x - row.words[i].x2 < 90;
-  const tidyTerm = t => { t = t.trim().replace(/\s+/g, ' '); return t.toLowerCase().replace(/^./, c => c.toUpperCase()).replace(/\b[ivx]+\b/g, x => x.toUpperCase()); };
+
+  /** La carrera y la universidad: lo más grande que lo parezca, antes de la primera materia. */
+  function nameOf(pages) {
+    let title = '', institution = '', size = 0, school = 0, done = false;
+    const whole = pages.map(ls => ls.map(l => l.text).join('\n')).join('\n');
+    pages.slice(0, 6).some(lines => {
+      const end = lines.findIndex(l => CODE.test(l.words[0].t) && l.words.length > 1), top = end < 0 ? lines : lines.filter((l, i) => i < end || Math.max(...l.words.map(w => w.s)) >= 15);
+      top.forEach((l, i) => {
+        const flat = plain(l.text), s = Math.max(...l.words.map(w => w.s));
+        if (SCHOOL.test(flat) && s > school && l.text.length < 90) { institution = calmCase(l.text.replace(/\s*[|·].*$/, '').trim()); school = s; }
+        else if (DEGREE.test(flat) && l.text.length < 110 && !/[•▪]/.test(l.text) && !/facultad|escuela de|[.;]$|egresad|profesional en|programa de estudios|\besta\b|carrera (?:de|prepara)/i.test(flat)) {
+          let t = l.text;
+          // Un título largo sigue en los renglones de debajo, con la misma letra
+          for (let k = i + 1, y = l.y; k < top.length && k < i + 4; k++) { const n = top[k], z = Math.max(...n.words.map(w => w.s)); if (Math.abs(z - s) > .6 && !(/(?: (?:en|de|y)|superior)$/i.test(t) && z >= s * .8) || n.y - y > Math.max(z, s) * 1.9 || n.words.length > 9 || /pensum|pénsum|código|indice|índice|modalidad|versi|vigente|aprobad|mediante|:/i.test(n.text) || TERM.test(plain(n.text))) break; t += ' ' + n.text; y = n.y; }
+          t = t.replace(/\s+/g, ' '); t = t.slice(plain(t).search(DEGREE)).replace(/\s*\(?[A-Za-z]{0,9}\.?\s*\d+ ?- ?\d*\)?$/, '').replace(/\s+normativa\b.*$/i, '').replace(/^(?:carrera|programa|plan de estudios?|p[eé]nsum|t[ií]tulo)(?: (?:de estudios?|de|del|acad[eé]mico|obtenido))*\s*:?\s+/i, '').replace(/^\d+[.\d]*\s+/, '').replace(/\s*\([A-Za-z]{2,5}-?\)?$/, '').trim();
+          if (done) return;
+          if ((s > size + .4 || Math.abs(s - size) <= .4 && !title.includes(' ')) && t.length > 5) { title = calmCase(t); size = s; }
+        }
+      });
+      done = title.split(' ').length > 2 && !/ (?:en|de|del|y)$/i.test(title);
+      return end >= 0 && title;
+    });
+    if (!institution || !/ /.test(institution)) institution = SCHOOLS.find(x => x[0].test(whole))?.[1] || institution;
+    return { title, institution };
+  }
 
   /** Lo leído fuera (con Claude) llega como texto: solo se aceptan los datos esperados. */
   function fromText(text) {
@@ -3780,13 +3966,15 @@ window.M = window.M || {};
   function merge(id, read) {
     const had = subjectsOf(id), ops = [], used = new Set();
     let position = (had.at(-1)?.position ?? -1) + 1;
+    // Un pensum manda en nombres y créditos; un récord de notas los trae abreviados y solo completa
+    const plan = !read.subjects.some(s => s.grade);
     const key = s => norm(s.code || '').replace(/[^a-z0-9]/g, '');
     for (const s of read.subjects) {
       const old = had.find(x => !used.has(x.id) && (key(s) && key(x) ? key(s) === key(x) : norm(x.title) === norm(s.title)));
       if (!old) { ops.push(add('subjects', { ...s, degree_id: id, position: position++ })); continue; }
       used.add(old.id);
       const rank = { pendiente: 0, cursando: 1, aprobada: 2 };
-      ops.push(upd('subjects', { id: old.id, code: old.code || s.code, credits: s.credits ?? old.credits, grade: s.grade && rank[s.status] >= rank[old.status] ? s.grade : old.grade,
+      ops.push(upd('subjects', { id: old.id, code: old.code || s.code, title: plan ? s.title : old.title, credits: s.credits ?? old.credits, grade: s.grade && rank[s.status] >= rank[old.status] ? s.grade : old.grade,
         status: rank[s.status] > rank[old.status] ? s.status : old.status, term: old.term || s.term }));
     }
     return ops;
@@ -3795,11 +3983,9 @@ window.M = window.M || {};
   /** Resumen de lo leído, para revisarlo antes de guardar. */
   function preview(read) {
     const terms = [...new Set(read.subjects.map(s => s.term))], credits = sum(read.subjects), ok = read.subjects.filter(s => s.status === 'aprobada').length;
-    const short = read.total_credits && credits && credits !== read.total_credits;
-    const strange = read.subjects.filter(s => s.credits == null).length;
+    const short = credits && read.total_credits > credits;
     return h('div.read-box', h('p', h('b', M.plural(read.subjects.length, 'materia', 'materias')), credits ? ' · ' + M.num(credits, 1) + ' créditos' : '', ok ? ' · ' + M.plural(ok, 'aprobada', 'aprobadas') : ''),
-      short ? h('p.read-warn', 'El PDF dice ' + read.total_credits + ' créditos en total y la suma da ' + M.num(credits, 1) + '. Revisa si falta alguna materia.')
-        : strange ? h('p.read-warn', M.plural(strange, 'materia no trae', 'materias no traen') + ' créditos. Revísalas abajo.') : null,
+      short ? h('p', 'La carrera suma ' + read.total_credits + ' créditos: el resto son electivas o prácticas que el PDF no detalla.') : null,
       h('div.read-list', terms.map(t => [h('h4', t || 'Sin período'), h('ul', read.subjects.filter(s => s.term === t).map(s => h('li', h('span', s.title), h('small', [s.code, s.credits != null ? s.credits + ' cr' : null, s.grade].filter(Boolean).join(' · ')))))])));
   }
 
@@ -4144,7 +4330,7 @@ window.M = window.M || {};
       'Estrategia': 'estrateg,strateg,oceano azul,leyes del poder,competitiv',
       'Emprendimiento': 'emprend,entrepreneur,startup,negocios,business model,modelo de negocio',
       'Finanzas personales': 'dinero,rico,riqueza,millonari,ahorro,cuadrante del flujo',
-      'Finanzas e inversión': 'finanza,finance,financial,inversi,invest,contabilidad,accounting,presupuesto,valoracion,economi',
+      'Finanzas e inversión': 'finanza,finance,financial,inversi,invest(?!ig),contabilidad,accounting,presupuesto,valoracion,economi',
       'Operaciones y calidad': 'operaciones,operations,logistica,calidad,quality,lean$,six sigma,procesos,supply',
       'Personas': 'recursos humanos,talento,human resources,seleccion de personal'
     }],
@@ -4179,6 +4365,38 @@ window.M = window.M || {};
     const byTitle = find(r.title);
     return byTitle.length ? byTitle : find(store.topicPath(r.topic_id).map(t => t.name).join(' '));
   }
+
+  /* Materias de la universidad: las del ciclo general no cuentan para ninguna habilidad… */
+  const GENERIC = new RegExp('\\b(?:' + ['ingles', 'frances', 'espanol', 'castellan', 'lengua espanola', 'lectura', 'redaccion', 'textos', 'comprension lectora', 'expresion oral', 'pre ?.? ?calculo', 'calculo (?:i|ii|iii|iv|integral|diferencial|vectorial)\\b', 'algebra', 'geometria', 'trigonometria', 'ecuaciones', '(?:razonamiento|analisis) (?:logico )?matematico', 'matematicas?', 'ciencia,? tecnologia',
+    'orientacion', 'propedeutico', 'historia (?:universal|dominicana|social)', 'geografia', '(?:bio)?etica', 'filosofia', 'educacion (?:fisica|constitucional|a distancia)', 'constitucion', 'deportes?', 'arte', 'artisticas', 'cultura', 'sociologia', 'medio ?ambient', 'ambiental', 'desarrollo sostenible', 'ser humano', 'quehacer', 'teologia', 'fisica', 'relacion(?:es)? .*internacional', 'quimica(?: basica| general| organica)?(?: [ivx]+)?$', 'biologia(?: basica| general)?(?: [ivx]+)?$',
+    'psicologia general', 'introduccion a la psicologia', 'metodologia', 'metodo del trabajo', 'electiv', 'optativ', 'seminario de grado', 'consejeria', 'pasantia', 'ofimatica', 'informatica (?:basica|general)'].join('|') + ')');
+  /* …y las de la carrera se reconocen también por el vocabulario de los pensum */
+  const SUBJECT_WORDS = {
+    'Análisis de datos': 'probabilidad,regresion,econometria,hoja de calculo,investigacion de mercado',
+    'Ciencia de datos': 'ciencia de los datos,ciencias de datos,analitica predictiva,analitica prescriptiva,mineria de datos,modelos analiticos,experimentos,reconocimiento de patrones,series de tiempo',
+    'Visualización': 'sistemas de representacion,representacion de datos',
+    'Ingeniería de datos': 'bases de datos,big data,preparacion de datos,ingenieria de datos,procesamiento electronico de datos',
+    'Programación': 'algoritmo,estructuras? de datos,desarrollo de aplicaciones,aplicaciones (?:web|movil|mobil),compilador,requisitos,tecnologia de objetos,analisis y diseno de sistema,sistemas de informacion',
+    'Inteligencia artificial': 'procesamiento de imagenes,vision (?:artificial|por comput),aprendizaje profundo,redes neuronales,lenguaje natural,robotica,agentes inteligentes,juegos inteligentes',
+    'Nube y seguridad': 'sistemas de computacion,comunicacion(?:es)? de datos,sistemas? operativo,redes (?:de datos|comput|inform|y serv),fundamentos de redes,enrutamiento,servidores,arquitectura (?:de hardware|del? comput|y organ),fundamentos? del? comput,seguridad de,hacking,hacker,forens,criptograf',
+    'Emprendimiento': 'plan de negocio,creacion de empresas',
+    'Finanzas e inversión': 'costos,mercados financieros,tributari,impuestos,auditoria',
+    'Estrategia': 'administracion de empresas,administracion general,fundamentos de administracion,principios de administracion,toma de decisiones,continuidad del negocio',
+    'Personas': 'gestion humana,comportamiento organizacional',
+    'Operaciones y calidad': 'cadena de suministro,sistemas de produccion,investigacion de operaciones,investigacion operativa'
+  };
+  const subjectRules = () => skillRules().map(([key, label, list]) => [key, label, list.map(([name, re]) =>
+    [name, SUBJECT_WORDS[name] ? new RegExp(re.source + '|\\b(?:' + SUBJECT_WORDS[name].replace(/,(?![^(]*\))/g, '|') + ')', 'g') : new RegExp(re.source, 'g')])]);
+  /** Qué habilidades trabaja una materia. Si dos pistas se pisan manda la más larga: «ciencia de los datos» no es «ciencia». */
+  function subjectSkills(title, rules = subjectRules()) {
+    const text = norm(title).replace(/\s+/g, ' ');
+    if (GENERIC.test(text)) return [];
+    const hits = rules.flatMap(([group, , list]) => list.flatMap(([name, re]) => [...text.matchAll(re)].map(m => ({ group, name, from: m.index, to: m.index + m[0].length }))));
+    const seen = new Set();
+    return hits.filter(a => !hits.some(b => b.to - b.from > a.to - a.from && b.from <= a.from && b.to >= a.to))
+      .filter(a => !seen.has(a.name) && seen.add(a.name)).map(({ group, name }) => ({ group, name }));
+  }
+  M.subjectSkills = subjectSkills;
 
   /** Radar de habilidades: una punta por habilidad, según lo que has terminado. */
   // Nivel de 0 a 20: lo primero es lo que más sube (10, 14, 16, 18 y 20 desde el quinto)
@@ -4232,6 +4450,9 @@ window.M = window.M || {};
     const rows = ['book', 'course', 'certification', 'document'].flatMap(k => store.records(k))
       .filter(r => r.kind !== 'certification' || M.originOf(r)?.kind !== 'course') // el certificado de un curso ya cuenta con su curso
       .map(r => ({ r, state: stateOf(r), skills: skillsOf(r, rules) }));
+    // Las materias cuentan una a una; al tocarlas se abre su carrera
+    const words = subjectRules(), degrees = new Map(store.records('degree').map(d => [d.id, d]));
+    for (const s of store.all('subjects')) if (degrees.has(s.degree_id)) rows.push({ r: degrees.get(s.degree_id), name: s.title, state: { aprobada: 'hecho', cursando: 'curso' }[s.status] || 'pendiente', skills: subjectSkills(s.title, words) });
     // General resume: una punta por área, con el promedio de sus habilidades que tienen algo en tu biblioteca.
     // Dentro de un área cada punta es una habilidad (cinco como mínimo)
     const count = items => items.filter(x => x.state === 'hecho').length;
@@ -4255,9 +4476,9 @@ window.M = window.M || {};
     let close;
     const list = a => h('section.radar-list', { 'aria-live': 'polite' },
       h('h3', a.name, h('small', a.total ? a.done + ' de ' + a.total + ' terminados' : 'Nada en tu biblioteca todavía')),
-      a.total ? h('ul', [...a.mine].sort((x, y) => (order[x.state] ?? 2) - (order[y.state] ?? 2) || x.r.title.localeCompare(y.r.title, 'es'))
-        .map(({ r, state }) => h('li', h('a', { href: '#/todo/' + r.id, onclick: e => { e.preventDefault(); close(); M.openEdit('todo', r); } },
-          h('span', r.title), h('small' + (state === 'hecho' ? '.ok' : ''), STATES[state]?.[0] || KINDS[r.kind].one))))) : null);
+      a.total ? h('ul', [...a.mine].sort((x, y) => (order[x.state] ?? 2) - (order[y.state] ?? 2) || (x.name || x.r.title).localeCompare(y.name || y.r.title, 'es'))
+        .map(({ r, name, state }) => h('li', h('a', { href: '#/todo/' + r.id, onclick: e => { e.preventDefault(); close(); M.openEdit('todo', r); } },
+          h('span', name || r.title), h('small' + (state === 'hecho' ? '.ok' : ''), STATES[state]?.[0] || KINDS[r.kind].one))))) : null);
     // Las áreas, cada una con su icono
     const strip = h('div.radar-areas', { role: 'tablist' }, [['general', 'General'], ...rules].map(([key, label]) =>
       h('button', { type: 'button', role: 'tab', 'data-area': key, onclick: () => draw(key) }, h('i', areaIcon(key)), h('span', label))));
