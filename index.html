@@ -89,6 +89,7 @@ textarea{height:auto;resize:vertical}
 .field[hidden]{display:none}
 .more{grid-column:1/-1}
 .more summary{cursor:pointer;font-weight:700;font-size:12px;color:var(--mute);padding:4px 0}
+details.more{font-size:inherit;color:inherit}
 .more>.form{margin-top:10px}
 .pick-stars{display:flex;gap:2px}
 .pick-stars button{border:0;background:none;padding:0 3px;font-size:24px;line-height:32px;color:var(--line);cursor:pointer}
@@ -1073,7 +1074,7 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   .drawer .rows li{flex-wrap:wrap}
   .drawer .rows a.grow,.drawer .rows span.grow,.drawer .rows .link.grow{white-space:normal;min-width:70%}
   .modal,.modal.wide{width:100vw;max-width:100vw;max-height:92dvh;margin:auto 0 0;border-radius:22px 22px 0 0}
-  .modal .form{grid-template-columns:1fr}
+  .modal .form:not(:has(>.half)){grid-template-columns:1fr}
   .modal.palette{margin:0 0 auto;border-radius:0 0 22px 22px}
   /* Zonas seguras: la muesca arriba y la barra de gestos */
   #bar{padding-top:env(safe-area-inset-top);height:calc(56px + env(safe-area-inset-top));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
@@ -1084,6 +1085,7 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   .drawer li:has(>input[type=checkbox])>.muted{grid-column:2;grid-row:2;font-size:11px}
   .drawer li:has(>input[type=checkbox])>button{grid-column:3;grid-row:1/span 2}
   .modal .form>*{grid-column:1/-1;min-width:0}
+  .modal .form>.half{grid-column:auto}
   .table-wrap tbody tr.group{display:block;padding:0}
   .table-wrap tbody tr.group th{display:block;width:100%;padding:14px 14px 6px}
   .page-head .tools.lib input{flex:1 1 30%;min-width:0}
@@ -2398,7 +2400,8 @@ window.M = window.M || {};
         f.hint && h('small', f.hint));
       if (f.wide && (f.type === 'stars' || f.combo)) label.classList.add('wide');
       if (f.when) conditional.push([label, f.when]);
-      if (f.more && !more) el.append(more = h('details.more.wide', h('summary', 'Más detalles'), h('div.form')));
+      if (f.more && !more) el.append(more = h('details.more.wide', h('summary', f.fold || 'Más detalles'), h('div.form')));
+      if (f.half) label.classList.add('half');
       (f.more ? more.lastElementChild : el).append(label);
     }
     // Campos que solo aplican según lo elegido (la fecha de fin, solo si está terminado)
@@ -2728,7 +2731,7 @@ window.M = window.M || {};
       ...(kind === 'certification' && !id ? [] : [{ k: 'title', label: kind === 'insight' ? 'Enseñanza en una frase' : kind === 'course' || kind === 'competency' || kind === 'route' || kind === 'author' || kind === 'case' ? 'Nombre' : 'Título', req: true, wide: true }]),
       ...(spec.authors ? [{ k: 'authors', label: 'Autores', hint: 'Separa varios con punto y coma', list: store.records('author').map(a => a.title) }] : []),
       ...(kind === 'author' || kind === 'certification' ? [] : [{ k: 'topic', label: 'Clasificación', wide: true, placeholder: 'Ej. Salud, o Salud › Sueño',
-        combo: topicOptions().map(o => o[1]), hint: 'Toca para ver la lista o escribe una nueva: se crea al guardar' }]),
+        combo: topicOptions().map(o => o[1])}]),
       ...specFields().filter(f => !f.more && !f.first),
       ...specFields().filter(f => f.more)
     ];
@@ -2783,7 +2786,8 @@ window.M = window.M || {};
       if (location.hash.endsWith('/' + id)) { history.replaceState(null, '', '#/' + KINDS[kind_].route + '/' + id); M.render(); }
       editRecord(kind_, id, {}, done);
     }, changed?.() ?? false);
-    box.querySelector('form').prepend(h('div.field.wide.kind-pick', h('span', 'Tipo'), h('span.seg', MOVABLE.map(k =>
+    // El tipo casi nunca se cambia: va de último, dentro de los detalles
+    (box.querySelector('form details.more>.form') || box.querySelector('form')).append(h('div.field.wide.kind-pick', h('span', 'Tipo'), h('span.seg', MOVABLE.map(k =>
       h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': String(k === kind), onclick: () => k !== kind && to(k) }, KINDS[k].one)))));
   }
 
@@ -3054,18 +3058,17 @@ window.M = window.M || {};
     course: {
       distinct: 'institution',
       fields: rec => [
-        { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true, hint: 'Al ponerlo en curso se anota solo el inicio' },
-        { k: 'institution', label: 'Institución', list: [...new Set(store.records('course').map(c => c.institution).filter(Boolean))] },
-        { k: 'platform', label: 'Plataforma o lugar', list: [...new Set(store.records('course').map(c => c.platform).filter(Boolean))] },
+        { k: 'institution', label: 'Institución', half: true, list: [...new Set(store.records('course').map(c => c.institution).filter(Boolean))] },
+        { k: 'platform', label: 'Plataforma', half: true, list: [...new Set(store.records('course').map(c => c.platform).filter(Boolean))] },
+        { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true, half: true },
+        { k: 'is_path', label: 'Es una ruta', type: 'switch', half: true },
+        { k: 'contents', label: 'Cursos de la ruta', type: 'textarea', rows: 6, when: v => v.is_path, placeholder: 'Escribe uno por línea, o pega la lista completa', hint: 'Cada uno tendrá su check. Si quitas una línea o apagas la ruta, se quita' },
+        { k: 'finished_on', label: 'Terminado el', type: 'date', wide: true, when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy' },
         { k: 'url', label: 'Página del curso', type: 'url', wide: true, placeholder: 'https://…' },
-        { k: 'is_path', label: 'Es una ruta de aprendizaje (tiene varios cursos dentro)', type: 'switch', wide: true, hint: 'Al apagarlo se quita su lista de cursos' },
-        { k: 'contents', label: 'Cursos de la ruta', type: 'textarea', rows: 6, when: v => v.is_path, placeholder: 'Escribe uno por línea, o pega la lista completa', hint: 'Cada uno tendrá su check. Si quitas una línea, se quita ese curso' },
-        { k: 'finished_on', label: 'Terminado el', type: 'date', when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy. Cuenta para las estadísticas' },
-        { k: 'plan_from', label: 'Empiezo el', type: 'date' },
-        { k: 'plan_to', label: 'Pienso terminar el', type: 'date' },
-        { k: 'plan_time', label: 'Hora de estudio', type: 'time', hint: 'Con las dos fechas y la hora sale en tu cronograma' },
-        { k: 'duration_hours', label: 'Duración (horas)', type: 'number', min: 0, more: true },
-        { ...reviewField, more: true }
+        { k: 'plan_from', label: 'Empiezo el', type: 'date', half: true, more: true, fold: 'Cronograma y más detalles' },
+        { k: 'plan_to', label: 'Pienso terminar el', type: 'date', half: true, more: true },
+        { k: 'plan_time', label: 'Hora de estudio', type: 'time', half: true, more: true },
+        { ...reviewField, hint: null, half: true, more: true }
       ],
       normalize(d, rec) {
         planReview(d, rec);
