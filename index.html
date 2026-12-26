@@ -1665,6 +1665,24 @@ dialog.viewer[open]{display:flex;flex-direction:column}
   :root:root .billboard .bb-stage:not(.web) .bb-text{width:62%}
 }
 @media (max-width:700px) and (max-height:740px){:root:root .page.nf .billboard .bb-stage:not(.washed,.web) .bb-cover-title,:root:root .page.nf .billboard .bb-stage:not(.washed,.web) .bb-cover .cover-title{font-size:14px;padding:0 8px}}
+/* Errores junto a su campo y avisos por encima de las ventanas */
+.field.wrong :is(input,select,textarea){border-color:var(--neg);box-shadow:0 0 0 1px var(--neg)}
+.field small.field-error{color:var(--neg);font-size:12px;font-weight:600}
+#toasts[popover]{inset:auto auto 18px 50%;margin:0;padding:0;border:0;background:none;overflow:visible;color:inherit}
+input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55}
+@media (max-width:700px){
+  #toasts[popover]{bottom:calc(66px + env(safe-area-inset-bottom))}
+  .plan-bar .btn{min-height:40px}
+  :root:root .page.nf .flix-row .nf-add{position:relative}
+  .nf-add::after{content:'';position:absolute;inset:-7px}
+  /* Buscar: todos los resultados en filas iguales */
+  .finder .shelf-item:has(.tile.pic){flex-direction:row;align-items:center;gap:12px;padding:10px 12px 10px 10px}
+  .finder .shelf-item:has(.tile.pic)>:not(.tile){margin-inline:0}
+  .finder .shelf-item>.tile.mark{width:72px;height:54px;border-radius:11px}
+  .finder .shelf-item>.tile.mark.pic{flex:none;width:72px;height:54px;aspect-ratio:auto;border-radius:11px}
+  .finder .shelf-item>.cover:not(.doc){width:72px;height:72px;border-radius:11px}
+  .finder .shelf-item>.cover:not(.doc)>img{object-fit:contain}
+}
 </style>
 </head>
 <body>
@@ -1790,50 +1808,51 @@ window.M = window.M || {};
 
   const empty = () => ({ version: VERSION, ...Object.fromEntries(Object.keys(TABLES).map(t => [t, []])), history: [] });
 
-  class StoreError extends Error {}
-  const fail = msg => { throw new StoreError(msg); };
+  class StoreError extends Error { constructor(msg, field) { super(msg); this.field = field; } }
+  /** field: el dato que falla, para señalarlo en el formulario. */
+  const fail = (msg, field) => { throw new StoreError(msg, field); };
 
   function checkRow(db, table, row) {
     for (const [col, rule] of Object.entries(TABLES[table])) {
       let v = row[col];
       const label = LABEL[col] || col;
       if (v === '' || v === undefined) v = row[col] = null;
-      if (v === null) { if (rule.r) fail(label + ': es obligatorio'); continue; }
-      if (rule.r && typeof v === 'string' && !v.trim()) fail(label + ': es obligatorio');
-      if (rule.max && String(v).length > rule.max) fail(label + ': máximo ' + rule.max + ' caracteres');
+      if (v === null) { if (rule.r) fail(label + ': es obligatorio', col); continue; }
+      if (rule.r && typeof v === 'string' && !v.trim()) fail(label + ': es obligatorio', col);
+      if (rule.max && String(v).length > rule.max) fail(label + ': máximo ' + rule.max + ' caracteres', col);
       if (rule.n) {
         const n = Number(v);
-        if (!Number.isFinite(n) || n < rule.n[0] || n > rule.n[1]) fail(label + ': debe estar entre ' + rule.n[0] + ' y ' + rule.n[1]);
+        if (!Number.isFinite(n) || n < rule.n[0] || n > rule.n[1]) fail(label + ': debe estar entre ' + rule.n[0] + ' y ' + rule.n[1], col);
         row[col] = n;
       }
-      if (rule.e && !Object.prototype.hasOwnProperty.call(rule.e, v)) fail(label + ': valor no válido');
-      if (rule.d && !isDate(v)) fail(label + ': fecha no válida');
-      if (rule.url && !/^https?:\/\/\S+$/i.test(v)) fail(label + ': debe empezar por http:// o https://');
+      if (rule.e && !Object.prototype.hasOwnProperty.call(rule.e, v)) fail(label + ': valor no válido', col);
+      if (rule.d && !isDate(v)) fail(label + ': fecha no válida', col);
+      if (rule.url && !/^https?:\/\/\S+$/i.test(v)) fail(label + ': debe empezar por http:// o https://', col);
       if (rule.fk && !db[rule.fk].some(x => x.id === v)) fail('La referencia ya no existe (' + label + ')');
     }
   }
 
   // Reglas que cruzan columnas o filas. Se comprueban sobre el resultado de toda la transacción.
   function checkState(db, touched) {
-    const order = (a, b, msg) => { if (a && b && b < a) fail(msg); };
+    const order = (a, b, msg, field) => { if (a && b && b < a) fail(msg, field); };
     const byId = Object.fromEntries(db.nodes.map(n => [n.id, n]));
     for (const { table, id } of touched) {
       const row = db[table].find(x => x.id === id);
       if (!row) continue;
       if (DETAIL.has(table)) { const n = byId[id]; if (!n || KINDS[n.kind].table !== table) fail('Registro sin ficha principal'); }
-      order(row.started_on, row.finished_on, 'La finalización no puede ser anterior al inicio');
-      order(row.plan_from, row.plan_to, 'La fecha de terminar es anterior a la de empezar');
-      order(row.issued_on, row.expires_on, 'El vencimiento no puede ser anterior a la obtención');
-      order(row.starts_on, row.ends_on, (table === 'routes' ? 'La etapa' : 'El objetivo') + ' termina antes de empezar');
+      order(row.started_on, row.finished_on, 'La finalización no puede ser anterior al inicio', 'finished_on');
+      order(row.plan_from, row.plan_to, 'La fecha de terminar es anterior a la de empezar', 'plan_to');
+      order(row.issued_on, row.expires_on, 'El vencimiento no puede ser anterior a la obtención', 'expires_on');
+      order(row.starts_on, row.ends_on, (table === 'routes' ? 'La etapa' : 'El objetivo') + ' termina antes de empezar', 'ends_on');
       if (table === 'books') {
-        if (row.total_pages && row.current_page > row.total_pages) fail('La página actual supera el total');
-        if (row.status === 'terminado' && !row.finished_on) fail('Un libro terminado necesita fecha de finalización');
+        if (row.total_pages && row.current_page > row.total_pages) fail('La página actual supera el total', 'current_page');
+        if (row.status === 'terminado' && !row.finished_on) fail('Un libro terminado necesita fecha de finalización', 'finished_on');
       }
-      if (table === 'courses' && row.status === 'completado' && !row.finished_on) fail('Un curso completado necesita fecha de finalización');
-      if (table === 'certifications' && row.status === 'obtenida' && !row.issued_on) fail('Indica la fecha de obtención');
+      if (table === 'courses' && row.status === 'completado' && !row.finished_on) fail('Un curso completado necesita fecha de finalización', 'finished_on');
+      if (table === 'certifications' && row.status === 'obtenida' && !row.issued_on) fail('Indica la fecha de obtención', 'issued_on');
       if (table === 'assessments' && row.score != null && row.max_score != null && row.score > row.max_score) fail('La puntuación supera el máximo');
       if (table === 'research' && row.doi && db.research.some(x => x.id !== id && x.doi && x.doi.trim().toLowerCase() === row.doi.trim().toLowerCase())) fail('Ya existe una investigación con ese DOI');
-      if (table === 'nodes' && db.nodes.some(x => x.id !== id && x.kind === row.kind && norm(x.title) === norm(row.title) && norm(x.disambiguator) === norm(row.disambiguator))) fail('Ya existe un registro con el título «' + row.title + '»');
+      if (table === 'nodes' && db.nodes.some(x => x.id !== id && x.kind === row.kind && norm(x.title) === norm(row.title) && norm(x.disambiguator) === norm(row.disambiguator))) fail('Ya existe un registro con el título «' + row.title + '»', 'title');
       if (table === 'links') {
         if (row.source_id === row.target_id) fail('Un elemento no puede conectarse consigo mismo');
         const pair = l => [l.source_id, l.target_id].sort().join() + l.relation;
@@ -2327,7 +2346,11 @@ window.M = window.M || {};
       undo && h('button', { type: 'button', onclick: () => { t.remove(); undo(); } }, 'Deshacer'));
     // Solo se deshace lo último
     if (undo) for (const x of host.querySelectorAll('.toast:has(>button)')) x.remove();
+    // Un aviso de error ya resuelto no se queda junto al nuevo
+    for (const x of host.querySelectorAll('.toast.neg')) x.remove();
     host.append(t);
+    // Por encima de cualquier ventana abierta; si no, quedaría tapado
+    if (host.showPopover) { host.popover = 'manual'; if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); }
     setTimeout(() => t.remove(), tone === 'neg' || undo ? 6000 : 2600);
   }
   /** Ejecuta una acción y muestra el error de validación si lo hay. */
@@ -2410,7 +2433,7 @@ window.M = window.M || {};
     const dlg = h('dialog.modal' + (opts.wide ? '.wide' : '') + (opts.side ? '.side' : ''));
     const close = () => { M.motion.leave(dlg); dlg.close(); dlg.remove(); };
     // Cerrar sin guardar: si hay algo escrito, pregunta antes de perderlo
-    const dismiss = () => opts.guard?.() ? confirmBox('Descartar lo escrito', 'Lo que escribiste no se ha guardado.', 'Descartar', close) : close();
+    const dismiss = () => opts.guard?.() ? confirmBox('Descartar lo escrito', 'Lo que escribiste no se ha guardado.', 'Descartar', close, 'Seguir editando') : close();
     dlg.append(h('header', h('h2', title), iconBtn('x', 'Cerrar', dismiss)), h('div.modal-body', body), actions ? h('footer', actions(dismiss)) : '');
     dlg.addEventListener('cancel', e => { e.preventDefault(); dismiss(); });
     document.body.append(dlg);
@@ -2436,8 +2459,8 @@ window.M = window.M || {};
     handle.addEventListener('touchend', () => { if (from === null) return; const far = by > 90; back(); if (far) dismiss(); });
     handle.addEventListener('touchcancel', back);
   }
-  function confirmBox(title, message, label, onyes) {
-    modal(title, h('p', message), close => [btn('Cancelar', close), btn(label, () => { close(); onyes(); }, { kind: 'danger' })]);
+  function confirmBox(title, message, label, onyes, stay = 'Cancelar') {
+    modal(title, h('p', message), close => [btn(stay, close), btn(label, () => { close(); onyes(); }, { kind: 'danger' })]);
   }
 
   /* Formulario declarativo.
@@ -2479,6 +2502,8 @@ window.M = window.M || {};
         if (f.type === 'switch') return input.checked;
         const raw = input.value.trim();
         if (raw === '') return null;
+        // Una dirección pegada sin «https://» también vale
+        if (f.type === 'url' && /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(raw)) return 'https://' + raw;
         return f.type === 'number' || f.type === 'stars' ? Number(raw) : raw;
       };
       const set = value => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -2531,8 +2556,25 @@ window.M = window.M || {};
       if (busy) return;
       busy = true;
       try { await onsave(f.read()); close(); toast(opts.done || 'Guardado'); }
-      catch (e) { if (!(e instanceof M.StoreError)) console.error(e); toast(e.message, 'neg'); }
+      catch (e) { if (!(e instanceof M.StoreError)) console.error(e); if (!point(e)) toast(e.message, 'neg'); }
       finally { busy = false; }
+    };
+    /** El error se dice junto al campo que hay que arreglar, y se quita al corregirlo. */
+    const point = e => {
+      const input = e.field && f.el.querySelector('[name="' + e.field + '"]'), box = input?.closest('.field');
+      if (!box || box.hidden) return false;
+      box.querySelector('.field-error')?.remove();
+      const text = / es obligatorio$/.test(e.message) ? 'Falta este dato' : e.message.replace(/^[^:«]{1,40}: /, '').replace(/^./, c => c.toUpperCase());
+      const note = h('small.field-error', { role: 'alert', id: input.id + '-error' }, text);
+      box.append(note);
+      box.classList.add('wrong');
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', note.id);
+      const clear = () => { note.remove(); box.classList.remove('wrong'); input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); };
+      input.addEventListener('input', clear, { once: true });
+      input.focus({ preventScroll: true });
+      box.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+      return true;
     };
     f.el.addEventListener('submit', e => { e.preventDefault(); submit(); });
     f.el.append(h('button', { type: 'submit', hidden: true }));
@@ -2800,7 +2842,7 @@ window.M = window.M || {};
   /** De lo escrito en «Clasificación» a un tema: usa el que exista y crea lo que falte. */
   function topicFrom(text) {
     const parts = String(text || '').split(/[›>]/).map(x => x.trim()).filter(Boolean);
-    if (parts.length > 4) throw new M.StoreError('La clasificación admite hasta cuatro niveles');
+    if (parts.length > 4) throw new M.StoreError('La clasificación admite hasta cuatro niveles', 'topic');
     const all = store.all('taxonomy'), ops = [];
     if (parts.length === 1) {
       const same = all.filter(t => norm(t.name) === norm(parts[0]));
@@ -2852,7 +2894,7 @@ window.M = window.M || {};
       if (kind === 'certification') {
         const on = await reading;
         if (on && !dated) v.issued_on = on;
-        if (!id && !v.document) throw new M.StoreError('Elige la foto o el PDF de tu certificado');
+        if (!id && !v.document) throw new M.StoreError('Elige la foto o el PDF de tu certificado', 'document');
         if (!id) v.title = certName(v.document, rec.title);
       }
       const detail = {};
@@ -2992,7 +3034,7 @@ window.M = window.M || {};
       ...(manual ? [{ k: 'progress', label: 'Voy por el % del curso', type: 'number', min: 0, max: 100, def: rec.progress }] : []),
       { k: 'note', label: 'Nota', type: 'textarea' }
     ], preset, v => {
-      if (v.on_date > today()) throw new M.StoreError('Una sesión no puede tener fecha futura');
+      if (v.on_date > today()) throw new M.StoreError('Una sesión no puede tener fecha futura', 'on_date');
       const node = nodeId || v.node_id || null;
       const ops = [];
       ops.push(add('sessions', { node_id: node, on_date: v.on_date, minutes: v.minutes, note: v.note }));
@@ -3018,8 +3060,8 @@ window.M = window.M || {};
       { k: 'review_on', label: 'Próxima revisión', type: 'date', def: next(today()) },
       { k: 'learned', label: '¿Qué hay de nuevo? Conceptos, cambios…', type: 'textarea', req: true }
     ], {}, v => {
-      if (v.on_date > today()) throw new M.StoreError('Una actualización no puede tener fecha futura');
-      if (v.review_on && v.review_on <= v.on_date) throw new M.StoreError('La próxima revisión debe ser posterior');
+      if (v.on_date > today()) throw new M.StoreError('Una actualización no puede tener fecha futura', 'on_date');
+      if (v.review_on && v.review_on <= v.on_date) throw new M.StoreError('La próxima revisión debe ser posterior', 'review_on');
       store.apply([add('doc_updates', { document_id: id, on_date: v.on_date, learned: v.learned }), upd(table_, { id, review_on: v.review_on || null })]);
     });
   }
@@ -3162,7 +3204,7 @@ window.M = window.M || {};
         d.current_page = Math.min(rec?.current_page || 0, d.total_pages || Infinity);
         if (d.isbn) {
           d.isbn = String(d.isbn).replace(/[\s-]/g, '').toUpperCase();
-          if (!/^(\d{13}|\d{9}[\dX])$/.test(d.isbn)) throw new M.StoreError('El ISBN tiene 10 o 13 cifras');
+          if (!/^(\d{13}|\d{9}[\dX])$/.test(d.isbn)) throw new M.StoreError('El ISBN tiene 10 o 13 cifras', 'isbn');
         }
         if (d.status === 'leyendo' && !d.started_on) d.started_on = today();
         if (d.status === 'terminado') { d.finished_on = d.finished_on || today(); if (d.total_pages) d.current_page = d.total_pages; }
@@ -3215,7 +3257,7 @@ window.M = window.M || {};
         // Con algún dato del cronograma hacen falta los demás: si no, el curso no saldría y no se sabría por qué
         const want = ['plan_from', 'plan_to', 'plan_time'], changed = want.some(k => k in d && (d[k] || null) !== (rec?.[k] || null));
         if (changed && want.some(k => d[k])) for (const [k, ask] of [['plan_from', 'cuándo empiezas'], ['plan_to', 'cuándo piensas terminar'], ['plan_time', 'a qué hora lo estudias']])
-          if (!d[k]) throw new M.StoreError('Para ponerlo en el cronograma, indica ' + ask);
+          if (!d[k]) throw new M.StoreError('Para ponerlo en el cronograma, indica ' + ask, k);
         if ('progress' in d) d.progress = d.progress || 0;
         if (d.status === 'en_curso' && !d.started_on) d.started_on = today();
         if (d.status === 'completado') {
@@ -4762,7 +4804,7 @@ window.M = window.M || {};
   /* En la columna de hoy se marca la franja de ahora o, entre una y otra, la que sigue */
   function markNow(root) {
     const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
-    const slots = [...root.querySelectorAll('.wk-day.today .plan-slot[data-to]')], next = slots.find(el => Number(el.dataset.to) > now);
+    const slots = [...root.querySelectorAll('.wk-day.today .plan-slot[data-to]')], next = slots.find(el => Number(el.dataset.to) > now && (!el.querySelector('.plan-row') || el.querySelector('.plan-row:not(.done)'))); // lo ya hecho no «sigue»
     for (const el of slots) {
       el.classList.toggle('current', el === next);
       if (el === next) el.dataset.when = Number(el.dataset.from) <= now ? 'Ahora' : 'Sigue'; else delete el.dataset.when;
