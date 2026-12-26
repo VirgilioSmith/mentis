@@ -870,6 +870,14 @@ html[data-theme=dark] :is(.switch input,input.switch):not(:checked)::after{backg
 .radar-list h3 small{font:600 12px 'Open Sans',system-ui,sans-serif;color:var(--ink-2)}
 .radar-list ul{list-style:none;margin:8px 0 0;padding:0}
 .radar-list li a{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:42px;border-top:1px solid var(--line);color:var(--ink);font-size:13px}
+.radar-list li button{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;min-height:44px;padding:0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font-size:13px;text-align:left;cursor:pointer}
+.sorter,.sorter-area{align-self:stretch;display:grid;gap:10px}
+@media (min-width:701px){.sorter-area{display:block;columns:2;column-gap:10px}.sorter-area .radar-list{break-inside:avoid;margin-bottom:10px}}
+.sorter h4,.skill-pick h4{margin:10px 0 0;font:600 12px 'Open Sans',system-ui,sans-serif;color:var(--ink-2)}
+.skill-pick{display:grid;gap:8px}
+.skill-pick .chips{display:flex;flex-wrap:wrap;gap:8px}
+.skill-pick .chips button{min-height:38px;padding:0 14px;border:0;border-radius:999px;background:var(--surface-3);font:600 13px 'Open Sans',system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.skill-pick .chips button.on{background:var(--solid);color:var(--on-solid)}
 .radar-list li small{flex:none;color:var(--mute);font-weight:600}
 .radar-list li small.ok{color:var(--radar,#5b63d6)}
 @media (max-width:700px){.radar{max-height:none}.radar .name{font-size:11px}.radar .scale{font-size:10px}}
@@ -1827,6 +1835,7 @@ window.M = window.M || {};
     degrees: { cover_path: {}, institution: {}, level: { r: true, e: E.degreeLevel }, status: { r: true, e: E.courseStatus }, total_credits: { n: [0, 1000] }, started_on: { d: 1 }, finished_on: { d: 1 } },
     subjects: { degree_id: nodeFk, code: {}, title: { r: true }, term: {}, credits: { n: [0, 100] }, grade: {}, status: { r: true, e: E.subjectStatus }, position: { n: [0, 100000] } },
     cases: { cover_path: {}, subject: { r: true, e: E.caseSubject }, outcome: { r: true, e: E.caseOutcome }, study_status: { e: E.studyStatus }, industry: {}, period: {}, story: {}, decisions: {}, causes: {}, lessons: {}, application: {}, url: { url: 1 } },
+    skill_marks: { title: { r: true, max: 400 }, skills: {} },
     doc_updates: { document_id: nodeFk, on_date: { r: true, d: 1 }, learned: { r: true } },
     links: { source_id: nodeFk, target_id: nodeFk, relation: { r: true, e: E.relation }, note: {}, position: { n: [0, 100000] } },
     sessions: { node_id: { fk: 'nodes' }, on_date: { r: true, d: 1 }, minutes: { r: true, n: [1, 1440] }, pages: { n: [0, 100000] }, note: {} },
@@ -2981,6 +2990,11 @@ window.M = window.M || {};
         if (from?.kind === 'course') ops.push(finishBy(store.record(from.id), detail.issued_on));
       }
       if (subjects) ops.push(...M.degree.merge(rid, subjects));
+      // Carrera completada: todas sus materias quedan aprobadas, sin ir una por una
+      if (kind === 'degree' && detail.status === 'completado') {
+        for (const o of ops) if (o.t === 'subjects' && o.op === 'insert') o.row.status = 'aprobada';
+        ops.push(...M.degree.subjectsOf(rid).map(s => upd('subjects', { id: s.id, status: 'aprobada' })));
+      }
       spec.after?.(ops, { id: rid, rec, detail, isNew: !id });
       try { store.apply(ops); }
       catch (e) { for (const p of uploaded) await M.files.remove(p); throw e; }
@@ -4357,7 +4371,11 @@ window.M = window.M || {};
       'Idiomas': 'ingles,english,frances,french,idioma,language,portugues'
     }]
   ];
-  const skillRules = () => SKILLS.map(([key, label, list]) => [key, label, Object.entries(list).map(([name, words]) =>
+  // Lo corregido a mano: «datos/Programación». Una habilidad que no está en el diccionario la creó la persona,
+  // y su propio nombre pasa a ser la palabra que la reconoce
+  const marksOf = () => store.all('skill_marks').map(m => ({ ...m, skills: (Array.isArray(m.skills) ? m.skills : []).map(String) }));
+  const created = () => [...new Set(marksOf().flatMap(m => m.skills))].map(x => [x.slice(0, x.indexOf('/')), x.slice(x.indexOf('/') + 1)]).filter(([g, name]) => SKILLS.some(([key, , list]) => key === g && !Object.hasOwn(list, name)));
+  const skillRules = () => SKILLS.map(([key, label, list]) => [key, label, Object.entries({ ...list, ...Object.fromEntries(created().filter(c => c[0] === key).map(([, name]) => [name, norm(name).replace(/[^a-z0-9]+/g, ' ').trim()])) }).map(([name, words]) =>
     [name, new RegExp('\\b(?:' + words.split(',').map(w => w.endsWith('$') ? w.slice(0, -1) + '\\b' : w).join('|') + ')')])]);
   /** Qué habilidades toca un registro: por su nombre; si no dice nada, por su área. */
   function skillsOf(r, rules) {
@@ -4397,6 +4415,22 @@ window.M = window.M || {};
       .filter(a => !seen.has(a.name) && seen.add(a.name)).map(({ group, name }) => ({ group, name }));
   }
   M.subjectSkills = subjectSkills;
+  /* Aprende de las correcciones: «Programación I» vale para la II y la III, y para lo que se llame casi igual */
+  const FILLER = /^(?:de|del|la|las|lo|los|el|y|e|en|a|al|para|con|por|the|of|and|to|introduccion|fundamentos|principios|laboratorio|taller|nivel|[ivx]+|\d+)$/;
+  const wordsOf = title => { const all = norm(title).split(/[^a-z0-9]+/).filter(Boolean), good = all.filter(w => !FILLER.test(w)); return new Set(good.length ? good : all); };
+  const alike = (a, b) => { const both = [...a].filter(w => b.has(w)).length; return both / (a.size + b.size - both); };
+  /** El clasificador de este momento: primero lo corregido, después lo parecido, luego las palabras. */
+  function classifier() {
+    const rules = skillRules(), words = subjectRules(), marks = marksOf().map(m => ({ m, set: wordsOf(m.title) }));
+    const all = rules.flatMap(([group, , list]) => list.map(([name]) => ({ group, name })));
+    const give = m => all.filter(k => m.skills.includes(k.group + '/' + k.name));
+    return { rules, of(r, subject) {
+      const set = wordsOf(subject || r.title), near = marks.map(x => ({ m: x.m, like: alike(set, x.set) })).sort((a, b) => b.like - a.like)[0];
+      if (near && near.like >= .6) { const skills = give(near.m); return { skills, generic: !skills.length, mark: near.like === 1 ? near.m : null }; }
+      if (!subject) return { skills: skillsOf(r, rules) };
+      return { skills: subjectSkills(subject, words), generic: GENERIC.test(norm(subject).replace(/\s+/g, ' ')) };
+    } };
+  }
 
   /** Radar de habilidades: una punta por habilidad, según lo que has terminado. */
   // Nivel de 0 a 20: lo primero es lo que más sube (10, 14, 16, 18 y 20 desde el quinto)
@@ -4445,14 +4479,21 @@ window.M = window.M || {};
     return s;
   };
 
-  function fodaDialog() {
-    const rules = skillRules(), small = matchMedia('(max-width:700px)').matches;
-    const rows = ['book', 'course', 'certification', 'document'].flatMap(k => store.records(k))
-      .filter(r => r.kind !== 'certification' || M.originOf(r)?.kind !== 'course') // el certificado de un curso ya cuenta con su curso
-      .map(r => ({ r, state: stateOf(r), skills: skillsOf(r, rules) }));
-    // Las materias cuentan una a una; al tocarlas se abre su carrera
-    const words = subjectRules(), degrees = new Map(store.records('degree').map(d => [d.id, d]));
-    for (const s of store.all('subjects')) if (degrees.has(s.degree_id)) rows.push({ r: degrees.get(s.degree_id), name: s.title, state: { aprobada: 'hecho', cursando: 'curso' }[s.status] || 'pendiente', skills: subjectSkills(s.title, words) });
+  /** scope: la sección desde la que se abre; en «Todo» cuenta la biblioteca entera. */
+  function fodaDialog(scope = 'all') {
+    const small = matchMedia('(max-width:700px)').matches, has = k => scope === 'all' || scope === k;
+    let rules, rows, sorting = false, seen = ['general'];
+    const load = () => {
+      const model = classifier();
+      rules = model.rules;
+      rows = ['book', 'course', 'certification', 'research', 'case', 'document'].filter(has).flatMap(k => store.records(k))
+        .filter(r => scope !== 'all' || r.kind !== 'certification' || M.originOf(r)?.kind !== 'course') // el certificado de un curso ya cuenta con su curso
+        .map(r => ({ r, name: r.title, state: r.kind === 'research' ? 'hecho' : stateOf(r), ...model.of(r) })); // una investigación guardada ya está leída
+      // Las materias cuentan una a una; al tocarlas se abre su carrera
+      const degrees = new Map(has('degree') ? store.records('degree').map(d => [d.id, d]) : []);
+      for (const s of store.all('subjects')) if (degrees.has(s.degree_id)) rows.push({ r: degrees.get(s.degree_id), name: s.title, subject: true, state: { aprobada: 'hecho', cursando: 'curso' }[s.status] || 'pendiente', ...model.of(null, s.title) });
+    };
+    load();
     // General resume: una punta por área, con el promedio de sus habilidades que tienen algo en tu biblioteca.
     // Dentro de un área cada punta es una habilidad (cinco como mínimo)
     const count = items => items.filter(x => x.state === 'hecho').length;
@@ -4476,9 +4517,9 @@ window.M = window.M || {};
     let close;
     const list = a => h('section.radar-list', { 'aria-live': 'polite' },
       h('h3', a.name, h('small', a.total ? a.done + ' de ' + a.total + ' terminados' : 'Nada en tu biblioteca todavía')),
-      a.total ? h('ul', [...a.mine].sort((x, y) => (order[x.state] ?? 2) - (order[y.state] ?? 2) || (x.name || x.r.title).localeCompare(y.name || y.r.title, 'es'))
+      a.total ? h('ul', [...a.mine].sort((x, y) => (order[x.state] ?? 2) - (order[y.state] ?? 2) || x.name.localeCompare(y.name, 'es'))
         .map(({ r, name, state }) => h('li', h('a', { href: '#/todo/' + r.id, onclick: e => { e.preventDefault(); close(); M.openEdit('todo', r); } },
-          h('span', name || r.title), h('small' + (state === 'hecho' ? '.ok' : ''), STATES[state]?.[0] || KINDS[r.kind].one))))) : null);
+          h('span', name), h('small' + (state === 'hecho' ? '.ok' : ''), STATES[state]?.[0] || KINDS[r.kind].one))))) : null);
     // Las áreas, cada una con su icono
     const strip = h('div.radar-areas', { role: 'tablist' }, [['general', 'General'], ...rules].map(([key, label]) =>
       h('button', { type: 'button', role: 'tab', 'data-area': key, onclick: () => draw(key) }, h('i', areaIcon(key)), h('span', label))));
@@ -4492,6 +4533,7 @@ window.M = window.M || {};
       return strip;
     };
     const draw = (view, chosen) => {
+      seen = [view, chosen];
       const axes = axesOf(view), at = axes.find(a => a.name === chosen);
       // Tocar un área o una habilidad enseña qué cuenta
       const pick = a => draw(view, a.name === chosen ? null : a.name);
@@ -4507,8 +4549,52 @@ window.M = window.M || {};
       strip.scrollLeft = left;
       if (at) body.querySelector('.radar-list').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
+    /* La clasificación: qué hay en cada habilidad; tocar algo permite cambiarlo */
+    const sort = () => {
+      const group = (label, list, small) => list.length ? h('section.radar-list', h('h3', label, h('small', small || String(list.length))),
+        h('ul', [...list].sort((x, y) => x.name.localeCompare(y.name, 'es')).map(x => h('li', h('button', { type: 'button', onclick: () => assign(x) }, h('span', x.name), h('small', x.mark ? 'Puesto por ti' : scope === 'all' ? x.subject ? 'Materia' : KINDS[x.r.kind].one : '')))))) : null;
+      body.replaceChildren(h('div.sorter', [group('Sin clasificar', rows.filter(x => !x.skills.length && !x.generic)),
+        rules.map(([key, label, list]) => { const parts = list.map(([name]) => group(name, rows.filter(x => x.skills.some(k => k.group === key && k.name === name)))).filter(Boolean); return parts.length ? [h('h4', label), h('div.sorter-area', parts)] : null; }),
+        group('Genéricas, sin peso', rows.filter(x => x.generic))]));
+    };
+    const assign = x => {
+      const id = k => k.group + '/' + k.name, chosen = new Set(x.skills.map(id)), mine = wordsOf(x.name);
+      const twins = [...new Set(rows.filter(y => y.name !== x.name && alike(wordsOf(y.name), mine) >= .6).map(y => y.name))];
+      let generic = !!x.generic;
+      const first = x.skills[0]?.group;
+      const save = () => {
+        const list = [...chosen], old = marksOf().filter(m => alike(wordsOf(m.title), mine) === 1);
+        const ok = attempt(() => store.apply([...old.map(m => M.ops.del('skill_marks', m.id)), M.ops.add('skill_marks', { title: x.name, skills: list })]));
+        const at = body.parentElement.scrollTop;
+        load(); sort(); paint();
+        body.parentElement.scrollTop = at;
+        return ok;
+      };
+      const chip = (label, on, onclick) => h('button' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), onclick }, label);
+      const box = h('div.skill-pick');
+      const paint = () => box.replaceChildren(...[
+        twins.length ? h('p.muted', 'Cambia también: ' + twins.join(', ') + '.') : null,
+        h('div.chips', chip('Genérica, sin peso', generic, () => { chosen.clear(); generic = true; save(); }), chip('+ Crear habilidad', false, create)),
+        // Primero el área en la que está ahora
+        ...[...rules].sort((a, b) => (b[0] === first) - (a[0] === first)).flatMap(([key, label, list]) => [h('h4', label), h('div.chips', list.map(([name]) => { const k = key + '/' + name; return chip(name, chosen.has(k), () => { if (!chosen.delete(k)) chosen.add(k); generic = !chosen.size; save(); }); }))])
+      ].filter(Boolean));
+      const create = () => M.ui.formModal('Crear habilidad', [{ k: 'name', label: 'Nombre', req: true }, { k: 'area', label: 'Área', type: 'select', options: rules.map(([key, label]) => [key, label]), req: true }], { area: x.skills[0]?.group || 'datos' }, v => {
+        const name = v.name?.replace(/\s+/g, ' ').trim().slice(0, 60);
+        if (!name) throw new M.StoreError('Nombre: es obligatorio', 'name');
+        const same = rules.flatMap(([key, , list]) => list.map(([n]) => [key, n])).find(([, n]) => norm(n) === norm(name));
+        chosen.add(same ? same.join('/') : v.area + '/' + name); generic = false; save();
+      });
+      paint();
+      M.ui.modal(x.name, box, c => [btn('Listo', c, { kind: 'primary' })]);
+    };
+    const flip = btn('Ver clasificación', () => {
+      sorting = !sorting;
+      flip.textContent = sorting ? 'Ver radar' : 'Ver clasificación';
+      if (sorting) sort(); else draw(...seen);
+      body.parentElement.scrollTop = 0;
+    });
     draw('general');
-    close = M.ui.modal('Radar de habilidades', body, c => [btn('Cerrar', c)], { wide: true });
+    close = M.ui.modal(scope === 'all' ? 'Radar de habilidades' : 'Radar · ' + KINDS[scope].many, body, c => [flip, btn('Cerrar', c)], { wide: true });
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
@@ -4635,7 +4721,7 @@ window.M = window.M || {};
   function libIcons(kind, s, draw) {
     const one = (cls, ic, label, onclick) => h('button.btn.ic.' + cls, { type: 'button', 'aria-label': label, title: label, onclick }, icon(ic, 18));
     return [one('ic-stats', 'chart', 'Estadísticas', () => statsDialog(kind)),
-      one('ic-foda', 'foda', 'Radar de habilidades', fodaDialog)];
+      one('ic-foda', 'foda', 'Radar de habilidades', () => fodaDialog(kind))];
   }
 
   function allPage() {
@@ -4771,7 +4857,7 @@ window.M = window.M || {};
       h('a.grow', { href: '#/' + KINDS[i.node.kind].route + '/' + i.node.id }, i.node.title), h('small.muted', 'vía ' + [...i.via].slice(0, 2).join(', ')))))] : null;
   }
 
-  const TABLE_NAMES = { degrees: 'Carrera', subjects: 'Materia', cases: 'Caso', documents: 'Documento', doc_updates: 'Actualización', nodes: 'Ficha', books: 'Libro', courses: 'Curso', certifications: 'Certificación', research: 'Investigación', insights: 'Enseñanza', competencies: 'Competencia', sessions: 'Sesión', quotes: 'Cita', lessons: 'Lección', assessments: 'Evaluación', renewals: 'Renovación', links: 'Conexión', practices: 'Aplicación', competency_levels: 'Nivel', book_reads: 'Lectura anterior', activities: 'Actividad', routes: 'Ruta', timetable: 'Horario', goals: 'Objetivo', taxonomy: 'Clasificación' };
+  const TABLE_NAMES = { skill_marks: 'Habilidad corregida', degrees: 'Carrera', subjects: 'Materia', cases: 'Caso', documents: 'Documento', doc_updates: 'Actualización', nodes: 'Ficha', books: 'Libro', courses: 'Curso', certifications: 'Certificación', research: 'Investigación', insights: 'Enseñanza', competencies: 'Competencia', sessions: 'Sesión', quotes: 'Cita', lessons: 'Lección', assessments: 'Evaluación', renewals: 'Renovación', links: 'Conexión', practices: 'Aplicación', competency_levels: 'Nivel', book_reads: 'Lectura anterior', activities: 'Actividad', routes: 'Ruta', timetable: 'Horario', goals: 'Objetivo', taxonomy: 'Clasificación' };
   const FIELD_NAMES = { title: 'título', status: 'estado', current_page: 'página', progress: 'progreso', level: 'nivel', finished_on: 'finalización', started_on: 'inicio', rating: 'valoración', impact: 'impacto', notes: 'apuntes', reflection: 'reflexión', tags: 'etiquetas', topic_id: 'clasificación', done_on: 'completada', due_on: 'fecha', expires_on: 'vencimiento', institution: 'institución', platform: 'plataforma', instructor: 'instructor', url: 'página web', duration_hours: 'horas', plan_time: 'hora', plan_minutes: 'minutos al día', plan_from: 'en horario desde', plan_to: 'en horario hasta', total_pages: 'páginas', holding: 'dónde está', holder: 'lo tiene', format: 'formato', study_status: 'estado', doc_type: 'tipo de documento', issuer: 'emisor', issued_on: 'obtenida', review_on: 'revisar el', review_every: 'revisar cada', title: 'título', disambiguator: 'autor o institución', kind: 'tipo' };
   const FILE_FIELDS = { cover_url: 'portada', cover_path: 'portada', document_path: 'archivo', progress_on: null };
   const OPS = { INSERT: ['Creado', 'pos'], UPDATE: ['Cambiado', 'info'], DELETE: ['Eliminado', 'neg'] };
@@ -4803,15 +4889,17 @@ window.M = window.M || {};
     if (!options) return null;
     const table_ = KINDS[rec.kind].table, end = rec.kind === 'book' ? 'terminado' : 'completado';
     const set = status => {
-      if (status === rec.status) return;
+      // Completar la carrera aprueba todas sus materias de una vez
+      const rest = rec.kind === 'degree' && status === end ? M.degree.subjectsOf(rec.id).filter(s => s.status !== 'aprobada') : [];
+      if (status === rec.status && !rest.length) return;
       const d = { ...rec, status };
       SPECS[rec.kind].normalize(d, rec);
       const row = { id: rec.id, status, started_on: d.started_on || null, finished_on: d.finished_on || null,
         ...(rec.kind === 'book' ? { current_page: d.current_page } : rec.kind === 'course' ? { progress: d.progress } : {}) };
       // Un toque y listo; si fue sin querer, se deshace desde el aviso
       const before = Object.fromEntries(Object.keys(row).map(k => [k, rec[k] ?? null]));
-      const put = x => attempt(() => store.apply([{ t: table_, op: 'update', row: x }]));
-      if (put(row)) M.ui.toast(options[status] + (status === end ? ' · ' + fdate(row.finished_on) : ''), 'ok', () => put(before) && M.ui.toast('Como estaba'));
+      const put = (x, mark) => attempt(() => store.apply([{ t: table_, op: 'update', row: x }, ...rest.map(s => ({ t: 'subjects', op: 'update', row: { id: s.id, status: mark || s.status } }))]));
+      if (put(row, 'aprobada')) M.ui.toast(options[status] + (status === end ? ' · ' + fdate(row.finished_on) : ''), 'ok', () => put(before) && M.ui.toast('Como estaba'));
     };
     return h('div.drawer-state', h('span', 'Estado'), tabs(Object.entries(options), rec.status, set));
   }
