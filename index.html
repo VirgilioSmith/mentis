@@ -824,7 +824,7 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .two-col>*{min-width:0}
 @media (max-width:700px){.page>.two-col{display:flex;flex-direction:column;gap:12px}.two-col>.card>header{flex-wrap:wrap;gap:8px}.two-col>.card>header h3{flex:1 1 auto;font-size:16px}}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-/* Fortalezas en araña */
+/* Radar de habilidades */
 .radar-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
 :root:not([data-theme=dark]) dialog.modal:has(.radar-wrap),:root:not([data-theme=dark]) dialog.modal:has(.radar-wrap) :is(header,footer){background:#fff}
 @media (min-width:701px){:root dialog.modal:has(.radar-wrap){width:min(900px,94vw);max-width:94vw}}
@@ -3580,7 +3580,7 @@ window.M = window.M || {};
     return byTitle.length ? byTitle : find(store.topicPath(r.topic_id).map(t => t.name).join(' '));
   }
 
-  /** Fortalezas en una araña: una punta por habilidad, según lo que has terminado. */
+  /** Radar de habilidades: una punta por habilidad, según lo que has terminado. */
   // Nivel de 0 a 20: lo primero es lo que más sube (10, 14, 16, 18 y 20 desde el quinto)
   const TOP = 20, levelOf = count => [0, 10, 14, 16, 18, 20][Math.min(count, 5)];
   function radarChart(axes, small, pick, chosen) {
@@ -3686,7 +3686,7 @@ window.M = window.M || {};
       if (at) body.querySelector('.radar-list').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
     draw('general');
-    close = M.ui.modal('Tus fortalezas', body, c => [btn('Cerrar', c)], { wide: true });
+    close = M.ui.modal('Radar de habilidades', body, c => [btn('Cerrar', c)], { wide: true });
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
@@ -3807,11 +3807,11 @@ window.M = window.M || {};
     return box;
   }
 
-  /* Estadísticas y fortalezas: dos iconos, iguales en todas las secciones */
+  /* Estadísticas y radar: dos iconos, iguales en todas las secciones */
   function libIcons(kind, s, draw) {
     const one = (cls, ic, label, onclick) => h('button.btn.ic.' + cls, { type: 'button', 'aria-label': label, title: label, onclick }, icon(ic, 18));
     return [one('ic-stats', 'chart', 'Estadísticas', () => statsDialog(kind)),
-      one('ic-foda', 'foda', 'Fortalezas', fodaDialog)];
+      one('ic-foda', 'foda', 'Radar de habilidades', fodaDialog)];
   }
 
   function allPage() {
@@ -5173,7 +5173,7 @@ window.M = window.M || {};
         path === 'libros' ? h('button.bar-tool.bar-lib.bar-lend', { type: 'button', 'aria-label': 'Libros prestados',
           'aria-pressed': document.querySelector('#main .tools>.ic-lend')?.getAttribute('aria-pressed') || 'false',
           onclick: e => { const real = document.querySelector('#main .tools>.ic-lend'); real?.click(); e.currentTarget.setAttribute('aria-pressed', real?.getAttribute('aria-pressed') || 'false'); scrollTo(0, 0); } }, icon('lend', 18)) : null,
-        ...(inLibrary(path) ? [['stats', 'Estadísticas'], ['foda', 'Fortalezas']].map(([k, label]) =>
+        ...(inLibrary(path) ? [['stats', 'Estadísticas'], ['foda', 'Radar de habilidades']].map(([k, label]) =>
           h('button.bar-tool.bar-lib.bar-' + k, { type: 'button', 'aria-label': label, onclick: () => document.querySelector('#main .tools>.ic-' + k)?.click() }, icon(k === 'stats' ? 'chart' : k, 18))) : []),
         inLibrary(path) ? h('button.bar-tool.bar-add', { type: 'button', 'aria-label': 'Registrar',
           onclick: () => document.querySelector('#main .page-head .tools>.btn.primary')?.click() }, icon('plus', 20)) : null,
@@ -5323,7 +5323,7 @@ window.M = window.M || {};
     ['', '#main .page', 'Inicio', 'Aquí ves lo que estás aprendiendo ahora y lo nuevo.', 'Pones el libro «Hábitos atómicos» como «En curso» y aparece aquí para seguirlo.'],
     ['todo', '#main .sections', 'Biblioteca', 'Todo lo tuyo, separado por tipo. Dentro: en curso, pendientes y terminados.', 'Buscas un curso de Excel: entras en «Cursos» y lo ves en su estado.'],
     ['todo', '#bar .bar-add, #main .page-head .tools>.btn.primary', 'Registrar', 'Con este botón añades un libro, curso, certificación u otro contenido.', 'Registrar → Libro → título «Hábitos atómicos», autor «James Clear» → Guardar.'],
-    ['todo', '#bar .bar-foda, #main .tools>.ic-foda', 'Fortalezas', 'La araña muestra en qué habilidades vas avanzando.', 'Terminas «Hábitos atómicos» y sube «Disciplina y hábitos».'],
+    ['todo', '#bar .bar-foda, #main .tools>.ic-foda', 'Radar de habilidades', 'Tus habilidades de un vistazo: dónde estás fuerte y qué te falta.', 'Terminas «Hábitos atómicos» y sube «Disciplina y hábitos».'],
     ['cronograma', '#main .page-head', 'Plan', 'Tu cronograma: qué toca cada día y a qué hora.', 'Un curso de 19:00 a 21:00: al terminar ese día, lo marcas como hecho.'],
     ['todo', '#bar .bar-find, #bar [aria-label^="Buscar (" ]', 'Buscar', 'Encuentra cualquier cosa por nombre, autor o tema.', 'Escribes «clear» y sale «Hábitos atómicos».'],
     ['ajustes', '#main .page', 'Ajustes', 'Tu cuenta, claro u oscuro, TickTick y este tutorial. Todo se guarda en tu cuenta, nada en el navegador.', 'Entras desde el teléfono con tu correo y ves lo mismo que en la computadora.']
