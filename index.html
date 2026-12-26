@@ -826,11 +826,8 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 /* Fortalezas en araña */
 .radar-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
-.radar-wrap>.tabs{max-width:100%;overflow-x:auto;scrollbar-width:none;flex:none}
-.radar-wrap>.tabs button{flex:none;white-space:nowrap}
 :root:not([data-theme=dark]) dialog.modal:has(.radar-wrap),:root:not([data-theme=dark]) dialog.modal:has(.radar-wrap) :is(header,footer){background:#fff}
 @media (min-width:701px){:root dialog.modal:has(.radar-wrap){width:min(900px,94vw);max-width:94vw}}
-@media (min-width:701px){.radar-wrap>.tabs{flex-wrap:wrap;justify-content:center;overflow:visible}}
 .radar{width:100%;max-width:800px;height:auto;max-height:62vh;flex:none;--fill:rgba(0,0,255,.3);--grid:#8f8f8f;--ink-r:#111}
 :root[data-theme=dark] .radar{--fill:rgba(130,140,255,.45);--grid:#6d7385;--ink-r:#eef0f6}
 .radar .ring,.radar .spoke{fill:none;stroke:var(--grid);stroke-width:1;pointer-events:none}
@@ -838,6 +835,18 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .radar .area{fill:var(--fill)}
 .radar .have{fill:none;stroke:#5b63d6;stroke-width:1.8;stroke-dasharray:5 5;stroke-linejoin:round}
 :root[data-theme=dark] .radar .have{stroke:#8b92f0}
+.radar-areas{align-self:stretch;flex:none;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;position:relative;margin-bottom:10px}
+.radar-areas button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 2px;border:0;background:none;color:var(--ink-2);font-weight:600;font-size:12px;line-height:1.25;text-align:center;cursor:pointer}
+.radar-areas i{display:grid;place-items:center;width:50px;height:50px;border-radius:17px;background:var(--bg);color:var(--ink);transition:background .2s,color .2s}
+.radar-areas button.on{color:var(--ink);font-weight:700}
+.radar-areas button.on i{background:var(--ink);color:var(--surface)}
+@media (hover:hover){.radar-areas button:not(.on):hover i{background:var(--surface-3)}}
+@media (max-width:700px){
+  .radar-areas{display:flex;gap:2px;margin-inline:-16px;padding-inline:12px;overflow-x:auto;scrollbar-width:none}
+  .radar-areas::-webkit-scrollbar{display:none}
+  .radar-areas button{flex:0 0 78px}
+  .radar-wrap>.radar{margin-block:-26px -30px}
+}
 .radar-key{display:flex;gap:20px;font-size:13px;color:var(--ink-2)}
 .radar-key span{display:flex;align-items:center;gap:7px}
 .radar-key i{width:15px;height:12px;border-radius:4px}
@@ -855,9 +864,6 @@ html[data-theme=dark] .switch input:not(:checked)::after{background:#D9D9DE}
 .radar.still .grow{animation:none}
 @keyframes radar-in{from{transform:scale(.2);opacity:0}}
 @media (prefers-reduced-motion:reduce){.radar .grow{animation:none}}
-.radar-rest{font-size:12.5px;color:var(--ink-2);text-align:center;margin:0;line-height:2}
-.radar-rest button{border:0;background:none;padding:2px 2px;font:inherit;color:var(--ink-2);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.radar-rest button.on{color:var(--ink);font-weight:700}
 .radar-list{align-self:stretch;background:var(--bg);border-radius:16px;padding:12px 14px}
 .radar-list h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font:400 19px/1.2 var(--serif);margin:0}
 .radar-list h3 small{font:600 12px 'Open Sans',system-ui,sans-serif;color:var(--ink-2)}
@@ -3519,12 +3525,26 @@ window.M = window.M || {};
       }));
   }
 
+  const AREA_ICONS = {
+    blandas: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
+    marketing: '<path d="M4 10v4a1 1 0 0 0 1 1h3l9 5V4L8 9H5a1 1 0 0 0-1 1Z"/><path d="M8 15v4.5h3V16.7M20 9.5a4 4 0 0 1 0 5"/>',
+    datos: '<ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v13c0 1.5 3.6 2.8 8 2.8s8-1.300 8-2.800v-13M4 12c0 1.500 3.600 2.800 8 2.800s8-1.300 8-2.800"/>',
+    diseno: '<path d="m14 5 5 5L8.500 20.500 3 21l.5-5.500Z"/><path d="m11.500 7.500 5 5M16 3l5 5"/>',
+    salud: '<path d="M12 20.500S3.500 15.500 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6.200-8.500 11.200-8.500 11.200Z"/>',
+    cultura: '<path d="M3 9.500 12 4l9 5.500ZM5.500 9.500V17M10 9.500V17M14 9.500V17M18.500 9.500V17M3.500 20.500h17M4.500 17h15"/>'
+  };
+  const areaIcon = key => {
+    const s = M.ui.icon(key === 'general' ? 'foda' : key === 'negocios' ? 'briefcase' : '', 20);
+    if (AREA_ICONS[key]) s.innerHTML = AREA_ICONS[key]; // constantes de este archivo
+    return s;
+  };
+
   function fodaDialog() {
     const rules = skillRules(), small = matchMedia('(max-width:700px)').matches;
     const rows = ['book', 'course', 'certification', 'document'].flatMap(k => store.records(k))
       .map(r => ({ r, state: stateOf(r), skills: skillsOf(r, rules) }));
     // General resume: una punta por área, con el promedio de sus habilidades que tienen algo en tu biblioteca.
-    // Dentro de un área cada punta es una habilidad (cinco como mínimo) y debajo se nombra lo que falta
+    // Dentro de un área cada punta es una habilidad (cinco como mínimo)
     const count = items => items.filter(x => x.state === 'hecho').length;
     const skillsIn = (group, list) => list.map(([name]) => {
       const mine = rows.filter(x => x.skills.some(k => k.group === group && k.name === name)), done = count(mine);
@@ -3532,14 +3552,14 @@ window.M = window.M || {};
     });
     const average = (list, key) => list.length ? Math.round(list.reduce((n, a) => n + a[key], 0) / list.length) : 0;
     const axesOf = view => {
-      if (view === 'general') return { rest: [], shown: rules.map(([group, name, list]) => {
+      if (view === 'general') return rules.map(([group, name, list]) => {
         const mine = rows.filter(x => x.skills.some(k => k.group === group)), used = skillsIn(group, list).filter(a => a.total);
         return { name, mine, total: mine.length, done: count(mine), level: average(used, 'level'), have: average(used, 'have') };
-      }) };
+      });
       const [group, , list] = rules.find(g => g[0] === view), all = skillsIn(group, list);
       const best = [...all].sort((a, b) => b.done - a.done || b.total - a.total);
       const keep = new Set(best.slice(0, Math.max(5, all.filter(a => a.done).length)));
-      return { shown: all.filter(a => keep.has(a)), rest: all.filter(a => !a.done) };
+      return all.filter(a => keep.has(a));
     };
     const order = { curso: 0, pendiente: 1, hecho: 3 };
     const body = h('div.radar-wrap');
@@ -3549,19 +3569,32 @@ window.M = window.M || {};
       a.total ? h('ul', [...a.mine].sort((x, y) => (order[x.state] ?? 2) - (order[y.state] ?? 2) || x.r.title.localeCompare(y.r.title, 'es'))
         .map(({ r, state }) => h('li', h('a', { href: '#/todo/' + r.id, onclick: e => { e.preventDefault(); close(); M.openEdit('todo', r); } },
           h('span', r.title), h('small' + (state === 'hecho' ? '.ok' : ''), STATES[state]?.[0] || KINDS[r.kind].one))))) : null);
+    // Las áreas, cada una con su icono
+    const strip = h('div.radar-areas', { role: 'tablist' }, [['general', 'General'], ...rules].map(([key, label]) =>
+      h('button', { type: 'button', role: 'tab', 'data-area': key, onclick: () => draw(key) }, h('i', areaIcon(key)), h('span', label))));
+    const areas = view => {
+      for (const b of strip.children) {
+        const on = b.dataset.area === view;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', String(on));
+        if (on) requestAnimationFrame(() => strip.scrollTo({ left: b.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }));
+      }
+      return strip;
+    };
     const draw = (view, chosen) => {
-      const { shown: axes, rest } = axesOf(view), at = [...axes, ...rest].find(a => a.name === chosen);
+      const axes = axesOf(view), at = axes.find(a => a.name === chosen);
       // Tocar un área o una habilidad enseña qué cuenta
       const pick = a => draw(view, a.name === chosen ? null : a.name);
       const chart = radarChart(axes, small, pick, chosen);
       if (chosen !== undefined) chart.classList.add('still'); // la entrada solo se anima al cambiar de vista
+      const left = strip.scrollLeft;
       body.replaceChildren(...[
-        tabs([['general', 'General'], ...rules.map(([key, label]) => [key, label])], view, v => draw(v)),
+        areas(view),
         chart,
         h('div.radar-key', h('span', h('i.done'), 'Terminado'), h('span', h('i.have'), 'En tu biblioteca')),
-        rest.length ? h('p.radar-rest', 'Aún sin terminar: ', rest.flatMap((a, i) => [i ? ', ' : '', h('button', { type: 'button', class: a.name === chosen ? 'on' : '', onclick: () => pick(a) }, a.name)])) : null,
         at ? list(at) : null
       ].filter(Boolean));
+      strip.scrollLeft = left;
       if (at) body.querySelector('.radar-list').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
     draw('general');
