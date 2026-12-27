@@ -1890,6 +1890,41 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 :root[data-theme=dark] dialog.radar-modal,:root[data-theme=dark] dialog.radar-modal :is(header,footer){background:#000}
 @media (prefers-reduced-motion:reduce){#mobile-dock,dialog.radar-modal[open]{transition:none;animation:none}}
 
+
+/* Radar y universidad: una sola lectura, sin colisiones ni controles fuera de pantalla. */
+.radar-hit{cursor:pointer}.radar .axis:focus-visible .radar-hit{stroke:var(--ink-r);stroke-width:1.5;fill:transparent}
+.radar-dot{fill:var(--grid);stroke:var(--surface);stroke-width:1;pointer-events:none}
+.radar .axis.on .radar-dot{fill:var(--ink-r)}
+.radar .area,.radar .have{pointer-events:none}
+.radar-coverage,.radar-pagination{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.radar-pagination .btn{min-height:38px}.radar-pagination .btn:disabled{opacity:.4;cursor:default}
+.radar-empty{font-size:12px;color:var(--mute);text-align:center;max-width:44ch}
+.radar-list li :is(a,button)>span{min-width:0;flex:1}
+.radar-list .radar-origin{display:block;font-size:11px;font-weight:400;color:var(--mute);white-space:normal}
+.subject-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 14px;gap:8px;border-bottom:1px solid var(--line)}
+.subject-summary>div{min-width:0;display:grid;gap:2px}
+.subject-summary b{font:400 23px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.subject-summary small{font-size:11px;color:var(--mute);overflow-wrap:anywhere}
+.subject-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px}
+.subject-tools .filter{flex:1 1 145px;min-width:0;width:auto}
+.subject-tools select{flex:1 1 120px;min-width:0;width:auto;color:var(--ink)}
+.subject-note{font-size:12px;color:var(--mute);padding:6px 12px;overflow-wrap:anywhere}
+.subject-rows{min-width:0}.subject-rows .rows>li{min-width:0}
+.subject-rows .subject-skill{overflow-wrap:anywhere;text-overflow:ellipsis;max-width:40%;height:auto;min-height:32px}
+.subject-bar{flex-wrap:wrap}.subject-bar small{white-space:normal}
+.read-list li{min-width:0}.read-list li>span{min-width:0;overflow-wrap:anywhere}.read-list small{max-width:45%;white-space:normal;text-align:right}
+@media (max-width:700px), (max-height:500px) and (pointer:coarse){
+  .radar-wrap{gap:10px}.radar-wrap>.radar{max-width:min(100%,460px)}
+  .radar-coverage{gap:8px}.radar-pagination .btn{min-height:40px}
+  :root:root .drawer .subjects .rows li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;column-gap:10px;row-gap:4px;align-items:center;padding:9px 12px}
+  :root:root .drawer .subjects .rows li>.subject-check{grid-column:1;grid-row:1/span 2}
+  :root:root .drawer .subjects .rows li>.link.grow{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere}
+  :root:root .drawer .subjects .rows li>b{grid-column:3;grid-row:1;max-width:65px;overflow-wrap:anywhere;text-align:right}
+  :root:root .drawer .subjects .rows li>.subject-skill{grid-column:2/-1;grid-row:2;justify-self:start;max-width:100%;text-align:left;min-height:28px}
+  .subject-check::before{inset:-7px}
+  .subject-tools .filter{flex:1 0 100%}.subject-tools select{height:40px}
+}
+
 </style>
 </head>
 <body>
@@ -2064,6 +2099,7 @@ window.M = window.M || {};
         if (row.status === 'terminado' && !row.finished_on) fail('Un libro terminado necesita fecha de finalización', 'finished_on');
       }
       if (table === 'courses' && row.status === 'completado' && !row.finished_on) fail('Un curso completado necesita fecha de finalización', 'finished_on');
+      if (table === 'subjects' && byId[row.degree_id]?.kind !== 'degree') fail('La materia debe pertenecer a una carrera');
       if (table === 'certifications' && row.status === 'obtenida' && !row.issued_on) fail('Indica la fecha de obtención', 'issued_on');
       if (table === 'assessments' && row.score != null && row.max_score != null && row.score > row.max_score) fail('La puntuación supera el máximo');
       if (table === 'research' && row.doi && db.research.some(x => x.id !== id && x.doi && x.doi.trim().toLowerCase() === row.doi.trim().toLowerCase())) fail('Ya existe una investigación con ese DOI');
@@ -2321,6 +2357,7 @@ window.M = window.M || {};
             return { str: i.str, x, y, w: i.width, s: Math.hypot(i.transform[2], i.transform[3]) };
           }) });
         }
+        pages.truncated = doc.numPages > pages.length;
         return pages;
       });
     },
@@ -3134,7 +3171,16 @@ window.M = window.M || {};
       const uploaded = [], replaced = [];
       // El PDF de la universidad solo se lee: no se guarda en ningún sitio
       const subjects = kind === 'degree' ? await pensum?.() : null;
-      if (subjects?.total_credits) detail.total_credits = subjects.total_credits;
+      // Si se pulsó Guardar mientras se leía, recoger solo los campos autocompletados al terminar.
+      if (subjects) {
+        for (const key of ['title', 'institution', 'level', 'total_credits']) {
+          const current = box.querySelector('#f-' + key);
+          if (!current?.dataset.auto) continue;
+          const value = key === 'total_credits' ? Number(current.value) : current.value.trim();
+          if (key === 'title') v.title = value; else detail[key] = value;
+        }
+      }
+      // El total es editable: no sustituirlo por la suma de un récord parcial.
       for (const f of specFields()) if (f.type === 'file' && f.store && v[f.k]) {
         const path = await M.files.put(v[f.k]);
         uploaded.push(path);
@@ -3686,7 +3732,9 @@ window.M = window.M || {};
         { k: 'institution', label: 'Universidad', wide: true },
         { k: 'level', label: 'Nivel', type: 'select', options: E.degreeLevel, req: true, def: 'licenciatura', half: true },
         { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true, def: 'en_curso', half: true },
-        { k: 'finished_on', label: 'Terminada el', type: 'date', when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy' }
+        { k: 'total_credits', label: 'Créditos del plan', type: 'number', min: 0, max: 1000, half: true },
+        { k: 'started_on', label: 'Fecha de inicio', type: 'date', max: today(), half: true },
+        { k: 'finished_on', label: 'Terminada el', type: 'date', max: today(), when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy' }
       ],
       normalize(d) {
         if (d.status === 'completado') d.finished_on = d.finished_on || today(); else d.finished_on = null;
@@ -3824,7 +3872,7 @@ window.M = window.M || {};
   const isNumber = t => /^\d{1,4}(?:[.,]\d{1,2})?(?:\*|hrs?\.?)?$/i.test(t);
   const value = t => /h/i.test(t) ? 0 : Number(t.replace('*', '').replace(',', '.')); // «3hr» son horas, no créditos
   const GRADE = /^(?:[A-D][+-]?|F|R|I|P|AP|EX|EXO|CONV?|NP|W|--)$/;
-  const passed = g => { const n = isNumber(g) ? value(g) : null; return n != null ? n >= 70 || n > 0 && n <= 4 && /[.,]/.test(g) && n >= 2 : /^(?:[A-C][+-]?|P|AP|EXO?|CONV?)$/.test(g); };
+  const passed = grade => { const g = String(grade || '').trim().toUpperCase(), n = isNumber(g) ? value(g) : null; return n != null ? n >= 70 && n <= 100 || n >= 2 && n <= 4 && /[.,]/.test(g) : /^(?:[A-C][+-]?|P|AP|EXO?|CONV?)$/.test(g); };
   const mid = w => (w.x + w.x2) / 2;
   const tidyTerm = t => { t = t.trim().replace(/\s+/g, ' ').replace(/ n[úu]mero ?:? ?/i, ' ').replace(/ (?:cuatrimestral|semestral|trimestral|acad[ée]mico)$/i, ''); return t.toLowerCase().replace(/^./, c => c.toUpperCase()).replace(/\b[ivx]+\b/gi, x => x.toUpperCase()); };
 
@@ -4028,7 +4076,7 @@ window.M = window.M || {};
       if (found && !quiet) now = found.year != null ? { year: found.year, term: '' } : { ...now, term: found.term };
       return found;
     }
-    if (raw.length < 3) return null;
+    if (!raw.length || raw.length < 3 && !raw.every(s => s.code && s.title)) return null;
     // Tras el total de la carrera vienen listas de optativas, o el pensum de otra carrera
     const stop = ends.find((e, i) => e.n > 5 && e.of >= 40 && e.sum >= e.of * .85 && !ends.slice(i + 1).some(z => z.of >= e.of) && !raw.slice(e.n).some(s => s.block.term && s.block.term !== 'Optativas' && !raw.slice(0, e.n).some(z => z.block.term === s.block.term)));
     if (stop && raw.length > stop.n) raw.length = stop.n;
@@ -4070,10 +4118,11 @@ window.M = window.M || {};
     let list = raw.map(s => ({ code: s.code, title: s.title, credits: s.credits, grade: s.grade, term: s.block.name, block: s.block }));
     // Las descripciones del final repiten códigos sin créditos ni período
     if (list.some(s => s.credits != null)) list = list.filter(s => s.credits != null || s.term || !some);
-    const graded = list.some(s => s.grade), last = list.at(-1).term;
+    if (!list.length) return null;
+    const graded = list.some(s => s.grade);
     const best = new Map();
     list.forEach((s, i) => {
-      s.status = s.grade ? (passed(s.grade) ? 'aprobada' : 'pendiente') : graded && s.term === last && list.some(x => x.term !== last) ? 'cursando' : 'pendiente';
+      s.status = s.grade && passed(s.grade) ? 'aprobada' : 'pendiente';
       const key = s.code ? s.code + (graded ? '' : '|' + norm(s.title) + '|' + s.term) : (/electiv|optativ/i.test(s.title) ? s.term + i : '') + '|' + norm(s.title), old = best.get(key);
       if (!old || graded && old.status !== 'aprobada') best.set(key, old ? { ...s, term: s.term || old.term } : s);
       else s.twice = true;
@@ -4129,93 +4178,169 @@ window.M = window.M || {};
     return { title, institution };
   }
 
-  /** Lo leído fuera (con Claude) llega como texto: solo se aceptan los datos esperados. */
-  function fromText(text) {
-    let d;
-    try { const m = String(text).match(/\{[\s\S]*\}/); d = JSON.parse(m[0]); } catch (e) { return null; }
+  /** Los datos que vienen de un PDF o del lector se normalizan antes de fusionarlos. */
+  const cleanText = (v, max) => typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\s+/g, ' ').trim().slice(0, max) : '';
+  const numberOf = (v, max) => {
+    if (typeof v !== 'number' && typeof v !== 'string' || typeof v === 'string' && !v.trim()) return null;
+    const n = Number(typeof v === 'string' ? v.replace(',', '.') : v);
+    return Number.isFinite(n) && n >= 0 && n <= max ? n : null;
+  };
+  const rank = { pendiente: 0, cursando: 1, aprobada: 2 };
+  const statusOf = s => Object.hasOwn(rank, s?.status) ? s.status : 'pendiente';
+  const cleanSubject = s => ({ code: cleanText(s?.code, 40), title: cleanText(s?.title, 400), term: cleanText(s?.term, 100),
+    credits: numberOf(s?.credits, 100), grade: cleanText(s?.grade, 40) || null, status: statusOf(s) });
+  const codeKey = s => norm(s.code || '').replace(/[^a-z0-9]/g, '');
+  const placeholder = s => /^(?:electiv|optativ)/.test(norm(s.title));
+  function sameSubject(a, b) {
+    const x = codeKey(a), y = codeKey(b), ta = norm(a.term || ''), tb = norm(b.term || '');
+    if (x && y) return x === y && (!(placeholder(a) || placeholder(b)) || !ta || !tb || ta === tb);
+    return !!norm(a.title) && norm(a.title) === norm(b.title) && (!ta || !tb || ta === tb);
+  }
+  function combineSubject(old, s, plan) {
+    const up = rank[statusOf(s)] >= rank[statusOf(old)];
+    return { code: old.code || s.code, title: plan && s.title ? s.title : old.title || s.title,
+      credits: plan ? s.credits ?? old.credits ?? null : old.credits ?? s.credits ?? null,
+      grade: (s.grade && up ? s.grade : old.grade) || null,
+      status: rank[statusOf(s)] > rank[statusOf(old)] ? statusOf(s) : statusOf(old),
+      term: old.term || s.term || '' };
+  }
+  function normalizeRead(d) {
     if (!d || !Array.isArray(d.subjects)) return null;
-    const str = (v, n) => v == null ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, n);
-    const n = v => { const x = Number(v); return v != null && v !== '' && Number.isFinite(x) && x >= 0 && x <= 1000 ? x : null; };
-    const subjects = d.subjects.slice(0, 300).map(s => ({ code: str(s?.code, 20), title: str(s?.title, 200), term: str(s?.term, 60), grade: str(s?.grade, 12) || null,
-      credits: n(s?.credits) != null && n(s.credits) <= 100 ? n(s.credits) : null, status: Object.hasOwn(M.E.subjectStatus, s?.status) ? s.status : 'pendiente' })).filter(s => s.title);
-    return subjects.length ? { title: str(d.title, 200), institution: str(d.institution, 200), level: Object.hasOwn(M.E.degreeLevel, d.level) ? d.level : null, total_credits: n(d.total_credits), subjects } : null;
-  }
-
-  const subjectsOf = id => store.all('subjects').filter(s => s.degree_id === id).sort((a, b) => a.position - b.position);
-  const sum = list => list.reduce((n, s) => n + (s.credits || 0), 0);
-  /** Avance por créditos; si el PDF no los trae, por materias. */
-  function progressOf(rec) {
-    const list = subjectsOf(rec.id), ok = list.filter(s => s.status === 'aprobada');
-    const all = Math.max(rec.total_credits || 0, sum(list)), byCredits = sum(ok) > 0 || (all && !ok.length);
-    return { list, ok, done: byCredits ? sum(ok) : ok.length, all: byCredits ? all : list.length, unit: byCredits ? 'créditos' : 'materias', ratio: list.length ? Math.min(1, byCredits ? sum(ok) / all : ok.length / list.length) : 0 };
-  }
-
-  /** Une lo leído con lo que ya había: completa y marca lo aprobado, sin borrar ni bajar nada. */
-  function merge(id, read) {
-    const had = subjectsOf(id), ops = [], used = new Set();
-    let position = (had.at(-1)?.position ?? -1) + 1;
-    // Un pensum manda en nombres y créditos; un récord de notas los trae abreviados y solo completa
-    const plan = !read.subjects.some(s => s.grade);
-    const key = s => norm(s.code || '').replace(/[^a-z0-9]/g, '');
-    for (const s of read.subjects) {
-      const old = had.find(x => !used.has(x.id) && (key(s) && key(x) ? key(s) === key(x) : norm(x.title) === norm(s.title)));
-      if (!old) { ops.push(add('subjects', { ...s, degree_id: id, position: position++ })); continue; }
-      used.add(old.id);
-      const rank = { pendiente: 0, cursando: 1, aprobada: 2 };
-      ops.push(upd('subjects', { id: old.id, code: old.code || s.code, title: plan ? s.title : old.title, credits: s.credits ?? old.credits, grade: s.grade && rank[s.status] >= rank[old.status] ? s.grade : old.grade,
-        status: rank[s.status] > rank[old.status] ? s.status : old.status, term: old.term || s.term }));
+    const all = d.subjects.slice(0, 1000).map(cleanSubject).filter(s => s.title);
+    const plan = !all.some(s => s.grade), unique = [];
+    for (const s of all) {
+      const i = unique.findIndex(x => sameSubject(x, s));
+      if (i < 0) unique.push(s); else unique[i] = combineSubject(unique[i], s, plan);
     }
-    return ops;
+    return unique.length ? { title: cleanText(d.title, 400), institution: cleanText(d.institution, 200),
+      level: Object.hasOwn(M.E.degreeLevel, d.level) ? d.level : null, total_credits: numberOf(d.total_credits, 1000),
+      stated: numberOf(d.stated, 1000), checked: Number(d.checked) || 0, wrong: Number(d.wrong) || 0,
+      duplicates: all.length - unique.length, omitted: Math.max(0, d.subjects.length - 1000) + Math.min(d.subjects.length, 1000) - all.length,
+      subjects: unique } : null;
+  }
+  function fromText(text) {
+    try {
+      const m = String(text || '').match(/\{[\s\S]*\}/);
+      if (!m) return null;
+      const d = JSON.parse(m[0]);
+      return normalizeRead({ ...d, stated: d.total_credits });
+    } catch (e) { return null; }
+  }
+
+  const positionOf = s => numberOf(s.position, 100000) ?? 0;
+  const subjectsOf = id => store.all('subjects').filter(s => s.degree_id === id).sort((a, b) => positionOf(a) - positionOf(b) || String(a.title || '').localeCompare(String(b.title || ''), 'es'));
+  const sum = list => list.reduce((n, s) => n + (numberOf(s.credits, 100) ?? 0), 0);
+  function effectiveSubjects(list) {
+    const unique = [];
+    for (const row of list) {
+      const old = unique.find(s => sameSubject(s,row));
+      if (old) Object.assign(old,combineSubject(old,cleanSubject(row),false));
+      else unique.push({...row,status:statusOf(row)});
+    }
+    return unique;
+  }
+  /** Usar créditos solo cuando están completos; si faltan, no fingir una precisión inexistente. */
+  function progressOf(rec) {
+    const list = subjectsOf(rec.id), effective = effectiveSubjects(list), ok = effective.filter(s => statusOf(s) === 'aprobada');
+    const active = effective.filter(s => statusOf(s) === 'cursando'), pending = effective.length - ok.length - active.length;
+    const credits = sum(effective), earned = sum(ok), missing = effective.filter(s => numberOf(s.credits, 100) === null).length;
+    const official = numberOf(rec.total_credits, 1000), total = Math.max(official || 0, credits);
+    const byCredits = effective.length > 0 && missing === 0 && total > 0;
+    const done = byCredits ? earned : ok.length, all = byCredits ? total : effective.length;
+    return { list, effective, count: effective.length, duplicates: list.length - effective.length, ok, active, pending, credits, earned, missing, official, done, all, unit: byCredits ? 'créditos' : 'materias',
+      ratio: all > 0 ? Math.max(0, Math.min(1, done / all)) : 0 };
+  }
+
+  /** Fusionar por código o título/período: reimportar no duplica ni rebaja lo aprobado. */
+  function merge(id, read) {
+    const data = normalizeRead(read), had = subjectsOf(id), pool = had.map(x => ({ ...x })), fresh = new Set();
+    if (!data) return [];
+    let position = Math.max(-1, ...had.map(positionOf)) + 1;
+    const plan = !data.subjects.some(s => s.grade);
+    for (const s of data.subjects) {
+      const same = pool.filter(x => sameSubject(x, s)), old = same.find(x => norm(x.term || '') === norm(s.term || '')) || same[0];
+      if (!old) { const row = { ...s, id: uid(), degree_id: id, position: position++ }; pool.push(row); fresh.add(row.id); continue; }
+      Object.assign(old, combineSubject(old, s, plan));
+    }
+    return pool.flatMap(row => {
+      if (fresh.has(row.id)) return [add('subjects', row)];
+      const old = had.find(x => x.id === row.id), changes = Object.fromEntries(Object.keys(cleanSubject(row)).filter(k => (row[k] ?? null) !== (old[k] ?? null)).map(k => [k, row[k]]));
+      return Object.keys(changes).length ? [upd('subjects', { id: row.id, ...changes })] : [];
+    });
   }
 
   /** Resumen de lo leído, para revisarlo antes de guardar. */
   function preview(read) {
     const terms = [...new Set(read.subjects.map(s => s.term))], credits = sum(read.subjects), ok = read.subjects.filter(s => s.status === 'aprobada').length;
-    const short = credits && read.total_credits > credits;
-    return h('div.read-box', h('p', h('b', M.plural(read.subjects.length, 'materia', 'materias')), credits ? ' · ' + M.num(credits, 1) + ' créditos' : '', ok ? ' · ' + M.plural(ok, 'aprobada', 'aprobadas') : ''),
-      short ? h('p', 'La carrera suma ' + read.total_credits + ' créditos: el resto son electivas o prácticas que el PDF no detalla.') : null,
-      h('div.read-list', terms.map(t => [h('h4', t || 'Sin período'), h('ul', read.subjects.filter(s => s.term === t).map(s => h('li', h('span', s.title), h('small', [s.code, s.credits != null ? s.credits + ' cr' : null, s.grade].filter(Boolean).join(' · ')))))])));
+    const missing = read.subjects.filter(s => s.credits == null).length, short = read.stated > credits;
+    return h('div.read-box', h('p', h('b', M.plural(read.subjects.length, 'materia', 'materias')), credits ? ' · ' + M.num(credits, 1) + ' créditos leídos' : '', ok ? ' · ' + M.plural(ok, 'aprobada', 'aprobadas') : ''),
+      short ? h('p.read-warn', 'El documento indica ' + read.stated + ' créditos, pero solo se han identificado ' + M.num(credits, 1) + '. Revisa antes de guardar.') : null,
+      missing ? h('p.read-warn', M.plural(missing, 'materia sin créditos', 'materias sin créditos') + ' identificados.') : null,
+      read.wrong ? h('p.read-warn', 'Hay períodos cuyos créditos no coinciden con el total escrito. Revísalos.') : null,
+      read.duplicates ? h('p.muted', M.plural(read.duplicates, 'repetición unificada', 'repeticiones unificadas') + '.') : null,
+      read.omitted ? h('p.read-warn', 'Se omitieron ' + read.omitted + ' filas sin título válido o fuera del límite de lectura.') : null,
+      read.subjects.some(s => s.grade) ? h('p.muted', 'Verifica las notas y los estados según la escala de tu universidad.') : null,
+      h('div.read-list', terms.map(t => [h('h4', t || 'Sin período'), h('ul', read.subjects.filter(s => s.term === t).map(s => h('li', h('span', s.title), h('small', [s.code, s.credits != null ? s.credits + ' cr' : null, s.grade, M.E.subjectStatus[s.status]].filter(Boolean).join(' · ')))))])));
   }
 
   const READER = 'https://claude.ai/artifact/CUerVM33FTURWJu4pmiJxL';
   let incoming = null;
 
-  /** En el formulario: elegir el PDF, ver qué se leyó y, si no se entendió, pedírselo a Claude. */
+  /** En el formulario: elegir un PDF, revisar la lectura y conservar el control sobre lo que se guarda. */
   function wire(box, id) {
-    const file = box.querySelector('#f-pensum'), field = file.closest('.field'), area = h('div.read-area', { role: 'status' });
+    const file = box?.querySelector('#f-pensum');
+    if (!file) return async () => null;
+    const field = file.closest('.field'), area = h('div.read-area', { role: 'status' });
     field.after(area);
-    let read = null, turn = 0;
-    const put = (k, v) => { const el = box.querySelector('#f-' + k); if (v && el && (!el.value || el.dataset.auto || k === 'level' && !id)) { el.value = v; el.dataset.auto = '1'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } };
+    let read = null, turn = 0, work = null;
+    const put = (k, v) => { const el = box.querySelector('#f-' + k); if (v != null && v !== '' && el && (!el.value || el.dataset.auto || k === 'level' && !id)) { el.value = v; el.dataset.auto = '1'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } };
+    for (const k of ['title','institution','level','total_credits']) box.querySelector('#f-' + k)?.addEventListener('input', e => { if (e.isTrusted) delete e.target.dataset.auto; });
+    const clear = () => {
+      ++turn; read = null; work = null; file.value = ''; file.dispatchEvent(new Event('change', { bubbles: true })); area.replaceChildren();
+    };
     const show = r => {
       read = r;
       if (!id) { put('title', r.title); put('institution', r.institution); put('level', r.level); }
-      area.replaceChildren(preview(r), help('¿Algo salió mal?'));
+      put('total_credits', r.stated);
+      area.replaceChildren(preview(r), h('div.read-help', btn('Descartar lectura', clear), help('¿Algo salió mal?')));
     };
     const paste = async () => {
-      let text = '';
+      const mine = ++turn; let text = '';
       try { text = await navigator.clipboard.readText(); } catch (e) { /* sin permiso: se pega a mano */ }
+      if (mine !== turn || !box.isConnected) return;
       const r = fromText(text);
       if (r) return show(r);
       const t = h('textarea', { rows: 3, 'aria-label': 'Pega aquí lo que copiaste del lector', placeholder: 'Pega aquí lo que copiaste del lector', oninput: () => { const x = fromText(t.value); if (x) show(x); } });
       area.querySelector('.read-help')?.append(t);
       t.focus();
     };
-    const help = text => h('div.read-help', h('span', text + ' Que lo lea Claude, con tu cuenta:'), h('a.btn', { href: READER, target: '_blank', rel: 'noopener' }, 'Abrir lector'), btn('Pegar lo leído', paste));
-    let work = null;
-    file.addEventListener('change', () => { work = scan(); });
+    const help = text => h('div.read-help', h('span', text + ' Que lo lea Claude, con tu cuenta:'), h('a.btn', { href: READER, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir lector'), btn('Pegar lo leído', paste));
     const scan = async () => {
       const f = file.files[0], mine = ++turn;
       read = null;
-      if (!f) return area.replaceChildren();
+      if (!f) { area.replaceChildren(); return; }
       area.replaceChildren(h('p', 'Leyendo tu PDF…'));
-      const pages = await M.files.pdfText(f);
-      if (mine !== turn) return;
-      const r = pages && readDegree(pages);
-      if (r) show(r);
-      else area.replaceChildren(h('p.read-warn', pages && !pages.some(p => p.items.length) ? 'Este PDF es una foto: no trae letras que se puedan leer aquí.' : 'No reconocí las materias de este PDF.'), help(''));
+      try {
+        if (f.size > 25 * 1024 * 1024) throw Error('El PDF supera los 25 MB.');
+        const pages = await M.files.pdfText(f);
+        if (mine !== turn || !box.isConnected) return;
+        if (pages?.truncated) throw Error('El documento tiene más de 40 páginas. Divide el PDF por carrera o período para no omitir materias.');
+        const r = pages && normalizeRead(readDegree(pages));
+        if (r) show(r);
+        else area.replaceChildren(h('p.read-warn', pages && !pages.some(p => p.items.length) ? 'Este PDF es una imagen: no contiene texto seleccionable.' : 'No se reconocieron las materias de este PDF.'), btn('Registrar sin este PDF', clear), help(''));
+      } catch (e) {
+        if (mine === turn && box.isConnected) area.replaceChildren(h('p.read-warn', 'No se pudo leer el PDF. ' + (e.message || 'Prueba otro archivo.')), btn('Registrar sin este PDF', clear), help(''));
+      }
     };
+    file.addEventListener('change', () => { work = scan(); });
     if (incoming) { show(incoming); incoming = null; }
-    return async () => { await work; return read; };
+    return async () => {
+      let pending;
+      do { pending = work; await pending; } while (work !== pending);
+      if (file.files[0] && !read) throw new M.StoreError('Revisa la lectura del PDF o elige «Registrar sin este PDF».', 'pensum');
+      if (read?.omitted) throw new M.StoreError('La lectura tiene filas omitidas. Corrige el documento o importa un archivo más pequeño.', 'pensum');
+      return read;
+    };
   }
 
   /* Lo que manda el lector llega en la dirección, detrás de «#»: no sale de este equipo */
@@ -4231,7 +4356,7 @@ window.M = window.M || {};
       if (document.getElementById('gate') || !M.render) { if (tries++ < 1200) setTimeout(start, 500); return; }
       if (!r) return toast('Lo leído llegó incompleto. Vuelve al lector y toca «Copiar».', 'neg');
       incoming = r;
-      const same = store.records('degree').find(d => norm(d.title) === norm(r.title));
+      const same = r.title && r.institution ? store.records('degree').find(d => norm(d.title) === norm(r.title) && norm(d.institution) === norm(r.institution)) : null;
       M.render();
       M.editRecord('degree', same?.id || null, {}, id => { location.hash = '#/universidad/' + id; });
     };
@@ -4240,31 +4365,75 @@ window.M = window.M || {};
   addEventListener('hashchange', receive);
   addEventListener('DOMContentLoaded', receive);
 
-  /** Las materias en la ficha: un toque cambia de pendiente a cursando y a aprobada. */
+  /** Materias: avance transparente, filtros locales y cambios reversibles. */
+  const subjectFilters = new Map();
   function subjectList(rec) {
     const p = progressOf(rec), list = p.list, terms = [...new Set(list.map(s => s.term || ''))];
+    const filters = subjectFilters.get(rec.id) || { q: '', status: '', term: '' };
+    subjectFilters.set(rec.id, filters);
+    if (filters.term && !terms.includes(filters.term)) filters.term = '';
     const edit = s => formModal(s ? 'Editar materia' : 'Añadir materia', [
       { k: 'title', label: 'Materia', req: true, wide: true }, { k: 'term', label: 'Período', list: terms.filter(Boolean) }, { k: 'code', label: 'Código' },
       { k: 'credits', label: 'Créditos', type: 'number', min: 0, max: 100 }, { k: 'grade', label: 'Nota' }, { k: 'status', label: 'Estado', type: 'select', options: M.E.subjectStatus, req: true }
-    ], s || { term: list.at(-1)?.term, status: 'pendiente' }, v => store.apply([s ? upd('subjects', { id: s.id, ...v }) : add('subjects', { ...v, degree_id: rec.id, position: (list.at(-1)?.position ?? -1) + 1 })]),
-    s ? { extra: close => [btn('Borrar', () => { close(); attempt(() => store.apply([del('subjects', s.id)]), 'Materia borrada'); }, { icon: 'trash' })] } : {});
-    // Al lado de cada materia, la habilidad que suma en el radar; al tocarla se cambia
-    const model = M.classifier(), skillOf = s => {
-      const x = { name: s.title, ...model.of(null, s.title) }, label = x.skills.map(k => k.name).join(', ') || (x.generic ? 'Sin peso' : 'Sin clasificar');
-      return h('button.subject-skill' + (x.skills.length ? '' : x.generic ? '.none' : '.todo'), { type: 'button', 'aria-label': s.title + ': ' + label + '. Cambiar habilidad', onclick: () => M.assignSkills(x, list.map(y => y.title)) }, label);
+    ], s || { term: list.at(-1)?.term, status: rec.status === 'completado' ? 'aprobada' : 'pendiente' }, v => {
+      const next = cleanSubject(v);
+      if (!next.title) throw new M.StoreError('La materia necesita nombre', 'title');
+      if (!Object.hasOwn(rank, v.status)) throw new M.StoreError('El estado no es válido', 'status');
+      if (v.credits != null && next.credits == null) throw new M.StoreError('Los créditos deben estar entre 0 y 100', 'credits');
+      if (subjectsOf(rec.id).some(x => x.id !== s?.id && sameSubject(x, next))) throw new M.StoreError('Ya existe una materia con ese código o nombre y período', 'title');
+      if (store.record(rec.id)?.status === 'completado' && next.status !== 'aprobada') throw new M.StoreError('Reabre la carrera antes de registrar una materia no aprobada', 'status');
+      store.apply([s ? upd('subjects', { id: s.id, ...next }) : add('subjects', { ...next, degree_id: rec.id, position: Math.max(-1, ...subjectsOf(rec.id).map(positionOf)) + 1 })]);
+    }, s ? { extra: close => [btn('Borrar', () => M.ui.confirmBox('Borrar materia', '¿Eliminar «' + s.title + '» de esta carrera?', 'Borrar', () => { if (attempt(() => store.apply([del('subjects', s.id)]), 'Materia borrada')) close(); }), { icon: 'trash' })] } : {});
+    const model = M.classifier(), classified = new Map();
+    const skill = s => {
+      if (!classified.has(s.id)) classified.set(s.id, { name: s.title, ...model.of(null, s.title) });
+      return classified.get(s.id);
+    };
+    const skillOf = s => {
+      const x = skill(s), label = x.skills.map(k => k.name).join(', ') || (x.generic ? 'Sin peso' : 'Sin clasificar');
+      return h('button.subject-skill' + (x.skills.length ? '' : x.generic ? '.none' : '.todo'), { type: 'button', title: label, 'aria-label': s.title + ': ' + label + '. Cambiar habilidad', onclick: () => M.assignSkills(x, list.map(y => y.title)) }, label);
     };
     const NEXT = { pendiente: 'cursando', cursando: 'aprobada', aprobada: 'pendiente' };
-    const step = s => { const to = NEXT[s.status]; attempt(() => store.apply([upd('subjects', { id: s.id, status: to })])); toast(M.E.subjectStatus[to] + ': ' + s.title, 'ok', () => attempt(() => store.apply([upd('subjects', { id: s.id, status: s.status })]))); };
-    return h('section.block.subjects', h('header', h('h3', 'Materias'), h('span.muted', list.length ? p.ok.length + ' de ' + list.length : ''), btn('Materia', () => edit(null), { icon: 'plus' })),
-      list.length ? [h('div.subject-bar', M.ui.progress(p.ratio), h('small', M.num(p.done, 1) + ' de ' + M.num(p.all, 1) + ' ' + p.unit)),
-        terms.map(t => { const own = list.filter(s => (s.term || '') === t); return [h('h4.group', t || 'Sin período', h('small', own.filter(s => s.status === 'aprobada').length + '/' + own.length)), h('ul.rows', own.map(s => h('li.' + s.status,
-          h('button.subject-check', { type: 'button', 'aria-label': s.title + ': ' + M.E.subjectStatus[s.status] + '. Cambiar', onclick: () => step(s) }),
-          h('button.link.grow', { type: 'button', onclick: () => edit(s) }, s.title, h('small', [s.code, s.credits != null ? M.num(s.credits, 1) + ' cr' : null, s.status === 'cursando' ? 'Cursando' : null].filter(Boolean).join(' · '))),
-          s.grade ? h('b', s.grade) : null, skillOf(s))))]; })]
-        : M.ui.emptyState('Sin materias. En «Editar» puedes subir el PDF.'));
+    const step = s => {
+      const current = store.get('subjects', s.id);
+      if (!current) return;
+      const to = NEXT[statusOf(current)];
+      if (store.record(rec.id)?.status === 'completado' && to !== 'aprobada') return toast('Reabre la carrera para cambiar el estado de una materia.', 'neg');
+      if (attempt(() => store.apply([upd('subjects', { id: s.id, status: to })]))) toast(M.E.subjectStatus[to] + ': ' + s.title, 'ok', () => {
+        if (store.get('subjects', s.id)?.status === to) attempt(() => store.apply([upd('subjects', { id: s.id, status: statusOf(current) })]));
+      });
+    };
+    const rows = h('div.subject-rows');
+    const draw = () => {
+      const q = norm(filters.q);
+      const found = list.filter(s => (!filters.status || statusOf(s) === filters.status) && (!filters.term || (s.term || '') === filters.term) &&
+        (!q || norm([s.title,s.code,s.term,skill(s).skills.map(k => k.name).join(' ')].join(' ')).includes(q)));
+      rows.replaceChildren(...(found.length ? terms.filter(t => found.some(s => (s.term || '') === t)).flatMap(t => {
+        const own = found.filter(s => (s.term || '') === t), full = list.filter(s => (s.term || '') === t);
+        return [h('h4.group', t || 'Sin período', h('small', full.filter(s => statusOf(s) === 'aprobada').length + '/' + full.length)), h('ul.rows', own.map(s => h('li.' + statusOf(s),
+          h('button.subject-check', { type: 'button', title: M.E.subjectStatus[statusOf(s)], 'aria-label': s.title + ': ' + M.E.subjectStatus[statusOf(s)] + '. Cambiar', onclick: () => step(s) }),
+          h('button.link.grow', { type: 'button', onclick: () => edit(s) }, s.title, h('small', [s.code, numberOf(s.credits,100) != null ? M.num(numberOf(s.credits,100), 1) + ' cr' : null, statusOf(s) === 'cursando' ? 'Cursando' : null].filter(Boolean).join(' · '))),
+          s.grade ? h('b', s.grade) : null, skillOf(s))))];
+      }) : [M.ui.emptyState('Sin materias que coincidan con los filtros.')]));
+    };
+    const select = (label, key, pairs) => {
+      const el = h('select', { 'aria-label': label, onchange: e => { filters[key] = e.target.value; draw(); } }, pairs.map(([v,l]) => h('option', {value:v},l)));
+      el.value = filters[key]; return el;
+    };
+    draw();
+    return h('section.block.subjects', h('header', h('h3', 'Materias'), btn('Materia', () => edit(null), { icon: 'plus' })),
+      list.length ? [
+        h('div.subject-summary', h('div', h('b', String(p.ok.length)), h('small','Aprobadas')), h('div', h('b', String(p.active.length)), h('small','Cursando')), h('div', h('b', String(p.pending)), h('small','Pendientes'))),
+        h('div.subject-bar', M.ui.progress(p.ratio), h('small', M.num(p.done, 1) + ' de ' + M.num(p.all, 1) + ' ' + p.unit + ' · ' + Math.round(p.ratio * 100) + '%')),
+        p.duplicates ? h('p.subject-note', M.plural(p.duplicates,'repetición no contada','repeticiones no contadas') + ' en el avance y el radar. Los registros se conservan para que puedas revisarlos.') : null,
+        p.missing || p.official != null && p.official < p.credits ? h('p.subject-note', p.missing ? M.num(p.earned,1) + ' de ' + M.num(p.credits,1) + ' créditos registrados · ' + M.plural(p.missing,'materia sin créditos','materias sin créditos') : 'Los créditos registrados superan el total del plan. Revisa el total en Editar.') : null,
+        h('div.subject-tools', h('input.filter', { type:'search', value:filters.q, placeholder:'Buscar materia…', 'aria-label':'Buscar materia', oninput:e=>{filters.q=e.target.value; draw();} }),
+          select('Estado de la materia','status',[['','Todos los estados'],...Object.entries(M.E.subjectStatus)]),
+          terms.filter(Boolean).length > 1 ? select('Período','term',[['','Todos los períodos'],...terms.filter(Boolean).map(t=>[t,t])]) : null), rows
+      ] : M.ui.emptyState('Sin materias. Añade una manualmente o importa el pensum desde «Subir PDF».'));
   }
 
-  M.degree = { read: readDegree, fromText, merge, wire, subjectsOf, progressOf, subjectList };
+  M.degree = { read: readDegree, fromText, merge, wire, subjectsOf, effectiveSubjects, progressOf, subjectList };
 })(window.M);
 </script>
 <script>
@@ -4557,7 +4726,8 @@ window.M = window.M || {};
   ];
   // Lo corregido a mano: «datos/Programación». Una habilidad que no está en el diccionario la creó la persona,
   // y su propio nombre pasa a ser la palabra que la reconoce
-  const marksOf = () => store.all('skill_marks').map(m => ({ ...m, skills: (Array.isArray(m.skills) ? m.skills : []).map(String) }));
+  const marksOf = () => store.all('skill_marks').filter(m => m && norm(m.title)).map(m => ({ ...m,
+    skills: [...new Set((Array.isArray(m.skills) ? m.skills : []).filter(x => typeof x === 'string' && SKILLS.some(([g]) => x.startsWith(g + '/') && norm(x.slice(g.length + 1)))))] }));
   const created = () => [...new Set(marksOf().flatMap(m => m.skills))].map(x => [x.slice(0, x.indexOf('/')), x.slice(x.indexOf('/') + 1)]).filter(([g, name]) => SKILLS.some(([key, , list]) => key === g && !Object.hasOwn(list, name)));
   const skillRules = () => SKILLS.map(([key, label, list]) => [key, label, Object.entries({ ...list, ...Object.fromEntries(created().filter(c => c[0] === key).map(([, name]) => [name, norm(name).replace(/[^a-z0-9]+/g, ' ').trim()])) }).map(([name, words]) =>
     [name, new RegExp('\\b(?:' + words.split(',').map(w => w.endsWith('$') ? w.slice(0, -1) + '\\b' : w).join('|') + ')')])]);
@@ -4601,7 +4771,7 @@ window.M = window.M || {};
   /* Aprende de las correcciones: «Programación I» vale para la II y la III, y para lo que se llame casi igual */
   const FILLER = /^(?:de|del|la|las|lo|los|el|y|e|en|a|al|para|con|por|the|of|and|to|introduccion|fundamentos|principios|laboratorio|taller|nivel|[ivx]+|\d+)$/;
   const wordsOf = title => { const all = norm(title).split(/[^a-z0-9]+/).filter(Boolean), good = all.filter(w => !FILLER.test(w)); return new Set(good.length ? good : all); };
-  const alike = (a, b) => { const both = [...a].filter(w => b.has(w)).length; return both / (a.size + b.size - both); };
+  const alike = (a, b) => { const both = [...a].filter(w => b.has(w)).length, n = a.size + b.size - both; return n ? both / n : 0; };
   // Una habilidad por línea y sus ejemplos; «otra» son temas que no tocan ninguna habilidad del radar
   const EXAMPLES = `blandas/Comunicación|comunicacion efectiva|comunicacion asertiva|expresion y dialogo|como hablar con cualquiera|conversaciones dificiles|saber escuchar|interpersonal skills|comunicacion interpersonal|lenguaje corporal|asertividad|dialogo y debate|etiqueta y protocolo|relaciones publicas|feedback
 blandas/Oratoria|hablar bien en publico|presentaciones de alto impacto|ted talks|arte de exponer|voz y diccion|locucion|debate y argumentacion|vencer el miedo escenico|speaking
@@ -4673,8 +4843,11 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const data = samples.map(s => ({ y: labels.indexOf(s.label), k: s.weight || 1, f: pieces(s.text).map(p => { if (!ids.has(p)) ids.set(p, ids.size); return ids.get(p); }) })).filter(d => d.f.length);
     const W = new Float32Array(ids.size * K), z = new Float32Array(K);
     const score = f => { z.fill(0); const n = 1 / Math.sqrt(f.length); for (const j of f) for (let c = 0; c < K; c++) z[c] += W[j * K + c] * n; let top = -Infinity, sum = 0; for (const v of z) top = Math.max(top, v); for (let c = 0; c < K; c++) sum += z[c] = Math.exp(z[c] - top); for (let c = 0; c < K; c++) z[c] /= sum; return n; };
+    const gcd = (a,b) => b ? gcd(b,a%b) : a;
+    let stride = Math.max(1,Math.min(397,data.length-1));
+    while (stride > 1 && gcd(stride,data.length) !== 1) stride--;
     for (let e = 0; e < 30; e++) for (let i = 0; i < data.length; i++) {
-      const d = data[(i * 397 + e) % data.length], n = score(d.f), step = 1.5 * d.k / (1 + e * .08);
+      const d = data[(i * stride + e) % data.length], n = score(d.f), step = 1.5 * d.k / (1 + e * .08);
       for (const j of d.f) for (let c = 0; c < K; c++) W[j * K + c] += step * n * ((c === d.y ? 1 : 0) - z[c]) - step * 1e-3 * W[j * K + c];
     }
     return title => {
@@ -4693,10 +4866,12 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const sign = JSON.stringify(marks.map(m => [m.title, m.skills]));
     if (trained?.sign === sign) return trained.ask;
     const plainWords = (group, name, words, weight) => words.split(',').map(w => ({ text: w.replace(/\(\?.*?\)|[$?()|]/g, ' '), label: group + '/' + name, weight }));
+    // Las correcciones exactas siguen disponibles; limitar el entrenamiento evita bloquear el teléfono.
+    const recent = [...marks].sort((a,b)=>String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).slice(0,300);
     const samples = [
       ...EXAMPLES.split('\n').flatMap(l => { const [label, ...list] = l.split('|'); return list.map(text => ({ text, label })); }),
       ...SKILLS.flatMap(([g, , list]) => Object.entries(list).flatMap(([name, words]) => [...plainWords(g, name, words, .6), ...plainWords(g, name, SUBJECT_WORDS[name] || '', .6)])),
-      ...marks.flatMap(m => (m.skills.length ? m.skills : ['generica']).flatMap(label => Array(6).fill({ text: m.title, label }))) // lo que dice la persona cuenta por seis
+      ...recent.flatMap(m => (m.skills.length ? m.skills.slice(0,12) : ['generica']).flatMap(label => Array(4).fill({ text: m.title, label }))) // lo que dice la persona cuenta por seis
     ];
     trained = { sign, ask: train(samples) };
     return trained.ask;
@@ -4704,51 +4879,79 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   /** El clasificador de este momento: lo corregido, lo parecido, las palabras claras y, para lo demás, el modelo. */
   function classifier() {
     const rules = skillRules(), words = subjectRules(), marks = marksOf().map(m => ({ m, set: wordsOf(m.title) }));
-    const all = rules.flatMap(([group, , list]) => list.map(([name]) => ({ group, name })));
+    const all = rules.flatMap(([group, , list]) => list.map(([name]) => ({ group, name }))), cache = new Map();
     const give = m => all.filter(k => m.skills.includes(k.group + '/' + k.name));
-    const ask = title => modelNow(marks.map(x => x.m))(title); // se entrena solo cuando hace falta
-    // Solo decide si está seguro; si duda, queda sin clasificar para que lo diga la persona
-    const guess = title => { const g = ask(title); return g && g.sure >= .5 && g.label !== 'otra' ? g.label === 'generica' ? { skills: [], generic: true, guess: true } : { skills: all.filter(k => k.group + '/' + k.name === g.label), guess: true } : null; };
+    let unavailable = false;
+    const ask = title => { if (unavailable) return null; try { return modelNow(marks.map(x => x.m))(title); } catch (e) { unavailable = true; console.warn('Clasificador automático no disponible', e); return null; } };
+    const guess = title => {
+      const g = ask(title);
+      if (!g || !(g.sure >= .5) || g.label === 'otra') return null;
+      if (g.label === 'generica') return { skills: [], generic: true, guess: true };
+      const skills = all.filter(k => k.group + '/' + k.name === g.label);
+      return skills.length ? { skills, guess: true } : null;
+    };
     return { rules, of(r, subject) {
-      const set = wordsOf(subject || r.title), near = marks.map(x => ({ m: x.m, like: alike(set, x.set) })).sort((a, b) => b.like - a.like)[0];
-      if (near && near.like >= .6) { const skills = give(near.m); return { skills, generic: !skills.length, mark: near.like === 1 ? near.m : null }; }
-      if (subject && GENERIC.test(norm(subject).replace(/\s+/g, ' '))) return { skills: [], generic: true };
-      const clear = subject ? subjectSkills(subject, words) : skillsOf({ title: r.title }, rules);
-      return clear.length ? { skills: clear } : guess(subject || r.title) || { skills: subject ? [] : skillsOf(r, rules) };
+      const title = String(subject ?? r?.title ?? '').trim();
+      if (!norm(title)) return { skills: [] };
+      const key = JSON.stringify([subject != null,title,r?.topic_id || '']);
+      if (cache.has(key)) return cache.get(key);
+      const set = wordsOf(title), near = marks.map(x => ({ m: x.m, like: alike(set, x.set), exact: norm(x.m.title) === norm(title) }))
+        .filter(x => x.like >= .6).sort((a,b) => Number(b.exact) - Number(a.exact) || b.like - a.like || String(b.m.updated_at || '').localeCompare(String(a.m.updated_at || '')))[0];
+      let result;
+      if (near) { const skills = give(near.m); result = { skills, generic: !skills.length, mark: near.like === 1 ? near.m : null }; }
+      else if (subject != null && GENERIC.test(norm(title))) result = { skills: [], generic: true };
+      else {
+        const clear = subject != null ? subjectSkills(title, words) : skillsOf({ title }, rules);
+        result = clear.length ? { skills: clear } : guess(title) || { skills: subject != null ? [] : skillsOf(r || { title }, rules) };
+      }
+      cache.set(key,result);
+      return result;
     } };
   }
 
   /** Radar de habilidades: una punta por habilidad, según lo que has terminado. */
   // Nivel de 0 a 20: lo primero es lo que más sube (10, 14, 16, 18 y 20 desde el quinto)
-  const TOP = 20, levelOf = count => [0, 10, 14, 16, 18, 20][Math.min(count, 5)];
+  const TOP = 20, levelOf = count => [0, 10, 14, 16, 18, 20][Math.max(0, Math.min(5, Math.floor(Number(count) || 0)))];
+  const RADAR_PAGE = 8;
   function radarChart(axes, small, pick, chosen) {
     const NS = 'http://www.w3.org/2000/svg';
     const el = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
-    const W = small ? 360 : 800, H = small ? 340 : 612, R = small ? 92 : 222, cx = W / 2, cy = H / 2;
-    const at = (i, r) => { const t = 2 * Math.PI * i / axes.length - Math.PI / 2; return [cx + r * Math.cos(t), cy + r * Math.sin(t), Math.cos(t), Math.sin(t)]; };
-    // Los nombres largos se parten en líneas para que quepan alrededor
-    const wrap = name => name.split(' ').reduce((lines, w) => { const last = lines[lines.length - 1]; if (last && (last + ' ' + w).length <= (small ? 12 : 18)) lines[lines.length - 1] += ' ' + w; else lines.push(w); return lines; }, []);
-    const points = axes.map((a, i) => at(i, R * a.level / TOP));
-    // Cada nombre se puede tocar para ver qué cuenta
-    const button = (a, ...kids) => {
-      const g = el('g', { class: 'axis' + (a.name === chosen ? ' on' : '') + (a.total ? '' : ' none'), role: 'button', tabindex: 0, 'aria-label': a.name + ': nivel ' + a.level + ', ' + a.done + ' de ' + a.total + ' terminados' },
-        el('title', {}, a.name + ': nivel ' + a.level + ' (' + a.done + ' de ' + a.total + ' terminados)'), ...kids);
-      g.addEventListener('click', () => pick(a));
-      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(a); } });
+    const W = small ? 390 : 800, H = small ? 350 : 600, R = small ? 88 : 210, cx = W / 2, cy = H / 2;
+    const at = (i, r) => { const t = 2 * Math.PI * i / Math.max(1, axes.length) - Math.PI / 2; return [cx + r * Math.cos(t), cy + r * Math.sin(t), Math.cos(t), Math.sin(t)]; };
+    const wrap = (name, limit) => {
+      const lines = [];
+      for (const token of String(name || '').split(/\s+/)) {
+        const pieces = token.match(new RegExp('.{1,' + limit + '}', 'gu')) || [];
+        for (const word of pieces) { const last = lines.at(-1); if (last && (last + ' ' + word).length <= limit) lines[lines.length - 1] += ' ' + word; else lines.push(word); }
+      }
+      if (lines.length > 3) { lines.length = 3; lines[2] = lines[2].slice(0,limit - 1) + '…'; }
+      return lines.length ? lines : ['—'];
+    };
+    const points = key => axes.map((a,i) => at(i,R * Math.max(0,Math.min(TOP,Number(a[key]) || 0))/TOP)).map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
+    const polygon = (key, cls) => axes.length >= 3 ? el('polygon', { class: cls + ' grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px', points: points(key) }) : el('polyline', { class: cls, points: points(key) });
+    const axis = (a,i) => {
+      const [edgeX,edgeY,c,sn] = at(i,R), side = c > .25 ? 1 : c < -.25 ? -1 : 0, center = side === 0;
+      const max = center ? small ? 24 : 34 : small ? 12 : 21, lines = wrap(a.name,max), lh = small ? 13 : 19;
+      const anchor = side > 0 ? 'start' : side < 0 ? 'end' : 'middle';
+      const x = center ? cx : cx + side * (R + (small ? 9 : 14));
+      const y = center ? (sn < 0 ? cy - R - 13 - (lines.length - 1)*lh : cy + R + lh + 5) : edgeY - (lines.length - 1)*lh/2 + lh*.35;
+      const width = center ? (small ? 174 : 300) : small ? 92 : 160;
+      const g = el('g', { class:'axis' + (a.name === chosen ? ' on' : '') + (a.total ? '' : ' none'), role:'button', tabindex:0, 'data-axis':i, 'aria-pressed':String(a.name===chosen),
+        'aria-label':a.name + ': nivel ' + a.level + ', ' + a.done + ' de ' + a.total + ' terminados' },
+        el('title',{},a.name + ' · ' + a.done + ' de ' + a.total + ' terminados'),
+        el('rect',{class:'radar-hit',x:center ? x-width/2:side>0?x-3:x-width+3,y:y-lh-3,width,height:Math.max(32,lines.length*lh+8),rx:7,fill:'transparent'}),
+        el('text',{class:'name','text-anchor':anchor},...lines.map((t,k)=>el('tspan',{x,y:y+k*lh},t))),
+        el('circle',{cx:edgeX,cy:edgeY,r:small?11:14,fill:'transparent'}), el('circle',{class:'radar-dot',cx:edgeX,cy:edgeY,r:small?3:4}));
+      g.addEventListener('click',()=>pick(a,false));
+      g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(a,true);}});
       return g;
     };
-    return el('svg', { class: 'radar', viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': 'Terminados por habilidad. ' + axes.map(a => a.name + ' ' + a.done).join(', ') },
-      el('polygon', { class: 'have grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px', points: axes.map((a, i) => at(i, R * a.have / TOP)).map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') }),
-      el('polygon', { class: 'area grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px', points: points.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') }),
-      ...[1, 2, 3, 4, 5].map(n => el('circle', { class: 'ring', cx, cy, r: R * n / 5 })),
-      ...axes.map((a, i) => { const [x, y] = at(i, R); return el('line', { class: 'spoke' + (a.name === chosen ? ' on' : ''), x1: cx, y1: cy, x2: x, y2: y }); }),
-      ...[1, 2, 3, 4, 5].map(n => el('text', { class: 'scale', x: cx + 1, y: cy - R * n / 5 - 4 }, String(TOP * n / 5))),
-      ...axes.map((a, i) => {
-        const [x, y, c, sn] = at(i, R + (small ? 9 : 14)), lines = wrap(a.name), lh = small ? 13 : 19;
-        const top = sn < -0.9 ? y - (lines.length - 1) * lh - (small ? 9 : 12) : sn > 0.9 ? y + lh * .7 : y - (lines.length - 1) * lh / 2 + lh * .3;
-        return button(a, el('text', { class: 'name', 'text-anchor': c > 0.2 ? 'start' : c < -0.2 ? 'end' : 'middle' },
-          ...lines.map((t, k) => el('tspan', { x, y: top + k * lh }, t))));
-      }));
+    return el('svg',{class:'radar',viewBox:'0 0 '+W+' '+H,role:'group','aria-label':'Avance por habilidad. '+axes.map(a=>a.name+' '+a.done).join(', ')},
+      ...[1,2,3,4,5].map(n=>el('circle',{class:'ring',cx,cy,r:R*n/5})),
+      ...axes.map((a,i)=>{const [x,y]=at(i,R);return el('line',{class:'spoke'+(a.name===chosen?' on':''),x1:cx,y1:cy,x2:x,y2:y});}),
+      polygon('have','have'),polygon('level','area'),
+      ...[1,2,3,4,5].map(n=>el('text',{class:'scale',x:cx+3,y:cy-R*n/5-4},String(TOP*n/5))),
+      ...axes.map(axis));
   }
 
   const AREA_ICONS = {
@@ -4776,12 +4979,14 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const id = k => k.group + '/' + k.name, chosen = new Set(x.skills.map(id)), mine = wordsOf(x.name);
     const rules = () => skillRules();
     const twins = [...new Set(names.filter(n => n !== x.name && alike(wordsOf(n), mine) >= .6))];
-    let generic = !!x.generic;
+    let generic = !!x.generic, saved = new Set(chosen), savedGeneric = generic;
     const first = x.skills[0]?.group;
     const save = () => {
       const list = [...chosen], old = marksOf().filter(m => alike(wordsOf(m.title), mine) === 1);
       const ok = attempt(() => store.apply([...old.map(m => M.ops.del('skill_marks', m.id)), M.ops.add('skill_marks', { title: x.name, skills: list })]));
-      after?.(); paint();
+      if (ok) { saved = new Set(list); savedGeneric = generic; after?.(); }
+      else { chosen.clear(); saved.forEach(k => chosen.add(k)); generic = savedGeneric; }
+      paint();
       return ok;
     };
     const chip = (label, on, onclick) => h('button' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), onclick }, label);
@@ -4790,7 +4995,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const paint = () => chips.replaceChildren(...[
       twins.length ? h('p.muted', 'Cambia también: ' + twins.join(', ') + '.') : null,
       h('div.chips', chip('Genérica, sin peso', generic, () => { chosen.clear(); generic = true; save(); }), chip('+ Crear habilidad', false, create),
-        marksOf().some(m => alike(wordsOf(m.title), mine) === 1) ? chip('Volver a lo automático', false, () => { attempt(() => store.apply(marksOf().filter(m => alike(wordsOf(m.title), mine) === 1).map(m => M.ops.del('skill_marks', m.id)))); after?.(); close(); }) : null),
+        marksOf().some(m => alike(wordsOf(m.title), mine) === 1) ? chip('Volver a lo automático', false, () => { if (attempt(() => store.apply(marksOf().filter(m => alike(wordsOf(m.title), mine) === 1).map(m => M.ops.del('skill_marks', m.id))))) { after?.(); close(); } }) : null),
       // Primero el área en la que está ahora
       ...[...rules()].sort((a, b) => (b[0] === first) - (a[0] === first))
         .map(([key, label, list]) => [key, label, find.hit(label) ? list : list.filter(([name]) => find.hit(name))]).filter(g => g[2].length)
@@ -4798,9 +5003,9 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     ].filter(Boolean));
     const create = () => M.ui.formModal('Crear habilidad', [{ k: 'name', label: 'Nombre', req: true }, { k: 'area', label: 'Área', type: 'select', options: rules().map(([key, label]) => [key, label]), req: true }], { name: find.input.value.trim(), area: x.skills[0]?.group || 'datos' }, v => {
       const name = v.name?.replace(/\s+/g, ' ').trim().slice(0, 60);
-      if (!name) throw new M.StoreError('Nombre: es obligatorio', 'name');
+      if (!name || !norm(name)) throw new M.StoreError('Escribe un nombre de habilidad válido', 'name');
       const same = rules().flatMap(([key, , list]) => list.map(([n]) => [key, n])).find(([, n]) => norm(n) === norm(name));
-      chosen.add(same ? same.join('/') : v.area + '/' + name); generic = false; find.input.value = ''; save();
+      chosen.add(same ? same.join('/') : v.area + '/' + name); generic = false; if (!save()) throw new M.StoreError('No se guardó la habilidad. Inténtalo otra vez.'); find.input.value = '';
     });
     box.append(chips);
     paint();
@@ -4810,107 +5015,116 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
 
   M.sorterDialog = () => fodaDialog('all', true);
 
-  /** scope: la sección desde la que se abre; en «Todo» cuenta la biblioteca entera. */
+  /** Radar por sección, con una vista estable incluso cuando hay muchas habilidades. */
   function fodaDialog(scope = 'all', sorted = false) {
-    const small = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches, has = k => scope === 'all' || scope === k;
-    let rules, rows, sorting = false, seen = ['general'];
+    const has = k => scope === 'all' || scope === k;
+    let rules, rows, sorting = false, seen = ['general', null, 0], close, revision = 0;
     const load = () => {
-      const model = classifier();
-      rules = model.rules;
-      rows = ['book', 'course', 'certification', 'research', 'case', 'document'].filter(has).flatMap(k => store.records(k))
-        .filter(r => scope !== 'all' || r.kind !== 'certification' || M.originOf(r)?.kind !== 'course') // el certificado de un curso ya cuenta con su curso
-        .map(r => ({ r, name: r.title, state: r.kind === 'research' ? 'hecho' : stateOf(r), ...model.of(r) })); // una investigación guardada ya está leída
-      // Las materias cuentan una a una; al tocarlas se abre su carrera
-      const degrees = new Map(has('degree') ? store.records('degree').map(d => [d.id, d]) : []);
-      for (const s of store.all('subjects')) if (degrees.has(s.degree_id)) rows.push({ r: degrees.get(s.degree_id), name: s.title, subject: true, state: { aprobada: 'hecho', cursando: 'curso' }[s.status] || 'pendiente', ...model.of(null, s.title) });
+      const model = classifier(); rules = model.rules;
+      rows = ['book','course','certification','research','case','document'].filter(has).flatMap(k=>store.records(k))
+        .filter(r=>r && r.id && norm(r.title) && (scope !== 'all' || r.kind !== 'certification' || M.originOf(r)?.kind !== 'course'))
+        .map(r=>({ r, name:r.title, state:r.kind==='research'?'hecho':stateOf(r)||'pendiente', ...model.of(r) }));
+      const degrees = new Map(has('degree') ? store.records('degree').map(d=>[d.id,d]) : []);
+      for (const [id,degree] of degrees) for (const s of M.degree.effectiveSubjects(M.degree.subjectsOf(id))) if (norm(s.title)) rows.push({r:degree,name:s.title,subject:s,state:{aprobada:'hecho',cursando:'curso'}[s.status]||'pendiente',...model.of(null,s.title)});
+      const unique = new Map();
+      for (const x of rows) unique.set(x.subject ? 's:'+x.subject.id : 'r:'+x.r.id,x);
+      rows = [...unique.values()];
     };
     load();
-    // General resume: una punta por área, con el promedio de sus habilidades que tienen algo en tu biblioteca.
-    // Dentro de un área cada punta es una habilidad (cinco como mínimo)
-    const count = items => items.filter(x => x.state === 'hecho').length;
-    const skillsIn = (group, list) => list.map(([name]) => {
-      const mine = rows.filter(x => x.skills.some(k => k.group === group && k.name === name)), done = count(mine);
-      return { name, mine, total: mine.length, done, level: levelOf(done), have: levelOf(mine.length) };
+    const count = items=>items.filter(x=>x.state==='hecho').length;
+    const average = (list,key)=>list.length?Math.round(list.reduce((n,a)=>n+a[key],0)/list.length):0;
+    const skillsIn = (group,list)=>list.map(([name])=>{
+      const mine=rows.filter(x=>x.skills.some(k=>k.group===group&&k.name===name)),done=count(mine);
+      return {name,mine,total:mine.length,done,level:levelOf(done),have:levelOf(mine.length)};
     });
-    const average = (list, key) => list.length ? Math.round(list.reduce((n, a) => n + a[key], 0) / list.length) : 0;
     const axesOf = view => {
-      if (view === 'general') return rules.map(([group, name, list]) => {
-        const mine = rows.filter(x => x.skills.some(k => k.group === group)), used = skillsIn(group, list).filter(a => a.total);
-        return { name, mine, total: mine.length, done: count(mine), level: average(used, 'level'), have: average(used, 'have') };
+      if(view==='general')return rules.map(([group,name,list])=>{
+        const mine=rows.filter(x=>x.skills.some(k=>k.group===group)),used=skillsIn(group,list).filter(a=>a.total);
+        return {name,mine,total:mine.length,done:count(mine),level:average(used,'level'),have:average(used,'have')};
       });
-      const [group, , list] = rules.find(g => g[0] === view), all = skillsIn(group, list);
-      const best = [...all].sort((a, b) => b.done - a.done || b.total - a.total);
-      const keep = new Set(best.slice(0, Math.max(5, all.filter(a => a.total).length))); // todo lo que tienes se ve, terminado o no
-      return all.filter(a => keep.has(a));
+      const group=rules.find(g=>g[0]===view);
+      if(!group)return [];
+      const all=skillsIn(group[0],group[2]),best=[...all].sort((a,b)=>b.done-a.done||b.total-a.total||a.name.localeCompare(b.name,'es'));
+      const keep=new Set(best.slice(0,Math.max(5,all.filter(a=>a.total).length)));
+      return all.filter(a=>keep.has(a));
     };
-    const order = { curso: 0, pendiente: 1, hecho: 3 };
-    const body = h('div.radar-wrap');
-    let close;
-    const list = a => h('section.radar-list', { 'aria-live': 'polite' },
-      h('h3', a.name, h('small', a.total ? a.done + ' de ' + a.total + ' terminados' : 'Nada en tu biblioteca todavía')),
-      a.total ? h('ul', [...a.mine].sort((x, y) => (order[x.state] ?? 2) - (order[y.state] ?? 2) || x.name.localeCompare(y.name, 'es'))
-        .map(({ r, name, state }) => h('li', h('a', { href: '#/todo/' + r.id, onclick: e => { e.preventDefault(); close(); M.openEdit('todo', r); } },
-          h('span', name), h('small' + (state === 'hecho' ? '.ok' : ''), STATES[state]?.[0] || KINDS[r.kind].one))))) : null);
-    // Las áreas, cada una con su icono
-    const strip = h('div.radar-areas', { role: 'tablist' }, [['general', 'General'], ...rules].map(([key, label]) =>
-      h('button', { type: 'button', role: 'tab', 'data-area': key, onclick: () => draw(key) }, h('i', areaIcon(key)), h('span', label))));
-    const areas = view => {
-      for (const b of strip.children) {
-        const on = b.dataset.area === view;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-selected', String(on));
-        if (on) requestAnimationFrame(() => { if (strip.isConnected && strip.scrollWidth > strip.clientWidth) strip.scrollTo({ left: b.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
+    const order={curso:0,pendiente:1,hecho:3};
+    const body=h('div.radar-wrap');
+    const list=a=>h('section.radar-list',{'aria-live':'polite'},
+      h('h3',a.name,h('small',a.total?a.done+' de '+a.total+' terminados':'Sin registros asociados')),
+      a.total?h('ul',[...a.mine].sort((x,y)=>order[x.state]-order[y.state]||x.name.localeCompare(y.name,'es')).map(x=>{
+        const {r,name,state}=x,path=scope==='all'?'todo':KINDS[r.kind].route;
+        return h('li',h('a',{href:'#/'+path+'/'+r.id,onclick:e=>{e.preventDefault();close?.();M.openEdit(path,r);}},
+          h('span',name,x.subject?h('small.radar-origin',r.title+(x.subject.term?' · '+x.subject.term:'')):null),
+          h('small'+(state==='hecho'?'.ok':''),x.subject?E.subjectStatus[x.subject.status]||'Pendiente':STATES[state]?.[0]||KINDS[r.kind].one)));
+      })):null);
+    const strip=h('div.radar-areas',{role:'tablist','aria-label':'Áreas de habilidades'},[['general','General'],...rules].map(([key,label])=>
+      h('button',{type:'button',role:'tab','data-area':key,onclick:()=>draw(key,null,0)},h('i',areaIcon(key)),h('span',label))));
+    const areas=view=>{
+      for(const b of strip.children){
+        const on=b.dataset.area===view;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
+        if(on)requestAnimationFrame(()=>{if(strip.isConnected&&strip.scrollWidth>strip.clientWidth)strip.scrollTo({left:Math.max(0,b.offsetLeft-(strip.clientWidth-b.offsetWidth)/2),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});});
       }
       return strip;
     };
-    const draw = (view, chosen) => {
-      seen = [view, chosen];
-      const axes = axesOf(view), at = axes.find(a => a.name === chosen);
-      // Tocar un área o una habilidad enseña qué cuenta
-      const pick = a => draw(view, a.name === chosen ? null : a.name);
-      const chart = radarChart(axes, small, pick, chosen);
-      if (chosen !== undefined) chart.classList.add('still'); // la entrada solo se anima al cambiar de vista
-      const left = strip.scrollLeft;
-      body.replaceChildren(...[
-        areas(view),
-        chart,
-        h('div.radar-key', h('span', h('i.done'), 'Terminado'), h('span', h('i.have'), 'En tu biblioteca')),
-        at ? list(at) : null
-      ].filter(Boolean));
-      strip.scrollLeft = left;
-      if (at) requestAnimationFrame(() => {
-        const item = body.querySelector('.radar-list'), panel = body.closest('.modal-body');
-        if (!item || !panel) return;
-        const rect = item.getBoundingClientRect(), frame = panel.getBoundingClientRect();
-        if (rect.bottom > frame.bottom || rect.top < frame.top) panel.scrollTo({ top: Math.max(0, panel.scrollTop + rect.top - frame.top - 8), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+    strip.addEventListener('keydown',e=>{
+      if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+      const items=[...strip.children],i=Math.max(0,items.indexOf(document.activeElement));
+      const n=e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowRight'?1:-1)+items.length)%items.length;
+      e.preventDefault();draw(items[n].dataset.area,null,0);items[n].focus({preventScroll:true});
+    });
+    const draw=(view='general',chosen=null,page=0,keyboard=false)=>{
+      if(view!=='general'&&!rules.some(g=>g[0]===view))view='general';
+      const all=axesOf(view), pages=Math.max(1,Math.ceil(all.length/RADAR_PAGE));
+      page=Math.max(0,Math.min(pages-1,page));
+      const axes=all.slice(Math.floor(page*all.length/pages),Math.floor((page+1)*all.length/pages)), selected=axes.find(a=>a.name===chosen), ticket=++revision;
+      if(!selected)chosen=null;seen=[view,chosen,page];
+      const small=matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches;
+      const chart=radarChart(axes,small,(a,key)=>draw(view,a.name===chosen?null:a.name,page,key?a.name:false),chosen);
+      if(chosen||keyboard)chart.classList.add('still');
+      const left=strip.scrollLeft, classified=rows.filter(x=>x.skills.length).length, unclassified=rows.filter(x=>!x.skills.length&&!x.generic).length;
+      const prev=btn('Anterior',()=>draw(view,null,page-1)),next=btn('Siguiente',()=>draw(view,null,page+1));
+      prev.disabled=page===0;next.disabled=page===pages-1;
+      body.replaceChildren(...[areas(view),
+        h('div.radar-coverage', h('span',classified+' clasificados'), unclassified?h('span',unclassified+' por clasificar'):null),
+        axes.length?chart:M.ui.emptyState('No hay habilidades en esta área.'),
+        pages>1?h('div.radar-pagination',prev,h('small',String(page+1)+' de '+pages),next):null,
+        h('div.radar-key',h('span',h('i.done'),'Terminado'),h('span',h('i.have'),'En tu biblioteca')),
+        !rows.length?h('p.radar-empty','Añade libros, cursos o materias para empezar a construir tu radar.'):null,
+        selected?list(selected):null].filter(Boolean));
+      strip.scrollLeft=left;
+      if(keyboard)chart.querySelectorAll('.axis')[axes.findIndex(a=>a.name===keyboard)]?.focus({preventScroll:true});
+      if(selected)requestAnimationFrame(()=>{
+        if(ticket!==revision||sorting)return;
+        const item=body.querySelector('.radar-list'),panel=body.closest('.modal-body');
+        if(!item||!panel)return;
+        const rect=item.getBoundingClientRect(),frame=panel.getBoundingClientRect();
+        if(rect.bottom>frame.bottom||rect.top<frame.top)panel.scrollTo({top:Math.max(0,panel.scrollTop+rect.top-frame.top-8),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
       });
     };
-    /* La clasificación: qué hay en cada habilidad; tocar algo permite cambiarlo */
-    const find = finder('Buscar materia, curso, libro o habilidad…', () => sort()), found = h('div.sorter');
-    const sort = () => {
-      const group = (label, all, small, list = find.hit(label) ? all : all.filter(x => find.hit(x.name))) => list.length ? h('section.radar-list', h('h3', label, h('small', small || String(list.length))),
-        h('ul', [...list].sort((x, y) => x.name.localeCompare(y.name, 'es')).map(x => h('li', h('button', { type: 'button', onclick: () => assign(x) }, h('span', x.name), h('small', x.mark ? 'Puesto por ti' : x.guess ? 'Modelo' : scope === 'all' ? x.subject ? 'Materia' : KINDS[x.r.kind].one : '')))))) : null;
-      if (found.parentNode !== body) body.replaceChildren(found);
-      const out = [group('Sin clasificar', rows.filter(x => !x.skills.length && !x.generic)),
-        rules.map(([key, label, list]) => { const parts = list.map(([name]) => group(name, rows.filter(x => x.skills.some(k => k.group === key && k.name === name)))).filter(Boolean); return parts.length ? [h('h4', label), h('div.sorter-area', parts)] : null; }),
-        group('Genéricas, sin peso', rows.filter(x => x.generic))].flat(2).filter(Boolean);
-      found.replaceChildren(...(out.length ? out : [M.ui.emptyState(find.input.value ? 'Sin resultados' : 'Nada en tu biblioteca todavía')]));
+    const found=h('div.sorter'),find=finder('Buscar materia, curso, libro o habilidad…',()=>sort());
+    const sort=()=>{
+      const group=(label,all)=>{const own=find.hit(label)?all:all.filter(x=>find.hit(x.name)||x.subject&&find.hit(x.r.title));
+        return own.length?h('section.radar-list',h('h3',label,h('small',String(own.length))),h('ul',[...own].sort((a,b)=>a.name.localeCompare(b.name,'es')).map(x=>
+          h('li',h('button',{type:'button',onclick:()=>assign(x)},h('span',x.name,x.subject?h('small.radar-origin',x.r.title):null),h('small',x.mark?'Puesto por ti':x.guess?'Modelo':x.subject?'Materia':KINDS[x.r.kind].one)))))):null;};
+      if(found.parentNode!==body)body.replaceChildren(found);
+      const out=[group('Sin clasificar',rows.filter(x=>!x.skills.length&&!x.generic)),
+        ...rules.flatMap(([key,label,skills])=>{const parts=skills.map(([name])=>group(name,rows.filter(x=>x.skills.some(k=>k.group===key&&k.name===name)))).filter(Boolean);return parts.length?[h('h4',label),h('div.sorter-area',parts)]:[];}),
+        group('Genéricas, sin peso',rows.filter(x=>x.generic))].filter(Boolean);
+      found.replaceChildren(...(out.length?out:[M.ui.emptyState(find.input.value?'Sin resultados':'Nada en tu biblioteca todavía')]));
     };
-    const assign = x => assignSkills(x, rows.map(y => y.name), () => {
-      const at = body.parentElement.scrollTop;
-      load(); sort();
-      body.parentElement.scrollTop = at;
+    const assign=x=>assignSkills(x,rows.map(y=>y.name),()=>{
+      const panel=body.closest('.modal-body'),at=panel?.scrollTop||0;
+      load();if(sorting)sort();else draw(...seen);if(panel)panel.scrollTop=at;
     });
-    const flip = btn('Ver clasificación', () => {
-      sorting = !sorting;
-      flip.textContent = sorting ? 'Ver radar' : 'Ver clasificación';
-      find.input.hidden = !sorting;
-      if (sorting) sort(); else draw(...seen);
-      if (body.parentElement) body.parentElement.scrollTop = 0;
+    const flip=btn('Ver clasificación',()=>{
+      sorting=!sorting;revision++;flip.textContent=sorting?'Ver radar':'Ver clasificación';find.input.hidden=!sorting;
+      if(sorting)sort();else draw(...seen);
+      const panel=body.closest('.modal-body');if(panel)panel.scrollTop=0;
     });
-    find.input.hidden = true;
-    if (sorted) flip.click(); else draw('general');
-    close = M.ui.modal(sorted ? 'Clasificación' : scope === 'all' ? 'Radar de habilidades' : 'Radar · ' + KINDS[scope].many, body, c => [find.input, flip, btn('Cerrar', c)], { wide: true, radar: true });
+    find.input.hidden=true;
+    if(sorted)flip.click();else draw('general');
+    close=M.ui.modal(sorted?'Clasificación':scope==='all'?'Radar de habilidades':'Radar · '+(KINDS[scope]?.many||'Todo'),body,c=>[find.input,flip,btn('Cerrar',c)],{wide:true,radar:true});
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
@@ -4989,6 +5203,11 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   const isPhone = () => matchMedia('(max-width:700px)').matches;
   const short = d => fdate(d).replace(/ \d{4}$/, '');
   function shelfLine(r) {
+    if (r.kind === 'degree') {
+      const p = M.degree.progressOf(r), base = [r.institution, E.degreeLevel[r.level]].filter(Boolean);
+      if (p.count) base.push(p.ok.length + '/' + p.count + ' materias');
+      return base.join(' · ') || KINDS.degree.one;
+    }
     const real = r.plan_time && r.status !== 'completado' && r.study_status !== 'aprendido' ? M.planDates().get(r.id) : null;
     const done = stateOf(r) === 'hecho' && (r.finished_on || r.obtained_on);
     if (r.kind === 'certification' && r.issued_on) return fdate(r.issued_on) + (byWho(r) ? ' · ' + byWho(r) : '');
@@ -5098,10 +5317,11 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const cols = () => kind === 'course' || kind === 'book' ? filled(spec.columns(), all) : spec.columns();
     const draw = () => {
       const q = norm(s.q), test = s.tile == null ? null : tiles[s.tile][1];
+      const subjects = kind === 'degree' && q ? new Set(store.all('subjects').filter(x => norm([x.title,x.code,x.term].join(' ')).includes(q)).map(x => x.degree_id)) : null;
       const lent = kind === 'book' && s.lent;
       const rows = all.filter(r => (lent ? r.holding === 'prestado' || r.holding === 'me_prestaron' : !test || test(r)) &&
         (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
-        (!q || norm([r.title, M.authorNames(r), r.holder, r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
+        (!q || subjects?.has(r.id) || norm([r.title, M.authorNames(r), r.holder, r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
         .sort((a, b) => (lent ? (a.holding === 'me_prestaron') - (b.holding === 'me_prestaron') : 0) || STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || rank(a) - rank(b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       let content;
       if (!all.length) content = emptyState(kind === 'degree' ? 'Sube el PDF de tu pensum o de tu récord de notas y las materias se ponen solas.' : 'Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
@@ -5194,7 +5414,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const ids = new Set([rec.id]);
     for (const e of store.db.history) {
       const row = e.after || e.before || {};
-      if ([row.book_id, row.course_id, row.node_id, row.certification_id, row.document_id, row.competency_id, row.source_id, row.target_id].includes(rec.id)) ids.add(e.row_id);
+      if ([row.book_id, row.course_id, row.degree_id, row.node_id, row.certification_id, row.document_id, row.competency_id, row.source_id, row.target_id].includes(rec.id)) ids.add(e.row_id);
     }
     return h('section.block', h('header', h('h3', 'Histórico de cambios')), historyList(e => ids.has(e.row_id)));
   }
