@@ -2136,7 +2136,6 @@ window.M = window.M || {};
         if (row.status === 'terminado' && !row.finished_on) fail('Un libro terminado necesita fecha de finalización', 'finished_on');
       }
       if (table === 'lessons') {
-        if (row.duration_seconds != null && row.remaining_seconds != null && row.remaining_seconds > row.duration_seconds) fail('El tiempo restante supera la duración','remaining');
       }
       if (table === 'courses' && row.status === 'completado' && !row.finished_on) fail('Un curso completado necesita fecha de finalización', 'finished_on');
       if (table === 'subjects' && byId[row.degree_id]?.kind !== 'degree') fail('La materia debe pertenecer a una carrera');
@@ -2583,17 +2582,15 @@ window.M = window.M || {};
   }
 
   const lessonSeconds = l => Number.isFinite(l.duration_seconds) && l.duration_seconds > 0 ? Math.round(l.duration_seconds) : l.minutes > 0 ? Math.round(l.minutes*60) : 0;
-  const lessonRemaining = l => l.done_on ? 0 : Math.max(0,Math.min(lessonSeconds(l),l.remaining_seconds == null ? lessonSeconds(l) : l.remaining_seconds));
   const lessonTime = sec => { sec=Math.max(0,Math.round(sec||0)); const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60; return [h&&h+' h',m&&m+' min',s&&s+' s'].filter(Boolean).join(' ')||'0 min'; };
-  function courseProgress(db, c) {
-    if (c.status === 'completado') return 100;
-    const lessons = db.lessons.filter(l => l.course_id === c.id);
-    if (!lessons.length) return c.progress || 0;
-    const total=lessons.reduce((n,l)=>n+lessonSeconds(l),0);
-    const ratio=total && lessons.every(l=>lessonSeconds(l)>0)
-      ? 1-lessons.reduce((n,l)=>n+lessonRemaining(l),0)/total
-      : lessons.reduce((n,l)=>n+(l.done_on?1:lessonSeconds(l)?1-lessonRemaining(l)/lessonSeconds(l):0),0)/lessons.length;
-    return Math.round(100*Math.max(0,Math.min(1,ratio)));
+  const durationClock = sec => sec == null ? '' : [Math.floor(sec/3600),String(Math.floor(sec%3600/60)).padStart(2,'0'),String(sec%60).padStart(2,'0')].join(':');
+  function parseDuration(v,k) {
+    if(v==null||String(v).trim()==='') return null;
+    const value=String(v).trim(), p=value.split(':');
+    if(!/^\d+(?::\d{1,2}){0,2}$/.test(value)||p.slice(1).some(n=>Number(n)>=60)) throw new M.StoreError('Usa horas:minutos:segundos o minutos',k);
+    const sec=p.length===1?Number(p[0])*60:p.reduce((n,x)=>n*60+Number(x),0);
+    if(!Number.isSafeInteger(sec)) throw new M.StoreError('Duración no válida',k);
+    return sec;
   }
 
   /** Cumplimiento de actividades planificadas en un rango (las futuras no cuentan). */
@@ -2603,7 +2600,7 @@ window.M = window.M || {};
     return { done, total: list.length, value: list.length ? done / list.length : null };
   }
 
-  M.metrics = { events, sum, ranges, compare, series, goalProgress, compliance, byDiscipline, certState, courseProgress, lessonSeconds, lessonRemaining, lessonTime, activityRate, firstRecord };
+  M.metrics = { events, sum, ranges, compare, series, goalProgress, compliance, byDiscipline, certState, lessonSeconds, lessonTime, durationClock, parseDuration, activityRate, firstRecord };
 })(window.M);
 </script>
 <script>
@@ -3214,6 +3211,7 @@ window.M = window.M || {};
       ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path' }] : [])];
     const pathOf = tid => store.topicPath(tid).map(x => x.name).join(' › ');
     const values = { ...rec, contents: kind === 'course' && id ? lessonsOf(id).map(l => l.title).join('\n') : '', is_path: kind === 'course' && !!id && lessonsOf(id).length > 0, authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
+    if(kind === 'course') values.duration_text = metrics.durationClock(rec.duration_hours == null ? null : Math.round(rec.duration_hours * 3600));
     const fields = [
       ...spec.fields(rec).filter(f => f.first),
       ...([{ k: 'title', label: kind === 'certification' ? 'Nombre de la certificación' : kind === 'insight' ? 'Enseñanza en una frase' : kind === 'course' || kind === 'competency' || kind === 'route' || kind === 'author' || kind === 'case' || kind === 'degree' ? 'Nombre' : 'Título', req: true, wide: true }]),
@@ -3350,7 +3348,7 @@ window.M = window.M || {};
       const end = rec.finished_on || rec.issued_on || before.finished_on || before.issued_on || today();
       if (kind === 'document') Object.assign(row, { doc_type: row.doc_type || 'manual', study_status: STATE_OF.document[step], progress: rec.progress || 0 });
       if (kind === 'course' || kind === 'book') Object.assign(row, { status: STATE_OF[kind][step], finished_on: step === 2 ? end : null });
-      if (kind === 'course') row.progress = step === 2 ? 100 : rec.progress || before.progress || 0;
+      // Los porcentajes históricos no definen la finalización de los cursos.
       if (kind === 'certification') Object.assign(row, { status: STATE_OF.certification[step], issued_on: step === 2 ? end : row.issued_on || null });
       if (kind === 'research') row.conserved_on = row.conserved_on || today();
       if (kind === 'case') Object.assign(row, { subject: row.subject || 'empresa', outcome: row.outcome || 'exito', study_status: STATE_OF.case[step] });
@@ -3377,19 +3375,16 @@ window.M = window.M || {};
   function logSession(nodeId, preset = {}) {
     const rec = nodeId ? store.record(nodeId) : null;
     const studyable = store.all('nodes').filter(n => ['book', 'course', 'research', 'certification', 'document', 'case'].includes(n.kind) && !M.courseEvidenceOf(store.db,n.id)).map(n => [n.id, n.title]);
-    const manual = rec?.kind === 'course' && !store.all('lessons').some(l => l.course_id === rec.id);
     formModal('Registrar sesión de estudio', [
       ...(nodeId ? [] : [{ k: 'node_id', label: 'Sobre', type: 'select', options: studyable, wide: true }]),
       { k: 'on_date', label: 'Fecha', type: 'date', req: true, def: today(), max: today() },
       { k: 'minutes', label: 'Minutos', type: 'number', req: true, min: 1, max: 1440 },
-      ...(manual ? [{ k: 'progress', label: 'Voy por el % del curso', type: 'number', min: 0, max: 100, def: rec.progress }] : []),
       { k: 'note', label: 'Nota', type: 'textarea' }
     ], preset, v => {
       if (v.on_date > today()) throw new M.StoreError('Una sesión no puede tener fecha futura', 'on_date');
       const node = nodeId || v.node_id || null;
       const ops = [];
       ops.push(add('sessions', { node_id: node, on_date: v.on_date, minutes: v.minutes, note: v.note }));
-      if (manual && v.progress != null && v.progress !== rec.progress) ops.push(upd('courses', { id: node, progress: v.progress }));
       const n = node && store.record(node);
       if (n?.kind === 'book' && n.status === 'pendiente') ops.push(upd('books', { id: node, status: 'leyendo', started_on: n.started_on || v.on_date }));
       if (n?.kind === 'course' && n.status === 'pendiente') ops.push(upd('courses', { id: node, status: 'en_curso', started_on: n.started_on || v.on_date }));
@@ -3516,45 +3511,33 @@ window.M = window.M || {};
     const day = M.planDates?.().get(r.id)?.from || r.plan_from || r.started_on;
     return day ? fdate(day) + (r.plan_time ? ' · ' + r.plan_time : '') : '—';
   };
-  /** El avance de un curso solo existe si es una ruta: lo dan sus checks, nadie lo escribe. */
-  M.routeProgress = r => store.all('lessons').some(l => l.course_id === r.id) ? metrics.courseProgress(store.db, r) : 0;
-  /** Un itinerario contiene cursos independientes con su enlace y avance. */
+  /** Itinerario: duración declarada y finalización estrictamente manual. */
   function courseParts(rec) {
     const lessons=lessonsOf(rec.id);
     if(!lessons.length)return null;
-    const complete=rec.status==='completado', modules=[...new Set(lessons.map(l=>l.module||'Sin módulo'))];
-    const duration=l=>metrics.lessonSeconds(l), remaining=l=>metrics.lessonRemaining(l);
-    const clock=s=>s==null||s===0?'':Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-    const time=(v,k)=>{if(v==null||v==='')return null; const p=String(v).trim().split(':'); if(!/^\d+(?::\d{1,2}){0,2}$/.test(String(v).trim())||p.length>3||p.slice(1).some(n=>Number(n)>=60))throw new M.StoreError('Usa horas:minutos:segundos o minutos',k); return p.length===1?Number(p[0])*60:p.reduce((n,x)=>n*60+Number(x),0);};
+    const modules=[...new Set(lessons.map(l=>l.module||'Sin módulo'))], duration=metrics.lessonSeconds;
     const edit=l=>formModal(l?'Editar curso del itinerario':'Añadir curso al itinerario',[
       {k:'title',label:'Curso',req:true,wide:true},{k:'instructor',label:'Instructor',wide:true},
       {k:'url',label:'Enlace del curso',type:'url',wide:true},
       {k:'module',label:'Módulo',list:[...new Set(lessons.map(x=>x.module).filter(Boolean))]},
-      {k:'duration',label:'Duración (h:mm:ss)',placeholder:'1:24:06',half:true},
-      {k:'remaining',label:'Restante (h:mm:ss)',placeholder:'0:27:52',half:true},
-      {k:'done_on',label:'Completado el',type:'date',max:today(),half:true}
-    ],{...l,module:l?.module||lessons.at(-1)?.module,duration:clock(l?duration(l):null),remaining:l&&l.done_on?'0:00:00':l&&l.remaining_seconds!=null?clock(remaining(l))||'0:00:00':''},v=>{
-      const total=time(v.duration,'duration'), left=time(v.remaining,'remaining');
-      if(left!=null&&total==null)throw new M.StoreError('Indica también la duración total','duration');
-      if(left!=null&&left>total)throw new M.StoreError('El restante no puede superar la duración','remaining');
-      if(v.done_on&&v.done_on>today())throw new M.StoreError('La fecha no puede ser futura','done_on');
-      const done=v.done_on||(left===0&&total>0?today():null), row={course_id:rec.id,module:v.module||'',title:v.title,instructor:v.instructor,url:v.url,minutes:total==null?null:total/60,duration_seconds:total,remaining_seconds:done?0:left,done_on:done,position:l?.position??(lessons.at(-1)?.position??-1)+1};
+      {k:'duration',label:'Duración (h:mm:ss)',placeholder:'1:24:06',half:true}
+    ],{...l,module:l?.module||lessons.at(-1)?.module,duration:l?metrics.durationClock(l.duration_seconds!=null||l.minutes!=null?duration(l):null):''},v=>{
+      const total=metrics.parseDuration(v.duration,'duration');
+      const row={course_id:rec.id,module:v.module||'',title:v.title,instructor:v.instructor,url:v.url,minutes:total==null?null:total/60,duration_seconds:total,position:l?.position??(lessons.at(-1)?.position??-1)+1};
       store.apply([l?upd('lessons',{id:l.id,...row}):add('lessons',row)]);
     });
-    const total=lessons.reduce((n,l)=>n+duration(l),0), left=lessons.reduce((n,l)=>n+remaining(l),0), done=lessons.filter(l=>l.done_on).length;
+    const total=lessons.reduce((n,l)=>n+duration(l),0), done=lessons.filter(l=>l.done_on).length;
     const row=l=>{
-      const full=duration(l), rem=remaining(l), started=!l.done_on&&full>0&&rem<full;
-      const state=l.done_on?'Completado · '+fdate(l.done_on):started?'En curso · restan '+metrics.lessonTime(rem):'Pendiente';
+      const full=duration(l), finished=!!l.done_on;
       return h('li.itinerary-item',
-        complete?icon('book',17):h('input',{type:'checkbox',checked:!!l.done_on,'aria-label':'Completar '+l.title,onchange:e=>attempt(()=>store.apply([upd('lessons',{id:l.id,done_on:e.target.checked?today():null,remaining_seconds:e.target.checked?0:full||null})]))}),
+        h('input',{type:'checkbox',checked:finished,'aria-label':'Completado: '+l.title,onchange:e=>{if(!attempt(()=>store.apply([upd('lessons',{id:l.id,done_on:e.target.checked?today():null})])))e.target.checked=finished;}}),
         h('div.itinerary-content',l.url?h('a.itinerary-link',{href:l.url,target:'_blank',rel:'noopener noreferrer'},l.title,icon('arrow-up-right',12)):h('b',l.title),
           h('small.muted',[l.instructor,full&&metrics.lessonTime(full)].filter(Boolean).join(' · ')),
-          h('small.itinerary-state'+(l.done_on?'.finished':started?'.active':''),state),
-          started?progress(1-rem/full):null),
-        !complete?iconBtn('edit','Editar '+l.title,()=>edit(l)):null);
+          h('small.itinerary-state'+(finished?'.finished':''),finished?'Completado':'Pendiente')),
+        iconBtn('edit','Editar '+l.title,()=>edit(l)));
     };
-    return h('section.block.itinerary',h('header',h('h3','Itinerario de aprendizaje'),!complete&&btn('Curso',()=>edit(null),{icon:'plus'})),
-      h('div.itinerary-overview',h('b',done+' de '+lessons.length+' completados'),h('span.muted',total?metrics.lessonTime(total)+' en total':null),progress(metrics.courseProgress(store.db,rec)/100),total&&lessons.every(l=>duration(l)>0)&&!complete?h('small.muted',metrics.lessonTime(left)+' pendientes'):null),
+    return h('section.block.itinerary',h('header',h('h3','Itinerario de aprendizaje'),btn('Curso',()=>edit(null),{icon:'plus'})),
+      h('div.itinerary-overview',h('b',done+' de '+lessons.length+' completados'),h('span.muted',total?metrics.lessonTime(total)+' de duración registrada':null)),
       modules.map(m=>[modules.length>1||m!=='Sin módulo'?h('h4.group',m):null,recordRows(lessons.filter(l=>(l.module||'Sin módulo')===m),row)]));
   }
 
@@ -3617,7 +3600,8 @@ window.M = window.M || {};
         { k: 'platform', label: 'Plataforma', half: true, list: [...new Set(store.records('course').map(c => c.platform).filter(Boolean))] },
         { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true, half: true },
         { k: 'is_path', label: 'Es una ruta', type: 'switch', half: true },
-        { k: 'contents', label: 'Cursos de la ruta', type: 'textarea', rows: 6, when: v => v.is_path, placeholder: 'Escribe uno por línea, o pega la lista completa', hint: 'Cada curso conserva su enlace y avance si mantienes su nombre. Quitar una línea elimina ese curso del itinerario.' },
+        { k: 'duration_text', label: 'Duración (h:mm:ss)', placeholder: '2:30:00', half: true },
+        { k: 'contents', label: 'Cursos de la ruta', type: 'textarea', rows: 6, when: v => v.is_path, placeholder: 'Escribe uno por línea, o pega la lista completa', hint: 'Cada curso conserva su enlace, duración y estado si mantienes su nombre. Quitar una línea elimina ese curso del itinerario.' },
         { k: 'finished_on', label: 'Terminado el', type: 'date', wide: true, when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy' },
         { k: 'plan_from', label: 'Empiezo el', type: 'date', half: true },
         { k: 'plan_to', label: 'Pienso terminar el', type: 'date', half: true },
@@ -3633,10 +3617,10 @@ window.M = window.M || {};
         const want = ['plan_from', 'plan_to', 'plan_time'], changed = want.some(k => k in d && (d[k] || null) !== (rec?.[k] || null));
         if (changed && want.some(k => d[k])) for (const [k, ask] of [['plan_from', 'cuándo empiezas'], ['plan_to', 'cuándo piensas terminar'], ['plan_time', 'a qué hora lo estudias']])
           if (!d[k]) throw new M.StoreError('Para ponerlo en el cronograma, indica ' + ask, k);
-        if ('progress' in d) d.progress = d.progress || 0;
+        if ('duration_text' in d) { const seconds=metrics.parseDuration(d.duration_text,'duration_text'); d.duration_hours=seconds==null?null:seconds/3600; delete d.duration_text; }
         if (d.status === 'en_curso' && !d.started_on) d.started_on = today();
         if (d.status === 'completado') {
-          d.finished_on = d.finished_on || today(); d.progress = 100;
+          d.finished_on = d.finished_on || today();
         }
         else d.finished_on = null;
       },
@@ -3663,12 +3647,11 @@ window.M = window.M || {};
         { label: 'Termina', width: '150px', get: M.endCell, sort: r => M.planDates?.().get(r.id)?.to || '9999' },
         { label: 'Disciplina', get: topicName },
         { label: 'Estado', width: '115px', get: r => badge(E.courseStatus[r.status], tone[r.status]), sort: r => r.status },
-        { label: 'Progreso', width: '150px', get: r => progress(metrics.courseProgress(store.db, r) / 100), sort: r => metrics.courseProgress(store.db, r) },
-        { label: 'Duración', width: '90px', num: true, get: r => r.duration_hours != null ? num(r.duration_hours) + ' h' : '—', sort: r => r.duration_hours || 0 },
+        { label: 'Duración', width: '90px', num: true, get: r => r.duration_hours != null ? metrics.lessonTime(r.duration_hours * 3600) : '—', sort: r => r.duration_hours || 0 },
         { label: 'Finalizado', width: '115px', get: r => r.finished_on ? fdate(r.finished_on) : '—', sort: r => r.finished_on || '' },
         { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort }
       ],
-      summary: rec => rec.status === 'completado' ? [facts([['Estado',badge('Terminado','pos')],['Finalización',rec.finished_on && fdate(rec.finished_on)],['Institución',rec.institution],['Plataforma',rec.platform],['Instructor',rec.instructor],['Duración',rec.duration_hours != null && num(rec.duration_hours)+' h'],['Inicio',rec.started_on && fdate(rec.started_on)],['Enlace',extLink(rec.url,rec)]]), courseParts(rec), prose('Notas',rec.notes), refresher(rec)] : [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Progreso', store.all('lessons').some(l => l.course_id === rec.id) && progress(metrics.courseProgress(store.db, rec) / 100)], ['Duración', rec.duration_hours != null && num(rec.duration_hours) + ' h'], ['Días', M.daysCell(rec)], ['Termina según cronograma', rec.plan_to && M.endCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url, rec)]]), refresher(rec)],
+      summary: rec => rec.status === 'completado' ? [facts([['Estado',badge('Terminado','pos')],['Finalización',rec.finished_on && fdate(rec.finished_on)],['Institución',rec.institution],['Plataforma',rec.platform],['Instructor',rec.instructor],['Duración',rec.duration_hours != null ? metrics.lessonTime(rec.duration_hours*3600) : null],['Inicio',rec.started_on && fdate(rec.started_on)],['Enlace',extLink(rec.url,rec)]]), courseParts(rec), prose('Notas',rec.notes), refresher(rec)] : [courseParts(rec), facts([['Institución', rec.institution], ['Plataforma', rec.platform], ['Duración', rec.duration_hours != null ? metrics.lessonTime(rec.duration_hours*3600) : null], ['Días', M.daysCell(rec)], ['Termina según cronograma', rec.plan_to && M.endCell(rec)], ['Inicio', rec.started_on && fdate(rec.started_on)], ['Finalización', rec.finished_on && fdate(rec.finished_on)], ['Enlace', extLink(rec.url, rec)]]), refresher(rec)],
       work: rec => {
         const tests = store.all('assessments').filter(a => a.course_id === rec.id);
         const openTest = () => formModal('Añadir evaluación', [
@@ -5171,7 +5154,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
           const lessons=kind==='course'?lessonsBy.get(r.id):null;
           if(lessons?.length){
             for(const lesson of lessons){
-              const status=lesson.done_on||r.status==='completado'?'hecho':lesson.remaining_seconds!=null&&Number(lesson.remaining_seconds)<Number(lesson.duration_seconds||lesson.minutes*60)?'curso':'pendiente';
+              const status=lesson.done_on?'hecho':'pendiente';
               rows.push({r,lesson,name:lesson.title,state:status,...model.of({title:lesson.title,topic_id:null})});
             }
           }else rows.push({r,name:r.title,state:r.kind==='research'?'hecho':stateOf(r)||'pendiente',...model.of(r)});
@@ -5349,8 +5332,8 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   const filled = (cols, rows) => cols.filter(c => rows.some(r => (c.get(r) ?? '—') !== '—'));
   const progressCell = r => {
     if (r.kind === 'degree') { const d = M.degree.progressOf(r); return d.list.length ? progress(d.ratio) : '—'; }
-    const p = r.kind === 'course' ? M.routeProgress(r) : r.kind === 'document' ? r.progress || 0 : 0;
-    return p || (r.kind === 'course' && r.status === 'en_curso') ? progress(p / 100) : '—';
+    const p = r.kind === 'document' ? r.progress || 0 : 0;
+    return p ? progress(p / 100) : '—';
   };
 
   /* En el teléfono la biblioteca es una estantería: portadas para los libros, fichas para lo demás */
@@ -5446,7 +5429,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       { label: 'Autor o entidad', get: r => byWho(r) || '—', sort: byWho },
       { label: 'Empieza', width: '150px', get: M.startCell, sort: r => (r.plan_from || r.started_on || '9999') + (r.plan_time || '') },
       { label: 'Días', width: '170px', get: M.daysCell, sort: M.daysSort },
-      { label: 'Avance', width: '140px', get: progressCell, sort: r => r.kind === 'course' ? metrics.courseProgress(store.db, r) : r.progress || 0 },
+      { label: 'Avance', width: '140px', get: progressCell, sort: r => r.kind === 'document' ? r.progress || 0 : 0 },
       { label: 'Disciplina', get: r => M.topicName(r), sort: r => M.topicName(r) },
       { label: 'Estado', width: '120px', get: r => STATES[stateOf(r)] ? badge(...STATES[stateOf(r)]) : '—', sort: r => order[stateOf(r)] }
     ], all);
@@ -5578,7 +5561,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       h('b', new Date(e.at).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' })),
       badge(OPS[e.op][0], OPS[e.op][1]), h('span', TABLE_NAMES[e.table_name]),
       h('span.grow.muted', e.op === 'UPDATE'
-        ? Object.keys(e.after).filter(k => k !== 'topic_id' && FILE_FIELDS[k] !== null).map(k => FILE_FIELDS[k] ? FILE_FIELDS[k] + (e.after[k] ? ' cambiada' : ' quitada') : (FIELD_NAMES[k] || k.replace(/_/g, ' ')) + ': ' + shown(e.before[k]) + ' → ' + shown(e.after[k])).join(' · ') || (('topic_id' in e.after) ? 'clasificación' : 'actualizado')
+        ? Object.keys(e.after).filter(k => k !== 'topic_id' && FILE_FIELDS[k] !== null && !(e.table_name === 'courses' && k === 'progress') && !(e.table_name === 'lessons' && k === 'remaining_seconds')).map(k => FILE_FIELDS[k] ? FILE_FIELDS[k] + (e.after[k] ? ' cambiada' : ' quitada') : (FIELD_NAMES[k] || k.replace(/_/g, ' ')) + ': ' + shown(e.before[k]) + ' → ' + shown(e.after[k])).join(' · ') || (('topic_id' in e.after) ? 'clasificación' : 'actualizado')
         : shown((e.after || e.before).title || (e.after || e.before).name || (e.after || e.before).description || (e.after || e.before).body || '')))))
       : emptyState('Sin cambios registrados todavía.');
   }
@@ -5604,7 +5587,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       const d = { ...rec, status };
       SPECS[rec.kind].normalize(d, rec);
       const row = { id: rec.id, status, started_on: d.started_on || null, finished_on: d.finished_on || null,
-        ...(rec.kind === 'book' ? { current_page: d.current_page } : rec.kind === 'course' ? { progress: d.progress } : {}) };
+        ...(rec.kind === 'book' ? { current_page: d.current_page } : {}) };
       // Un toque y listo; si fue sin querer, se deshace desde el aviso
       const before = Object.fromEntries(Object.keys(row).map(k => [k, rec[k] ?? null]));
       const put = (x, mark) => attempt(() => store.apply([{ t: table_, op: 'update', row: x }, ...rest.map(s => ({ t: 'subjects', op: 'update', row: { id: s.id, status: mark || s.status } }))]));
@@ -5836,15 +5819,16 @@ window.M = window.M || {};
     const db = store.db;
     const last = id => db.sessions.filter(s => s.node_id === id).reduce((a, s) => s.on_date > a ? s.on_date : a, '');
     const item = (rec, ratio, pending, tracked) => {
-      const on = tracked ? [last(rec.id), rec.progress_on || ''].sort().pop() : '';
+      const on = tracked ? [last(rec.id), rec.kind==='course'?'':rec.progress_on || ''].sort().pop() : '';
       const since = on || rec.started_on;
       return { rec, ratio, pending, tracked, last: on, idle: tracked && since ? Math.round((parse(t) - parse(since)) / 864e5) : null };
     };
     const all = [
       ...store.records('book').filter(b => b.status === 'leyendo').map(b => ({ ...item(b, null, '—', true), text: [M.daysOf(b) && M.daysOf(b).n !== item(b, null, '—', true).idle && 'Llevas ' + M.span(M.daysOf(b).n), b.total_pages && plural(b.total_pages, 'página', 'páginas')].filter(Boolean).join(' · ') || null })),
       ...store.records('course').filter(c => c.status === 'en_curso').map(c => {
-        const left = db.lessons.filter(l => l.course_id === c.id && !l.done_on).length;
-        return item(c, db.lessons.some(l => l.course_id === c.id) ? metrics.courseProgress(db, c) / 100 : null, left ? plural(left, 'lección', 'lecciones') : '—', true);
+        const parts=db.lessons.filter(l => l.course_id === c.id);
+        const total=c.duration_hours != null ? c.duration_hours*3600 : parts.reduce((n,l)=>n+metrics.lessonSeconds(l),0);
+        return {...item(c,null,'—',true), text: [parts.length ? parts.filter(l=>l.done_on).length+' de '+parts.length+' completados' : '',total ? metrics.lessonTime(total) : ''].filter(Boolean).join(' · ') || null};
       }),
       ...store.records('case').filter(c => c.study_status === 'aprendiendo').map(c => ({ ...item(c, null, '—', true), text: M.E.caseSubject[c.subject] + ' · ' + M.E.caseOutcome[c.outcome] })),
       ...store.records('document').map(d => ({ d, state: M.docState(d, t) }))
@@ -6213,7 +6197,7 @@ window.M = window.M || {};
   const nextPart = id => {
     const parts = store.all('lessons').filter(l => l.course_id === id).sort((a, b) => a.position - b.position), next = parts.find(l => !l.done_on);
     if (!parts.length) return null;
-    const text = parts.filter(l => l.done_on).length + '/' + parts.length + (next ? ' · Sigue: ' + next.title + (next.remaining_seconds!=null&&metrics.lessonSeconds(next)>metrics.lessonRemaining(next)?' · '+metrics.lessonTime(metrics.lessonRemaining(next))+' restantes':'') : ' · completa');
+    const text = parts.filter(l => l.done_on).length + '/' + parts.length + (next ? ' · Sigue: ' + next.title : ' · completa');
     return next?.url ? h('a.plan-where',{href:next.url,target:'_blank',rel:'noopener noreferrer',title:text},text+' ↗') : h('span.plan-where', { title: text }, text);
   };
   const planLinks = (x, date) => x.courses.map(c => {
