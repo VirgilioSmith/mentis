@@ -1963,6 +1963,15 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .radar .axis.none .name{opacity:.76}
 @media(max-width:700px){.radar-wrap>.radar{max-width:min(100%,460px);max-height:none}.radar-areas{scroll-snap-type:x proximity}.radar-areas button{scroll-snap-align:center}}
 </style>
+<style>
+.focus-heading{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.schedule-focus{display:inline-flex;align-items:center;flex-shrink:0;font-size:10px}
+.schedule-focus button{font:inherit;color:inherit;background:transparent;border:0;padding:2px 4px;cursor:pointer;line-height:1.2}
+.schedule-focus .focus-start{font-size:17px;opacity:.75}
+.focus-panel{display:inline-flex;align-items:center;gap:4px}
+.schedule-focus [hidden]{display:none!important}
+.focus-time{font-variant-numeric:tabular-nums}
+</style>
 </head>
 <body>
 <div id="native-top" aria-hidden="true"></div>
@@ -6214,7 +6223,51 @@ window.M = window.M || {};
     if (!matchMedia('(max-width:700px)').matches || e.target.closest('a,input')) return;
     (e.target.closest('.plan-row') || e.currentTarget.querySelector('.plan-row'))?.querySelector('input').click();
   };
-  const planCard = (x, date) => h('li.plan-slot', { onclick: tapMark, ...(date === today() ? { 'data-from': minutesOf(x.start_time), 'data-to': minutesOf(x.start_time) + x.minutes } : {}) }, h('small', range(x)), planLinks(x, date));
+
+  // Pomodoro local al horario: no modifica sesiones ni datos académicos.
+  let focusTimer=null, focusAudio=null;
+  const focusKey=(x,date)=>date+'|'+x.start_time+'|'+x.minutes;
+  function focusBell(){
+    try { if(!focusAudio)return; const o=focusAudio.createOscillator(),g=focusAudio.createGain(),t=focusAudio.currentTime; o.frequency.value=740;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.6);o.connect(g);g.connect(focusAudio.destination);o.start(t);o.stop(t+.65); } catch(e){}
+  }
+  function focusTick(){
+    const f=focusTimer;
+    if(f&&!f.paused&&!f.done){
+      while(Date.now()>=f.end&&!f.done){
+        focusBell();
+        if(f.i+1===f.parts.length){f.done=true;M.ui.toast('Pomodoro finalizado');break;}
+        f.i++;f.end+=f.parts[f.i].ms;M.ui.toast(f.parts[f.i].label);
+      }
+    }
+    document.querySelectorAll('.schedule-focus').forEach(el=>{
+      const active=f&&el.dataset.key===f.key;
+      el.querySelector('.focus-start').hidden=!!active;
+      const panel=el.querySelector('.focus-panel');panel.hidden=!active;
+      if(!active)return;
+      const seconds=f.done?0:Math.max(0,Math.ceil((f.paused?f.left:f.end-Date.now())/1000));
+      el.querySelector('.focus-label').textContent=f.done?'Finalizado':f.parts[f.i].label;
+      el.querySelector('.focus-time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+      const pause=el.querySelector('.focus-pause');pause.hidden=f.done;pause.textContent=f.paused?'▶':'Ⅱ';pause.title=f.paused?'Reanudar':'Pausar';
+    });
+  }
+  setInterval(focusTick,250);
+  function focusControl(x,date){
+    const key=focusKey(x,date);
+    const button=(cls,label,title,fn)=>h('button.'+cls,{type:'button',title,'aria-label':title,onclick:e=>{e.stopPropagation();fn();}},label);
+    const start=button('focus-start','◴','Iniciar Pomodoro',()=>{
+      if(focusTimer&&!focusTimer.done&&focusTimer.key!==key&&!confirm('¿Detener el Pomodoro actual e iniciar otro?'))return;
+      try{focusAudio=focusAudio||new (window.AudioContext||window.webkitAudioContext)();focusAudio.resume().catch(()=>{});}catch(e){}
+      const minutes=Math.max(1,Number(x.minutes)||30), count=Math.ceil(minutes/30),parts=[];
+      for(let i=0;i<count;i++){if(i)parts.push({label:'Descanso',ms:300000});parts.push({label:'Sesión '+(i+1)+'/'+count,ms:Math.min(30,minutes-i*30)*60000});}
+      focusTimer={key,parts,i:0,end:Date.now()+parts[0].ms,paused:false,done:false};focusTick();
+    });
+    const panel=h('span.focus-panel',h('span.focus-label'),h('strong.focus-time'),button('focus-pause','Ⅱ','Pausar',()=>{const f=focusTimer;if(!f||f.done)return;if(f.paused){f.end=Date.now()+f.left;f.paused=false;}else{f.left=Math.max(0,f.end-Date.now());f.paused=true;}focusTick();}),button('focus-stop','×','Cerrar Pomodoro',()=>{focusTimer=null;focusTick();}));
+    panel.hidden=true;
+    const el=h('span.schedule-focus',{'data-key':key,onclick:e=>e.stopPropagation()},start,panel);
+    requestAnimationFrame(focusTick);return el;
+  }
+
+  const planCard = (x, date) => h('li.plan-slot', { onclick: tapMark, ...(date === today() ? { 'data-from': minutesOf(x.start_time), 'data-to': minutesOf(x.start_time) + x.minutes } : {}) }, h('div.focus-heading', h('small', range(x)), date === today() && focusControl(x,date)), planLinks(x, date));
   /* En la columna de hoy se marca la franja de ahora o, entre una y otra, la que sigue */
   function markNow(root) {
     const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
