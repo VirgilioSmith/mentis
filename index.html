@@ -31,8 +31,8 @@
 }
 html[data-theme=dark]{
   color-scheme:dark;
-  --bg:#13151C;--surface:#22252E;--surface-2:#292C35;--surface-3:#2E313B;
-  --line:#363A45;--line-strong:#555967;
+  --bg:#000000;--surface:#141414;--surface-2:#1C1C1C;--surface-3:#252525;
+  --line:#292929;--line-strong:#484848;
   --ink:#F5F5F5;--ink-2:#D9D9DE;--mute:#A1A1AA;
   --solid:#E8E9F2;--on-solid:#13151C;
   --pos:#34d399;--pos-soft:rgba(52,211,153,.13);--neg:#fb7185;--neg-soft:rgba(251,113,133,.13);--warn:#fbbf24;--warn-soft:rgba(251,191,36,.13);--info:#60a5fa;--info-soft:rgba(96,165,250,.13);
@@ -467,10 +467,10 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
   --shadow:0 1px 2px rgba(19,21,28,.03),0 10px 30px -18px rgba(19,21,28,.16);
 }
 html[data-theme=dark]{
-  --line:#32353F;
+  --line:#292929;
   --c0:#9FA2FF;--c1:#4FD1B8;--c2:#F0B454;--c3:#F08CB2;--c4:#A3D077;--cn:#9CA1AE;
   --p0:#2B2D4D;--p1:#1D3B38;--p2:#43361F;--p3:#432A37;--p4:#2C3B25;--pn:#2E313B;
-  --canvas:radial-gradient(55vw 60vh at 100% 0%,rgba(91,95,214,.17),transparent 70%),radial-gradient(45vw 50vh at 0% 100%,rgba(22,150,127,.10),transparent 70%);
+  --canvas:none;
 }
 .t0{--c:var(--c0);--p:var(--p0)}.t1{--c:var(--c1);--p:var(--p1)}.t2{--c:var(--c2);--p:var(--p2)}.t3{--c:var(--c3);--p:var(--p3)}.t4{--c:var(--c4);--p:var(--p4)}.t5{--c:var(--c0);--p:var(--p1)}.tn{--c:var(--cn);--p:var(--pn)}
 body{background:var(--canvas),var(--bg)}
@@ -910,7 +910,6 @@ html[data-theme=dark] :is(.switch input,input.switch):not(:checked)::after{backg
   :root .page .card>header:has(input.filter){flex-wrap:wrap;gap:8px}
   :root .page .card>header:has(input.filter)>input.filter{flex:1 1 100%;width:100%;max-width:none}
   :root .page .card>header:has(input.filter)>select{flex:1 1 0;min-width:0}
-  :root .stats-table.by-month th,:root .stats-table.by-month td{padding-block:6px}
   :root:root .page.nf .billboard .bb-chip.alert{display:flex;justify-content:space-between;align-items:center;min-height:46px;height:auto;padding:0 16px;border-radius:16px;background:var(--surface);box-shadow:var(--shadow);line-height:1.3}
   :root:root .page.nf .billboard .bb-chip.alert::after{content:'›';font-size:20px;font-weight:400}
   :root #bar .brand{padding-block:9px}
@@ -1524,7 +1523,7 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 }
 /* Ficha en el teléfono: el color de la portada llena la pantalla hasta el borde de arriba; la portada al centro y los datos en una hoja */
 .drawer-by{display:none}
-@media (max-width:700px){
+@media (max-width:700px), (max-height:500px) and (pointer:coarse){
   :root:root .drawer{--top:var(--f,#7A5A3A);padding:0;background:var(--top);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   :root:root .drawer>header{position:relative;isolation:isolate;overflow:hidden;flex:none;display:flex;flex-direction:column;align-items:center;gap:0;margin:0;border-radius:0;color:#FBF6EC;
     padding:calc(12px + env(safe-area-inset-top)) 20px 50px;background:linear-gradient(180deg,var(--top) 0,var(--top) 18%,color-mix(in srgb,var(--top) 62%,#0d0b09) 100%)}
@@ -1830,11 +1829,73 @@ input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55
 }
 @media (prefers-reduced-motion:reduce){.bb-stage{animation:none!important}}
 
+
+
+/* Refinamiento: negro OLED real, una sola barra móvil y fichas de borde a borde. */
+:root[data-theme=dark]{color-scheme:dark;--on-solid:#000;--pn:#252525}
+:root[data-theme=dark]:not([data-home-chrome]):not([data-drawer-chrome]){background-color:#000}
+:root:root[data-theme=dark] .drawer>.drawer-body,:root:root[data-theme=dark] .drawer>.drawer-state{background:var(--bg)}
+#mobile-dock{display:none}
+.radar-wrap{gap:12px;min-width:0;width:100%}
+.radar-wrap>.radar{margin:0;max-width:100%}
+.radar-key{flex-wrap:wrap;justify-content:center;gap:8px 16px}
+.radar-list,.sorter,.sorter-area{min-width:0}
+.radar-list h3,.radar-list li :is(a,button){flex-wrap:wrap;overflow-wrap:anywhere}
+dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:contain}
+@media (max-width:700px), (max-height:500px) and (pointer:coarse){
+  :root #bar{position:absolute;translate:none;grid-template-columns:minmax(0,1fr) auto}
+  #mobile-dock{display:flex;position:fixed;z-index:21;left:50%;width:min(292px,calc(100vw - 16px));align-items:center;gap:8px;bottom:max(8px,calc(env(safe-area-inset-bottom,0px) - 8px));bottom:max(8px,calc(env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)) - 8px));transform:translateX(-50%);pointer-events:none;transition:transform .28s cubic-bezier(.3,.7,.3,1)}
+  :root #mobile-dock :is(.bar-nav,.bar-find){position:relative;inset:auto;translate:none;height:50px;border-radius:999px;padding:3px;pointer-events:auto;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(255,255,255,.65);border-top-color:rgba(255,255,255,.95);box-shadow:0 8px 26px rgba(50,38,22,.2),inset 0 1px 1px rgba(255,255,255,.9);margin:0;transition:transform .15s}
+  :root #mobile-dock .bar-nav{flex:1 1 234px;min-width:0;width:auto;display:flex;gap:0;align-items:center}
+  :root #mobile-dock .bar-nav a{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;height:42px;padding:0;border-radius:999px;background:none;box-shadow:none;font-size:10px;font-weight:700;line-height:1.15;letter-spacing:0;text-transform:none;color:var(--mute);-webkit-tap-highlight-color:transparent}
+  :root #mobile-dock .bar-nav a>*{position:relative;pointer-events:none}
+  #mobile-dock .bar-nav svg{width:18px;height:18px;display:block}
+  :root #mobile-dock .bar-nav a.on{color:var(--ink)}
+  :root #mobile-dock .bar-nav a.on::before{content:'';position:absolute;inset:0;border-radius:999px;background:rgba(222,210,189,.8);box-shadow:inset 0 1px 1px rgba(255,255,255,.95)}
+  :root #mobile-dock .bar-find{display:grid;place-items:center;flex:0 0 50px;width:50px;padding:0;color:var(--ink);-webkit-tap-highlight-color:transparent}
+  :root #mobile-dock :is(.bar-nav a,.bar-find):active{transform:scale(.94)}
+  :root[data-theme=dark] #mobile-dock :is(.bar-nav,.bar-find){background:color-mix(in srgb,#1C1C1C 94%,transparent);border-color:rgba(255,255,255,.12);border-top-color:rgba(255,255,255,.22);box-shadow:0 8px 26px rgba(0,0,0,.5)}
+  :root[data-theme=dark] #mobile-dock .bar-nav a.on::before{background:rgba(255,255,255,.14);box-shadow:none}
+  body:has(#gate) #mobile-dock{display:none}
+  body.scrolled-down:not(:has(dialog[open])) #mobile-dock:not(:focus-within){transform:translate(-50%,calc(100% + 46px + env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px))))}
+  :root .drawer{width:100%;height:100dvh;max-height:none;inset:0;border:0;border-radius:0;min-width:0}
+  :root:root .drawer>header{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+  :root:root .drawer>header>.drawer-actions{flex-wrap:wrap;justify-content:flex-end;margin-inline:0;padding-left:44px}
+  :root:root .drawer>header>.drawer-actions>:first-child{margin-left:0}
+  :root:root .drawer>.icon-btn{left:max(14px,env(safe-area-inset-left))}
+  :root:root .drawer>header>.drawer-id,:root:root .drawer>header>.drawer-id>div{min-width:0;max-width:100%}
+  :root:root .drawer:not(.kind-book)>header:not(.webbed){min-height:clamp(270px,40svh,380px)}
+  :root:root .drawer:not(.kind-book)>header:not(.webbed)>.drawer-id{flex:1;justify-content:center}
+  :root:root .drawer>header>img.drawer-web{object-fit:contain;max-height:clamp(160px,37svh,320px)}
+  :root:root .drawer>.drawer-body{padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+  :root[data-drawer-chrome],:root[data-drawer-chrome] body{background-color:var(--drawer-chrome);background-image:none}
+  :root[data-drawer-chrome] body::before,:root[data-radar-chrome] body::before{display:none}
+  :root[data-drawer-chrome] #native-top{display:block;position:fixed;inset:0 0 auto;height:max(24px,env(safe-area-inset-top));background-color:var(--drawer-chrome);z-index:30;pointer-events:none}
+  :root[data-radar-chrome],:root[data-radar-chrome] body{background-color:var(--bg);background-image:none}
+  :root:not([data-theme=dark])[data-radar-chrome],:root:not([data-theme=dark])[data-radar-chrome] body{background-color:#fff}
+  :root:root dialog.radar-modal{position:fixed;inset:0;margin:0;border-radius:0;border:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;overflow:hidden;box-shadow:none}
+  :root dialog.radar-modal[open]{animation:fade .2s ease-out}
+  :root:root dialog.radar-modal>header{padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));touch-action:auto}
+  :root dialog.radar-modal>header::before{display:none}
+  :root dialog.radar-modal>footer{padding:10px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));flex-wrap:wrap}
+  :root dialog.radar-modal>footer .finder{flex:1 1 100%}
+  :root dialog.radar-modal .modal-body{padding:12px max(12px,env(safe-area-inset-right)) 16px max(12px,env(safe-area-inset-left));overflow-y:auto;overflow-x:hidden}
+  .radar-areas{display:flex;gap:4px;margin:0;padding:0 2px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .radar-areas button{flex:0 0 78px}
+  .radar-wrap>.radar{margin:0;max-height:none;max-width:min(100%,440px)}
+  .radar .name{font-size:11px}
+  .radar .scale{font-size:10px}
+  :root .modal:not(.radar-modal)>footer{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+}
+:root[data-theme=dark] dialog.radar-modal,:root[data-theme=dark] dialog.radar-modal :is(header,footer){background:#000}
+@media (prefers-reduced-motion:reduce){#mobile-dock,dialog.radar-modal[open]{transition:none;animation:none}}
+
 </style>
 </head>
 <body>
 <div id="native-top" aria-hidden="true"></div>
 <header id="bar"></header>
+<nav id="mobile-dock" aria-label="Navegación principal"></nav>
 <main id="main"></main>
 <div id="drawer"></div>
 <div id="toasts" aria-live="polite"></div>
@@ -2599,7 +2660,7 @@ window.M = window.M || {};
   }, true);
 
   function modal(title, body, actions, opts = {}) {
-    const dlg = h('dialog.modal' + (opts.wide ? '.wide' : '') + (opts.side ? '.side' : ''));
+    const dlg = h('dialog.modal' + (opts.wide ? '.wide' : '') + (opts.side ? '.side' : '') + (opts.radar ? '.radar-modal' : ''));
     const close = () => { M.motion.leave(dlg); dlg.close(); dlg.remove(); };
     // Cerrar sin guardar: si hay algo escrito, pregunta antes de perderlo
     const dismiss = () => opts.guard?.() ? confirmBox('Descartar lo escrito', 'Lo que escribiste no se ha guardado.', 'Descartar', close, 'Seguir editando') : close();
@@ -2608,7 +2669,7 @@ window.M = window.M || {};
     document.body.append(dlg);
     dlg.showModal();
     if (matchMedia('(max-width:700px)').matches) {
-      swipeDown(dlg, dlg.firstElementChild, dismiss);
+      if (!opts.radar) swipeDown(dlg, dlg.firstElementChild, dismiss);
       // al tocar no hace falta marcar la «×»: el foco queda en la ventana
       if (document.activeElement?.closest('dialog>header')) { dlg.tabIndex = -1; dlg.style.outline = 'none'; dlg.focus(); }
     }
@@ -4385,10 +4446,9 @@ window.M = window.M || {};
       rows: () => ['book', 'course', 'degree', 'certification', 'research', 'case', 'document'].flatMap(k => SOURCES[k].rows()) };
     const source = SOURCES[kind], done = source.rows();
     const dated = done.filter(x => x.on);
-    const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-    const VIEWS = { mes: [1, MONTHS.map(m => m[0].toUpperCase() + m.slice(1))], tri: [3, ['T1', 'T2', 'T3', 'T4']], sem: [6, ['1.er semestre', '2.º semestre']], ano: [12, []] };
+    const VIEWS = { tri: [3, ['T1', 'T2', 'T3', 'T4']], sem: [6, ['1.er semestre', '2.º semestre']], ano: [12, []] };
     const view = h('div.stats-view');
-    let mode = matchMedia('(max-width:700px)').matches ? 'tri' : 'mes';
+    let mode = 'tri';
     const paint = () => {
       const [size, names] = VIEWS[mode];
       const inYear = y => dated.filter(x => x.on.startsWith(String(y)));
@@ -4408,12 +4468,8 @@ window.M = window.M || {};
         return h(n ? 'td' : 'td.none', n ? String(n) : '·');
       };
       view.replaceChildren(
-        tabs([['mes', 'Mensual'], ['tri', 'Trimestral'], ['sem', 'Semestral'], ['ano', 'Anual']], mode, v => { mode = v; paint(); }),
-        mode === 'mes' && matchMedia('(max-width:700px)').matches ? h('table.stats-table.by-month',
-          h('caption.sr-only', meta.many + ' por mes'),
-          h('thead', h('tr', h('th', 'Mes'), years.map(y => h('th', String(y))))),
-          h('tbody', names.map((n, i) => h('tr', h('th', n), years.map(y => cell(y, i)))),
-            h('tr', h('th', 'Total'), years.map(y => h('td.total', String(inYear(y).length)))))) : h('table.stats-table',
+        tabs([['tri', 'Trimestral'], ['sem', 'Semestral'], ['ano', 'Anual']], mode, v => { mode = v; paint(); }),
+        h('table.stats-table',
           h('caption.sr-only', meta.many + ' por año'),
           h('thead', h('tr', h('th', 'Año'), names.map(n => h('th', n)), h('th.total', names.length ? 'Total' : meta.many), measure && h('th', measure), timed && h('th', 'Días de media'))),
           h('tbody', years.map(y => h('tr', h('th', String(y)), names.map((_, i) => cell(y, i)), h('td.total', String(inYear(y).length)), measure && h('td', extra(inYear(y))), timed && h('td', String(average(inYear(y)) ?? '·')))))),
@@ -4668,7 +4724,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   function radarChart(axes, small, pick, chosen) {
     const NS = 'http://www.w3.org/2000/svg';
     const el = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
-    const W = small ? 360 : 800, H = small ? 340 : 612, R = small ? 100 : 232, cx = W / 2, cy = H / 2;
+    const W = small ? 360 : 800, H = small ? 340 : 612, R = small ? 92 : 222, cx = W / 2, cy = H / 2;
     const at = (i, r) => { const t = 2 * Math.PI * i / axes.length - Math.PI / 2; return [cx + r * Math.cos(t), cy + r * Math.sin(t), Math.cos(t), Math.sin(t)]; };
     // Los nombres largos se parten en líneas para que quepan alrededor
     const wrap = name => name.split(' ').reduce((lines, w) => { const last = lines[lines.length - 1]; if (last && (last + ' ' + w).length <= (small ? 12 : 18)) lines[lines.length - 1] += ' ' + w; else lines.push(w); return lines; }, []);
@@ -4756,7 +4812,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
 
   /** scope: la sección desde la que se abre; en «Todo» cuenta la biblioteca entera. */
   function fodaDialog(scope = 'all', sorted = false) {
-    const small = matchMedia('(max-width:700px)').matches, has = k => scope === 'all' || scope === k;
+    const small = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches, has = k => scope === 'all' || scope === k;
     let rules, rows, sorting = false, seen = ['general'];
     const load = () => {
       const model = classifier();
@@ -4803,7 +4859,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
         const on = b.dataset.area === view;
         b.classList.toggle('on', on);
         b.setAttribute('aria-selected', String(on));
-        if (on) requestAnimationFrame(() => strip.scrollTo({ left: b.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }));
+        if (on) requestAnimationFrame(() => { if (strip.isConnected && strip.scrollWidth > strip.clientWidth) strip.scrollTo({ left: b.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
       }
       return strip;
     };
@@ -4822,7 +4878,12 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
         at ? list(at) : null
       ].filter(Boolean));
       strip.scrollLeft = left;
-      if (at) body.querySelector('.radar-list').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (at) requestAnimationFrame(() => {
+        const item = body.querySelector('.radar-list'), panel = body.closest('.modal-body');
+        if (!item || !panel) return;
+        const rect = item.getBoundingClientRect(), frame = panel.getBoundingClientRect();
+        if (rect.bottom > frame.bottom || rect.top < frame.top) panel.scrollTo({ top: Math.max(0, panel.scrollTop + rect.top - frame.top - 8), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+      });
     };
     /* La clasificación: qué hay en cada habilidad; tocar algo permite cambiarlo */
     const find = finder('Buscar materia, curso, libro o habilidad…', () => sort()), found = h('div.sorter');
@@ -4849,7 +4910,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     });
     find.input.hidden = true;
     if (sorted) flip.click(); else draw('general');
-    close = M.ui.modal(sorted ? 'Clasificación' : scope === 'all' ? 'Radar de habilidades' : 'Radar · ' + KINDS[scope].many, body, c => [find.input, flip, btn('Cerrar', c)], { wide: true });
+    close = M.ui.modal(sorted ? 'Clasificación' : scope === 'all' ? 'Radar de habilidades' : 'Radar · ' + KINDS[scope].many, body, c => [find.input, flip, btn('Cerrar', c)], { wide: true, radar: true });
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
@@ -5160,7 +5221,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   }
 
   /* ── Ficha lateral ── */
-  const phoneNow = () => matchMedia('(max-width:700px)').matches;
+  const phoneNow = () => matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches;
   const webArt = rec => {
     const src = M.portada?.(rec);
     return src ? h('img.drawer-web', { src, alt: '', referrerpolicy: 'no-referrer', onerror: e => {
@@ -5204,7 +5265,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     if (!rec) return null;
     const spec = SPECS[rec.kind], meta = KINDS[rec.kind];
     const path = store.topicPath(rec.topic_id).map(t => t.name).join(' › ');
-    return h('aside.drawer.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + M.ui.tone(rec.topic_id), { 'aria-label': meta.one + ': ' + rec.title },
+    return h('aside.drawer.kind-' + rec.kind + '.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + M.ui.tone(rec.topic_id), { 'aria-label': meta.one + ': ' + rec.title },
       phoneNow() ? null : isDoc(rec) ? docArt(rec) : webArt(rec),
       h('header' + (phoneNow() && (isDoc(rec) || M.portada?.(rec)) ? '.webbed' : ''),
         M.portada?.(rec) ? h('img.web-glow', { src: M.portada(rec), alt: '', 'aria-hidden': 'true', referrerpolicy: 'no-referrer' }) : null,
@@ -6329,8 +6390,10 @@ window.M = window.M || {};
   const paintBar = M.paintBar = () => {
     const root = document.documentElement, dark = root.dataset.theme === 'dark';
     const gate = document.getElementById('gate');
-    const sheet = mobileChrome.matches && !gate && document.querySelector('#drawer .drawer');
-    const stage = mobileChrome.matches && !gate && !sheet && document.querySelector('#main>.page.nf .bb-stage');
+    const radar = mobileChrome.matches && !gate && document.querySelector('dialog.radar-modal[open]');
+    const sheet = mobileChrome.matches && !gate && !radar && document.querySelector('#drawer .drawer');
+    const sheetColor = sheet ? getComputedStyle(sheet).getPropertyValue('--top').trim() : '';
+    const stage = mobileChrome.matches && !gate && !radar && !sheet && document.querySelector('#main>.page.nf .bb-stage');
     const bounds = stage ? stage.getBoundingClientRect() : null;
     const heroVisible = bounds && bounds.bottom > 60;
     const heroColor = heroVisible ? getComputedStyle(stage).getPropertyValue('--hero-top').trim() : '';
@@ -6338,10 +6401,14 @@ window.M = window.M || {};
     root.toggleAttribute('data-home-top', !!heroColor && bounds.top >= -2);
     if (heroColor) root.style.setProperty('--home-chrome', heroColor);
     else root.style.removeProperty('--home-chrome');
+    root.toggleAttribute('data-drawer-chrome', !!sheetColor);
+    if (sheetColor) root.style.setProperty('--drawer-chrome', sheetColor);
+    else root.style.removeProperty('--drawer-chrome');
+    root.toggleAttribute('data-radar-chrome', !!radar);
     // Los estilos de html/body son la fuente de verdad del tinte nativo en Safari moderno.
     // La etiqueta queda sincronizada para navegadores que aún la utilizan.
-    const normal = getComputedStyle(root).getPropertyValue(gate ? '--surface' : '--bg').trim() || (dark ? '#13151C' : '#F5F2EC');
-    const color = (sheet && getComputedStyle(sheet).getPropertyValue('--top').trim()) || heroColor || normal;
+    const normal = getComputedStyle(root).getPropertyValue(gate ? '--surface' : '--bg').trim() || (dark ? '#000000' : '#F5F2EC');
+    const color = (radar ? getComputedStyle(radar).backgroundColor : '') || sheetColor || heroColor || normal;
     const meta = document.querySelector('meta[name=theme-color]');
     if (meta.content !== color) meta.content = color;
   };
@@ -6358,7 +6425,7 @@ window.M = window.M || {};
   document.addEventListener('visibilitychange', () => { if (!document.hidden) paintBar(); });
   window.visualViewport?.addEventListener('resize', paintBar, { passive: true });
   new MutationObserver(records => {
-    if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(n => n.id === 'gate'))) paintBar();
+    if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(n => n.id === 'gate' || n.matches?.('dialog')))) paintBar();
   }).observe(document.body, { childList: true });
   function setTheme(theme) {
     applyTheme(theme);
@@ -6379,15 +6446,18 @@ window.M = window.M || {};
     const tab = NAV.findIndex(g => g[1].some(p => p[0] === path)), from = lastTab;
     lastTab = tab;
     const tool = (ic, label, attrs) => h((attrs.href ? 'a' : 'button') + '.bar-tool' + (attrs.href === '#/' + path ? '.on' : ''), { type: attrs.href ? null : 'button', title: label, 'aria-label': label, ...attrs }, icon(ic, 18));
-    document.getElementById('bar').replaceChildren(
-      h('a.brand', { href: '#/', 'aria-label': 'mentis, inicio' }, h('span', 'mentis')),
-      h('div.bar-nav', NAV.map(([label, pages], i) => {
+    const navigation = h('div.bar-nav', NAV.map(([label, pages], i) => {
         const on = pages.some(p => p[0] === path), moves = on && from >= 0 && from !== i;
         const link = h('a' + (on ? '.on' : '') + (moves ? '.slide' : ''), { href: '#/' + pages[0][0], 'aria-current': on ? 'page' : null, 'aria-label': label },
           icon(['house', 'book', 'calendar'][i], 21), h('span', label));
         return link;
-      })),
-      h('button.bar-find', { type: 'button', 'aria-label': findLabel(path), onclick: () => find(route().path) }, icon('search', 22)),
+      }));
+    const search = h('button.bar-find', { type: 'button', 'aria-label': findLabel(path), onclick: () => find(route().path) }, icon('search', 22));
+    const dock = document.getElementById('mobile-dock');
+    dock.replaceChildren(...(mobileChrome.matches ? [navigation, search] : []));
+    document.getElementById('bar').replaceChildren(
+      h('a.brand', { href: '#/', 'aria-label': 'mentis, inicio' }, h('span', 'mentis')),
+      ...(mobileChrome.matches ? [] : [navigation, search]),
       h('div.bar-tools', tool('search', 'Buscar (⌘K)', { onclick: () => M.palette() }),
         // En el teléfono los tres iconos y el «+» van arriba: no tapan ninguna tarjeta
         path === 'libros' ? h('button.bar-tool.bar-lib.bar-lend', { type: 'button', 'aria-label': 'Libros prestados',
@@ -6403,19 +6473,36 @@ window.M = window.M || {};
   }
 
   /* Teléfono: el «+» se aparta al bajar y vuelve al subir, para no tapar lo que se está leyendo */
-  let lastY = 0;
-  addEventListener('scroll', () => {
-    const y = scrollY;
-    if (Math.abs(y - lastY) < 8) return;
-    document.body.classList.toggle('scrolled-down', y > lastY && y > 80);
+  const dockY = () => Math.max(0, Math.min(scrollY, Math.max(0, document.documentElement.scrollHeight - innerHeight)));
+  let lastY = dockY(), direction = 0, travel = 0, dockFrame = 0;
+  const resetDock = () => {
+    lastY = dockY(); direction = 0; travel = 0;
+    document.body.classList.remove('scrolled-down');
+  };
+  const scrollDock = () => {
+    const y = dockY(), delta = y - lastY;
     lastY = y;
+    if (!mobileChrome.matches || document.querySelector('dialog[open], #drawer .drawer, #gate') || y <= 8) {
+      resetDock(); return;
+    }
+    if (Math.abs(delta) < 1) return;
+    const next = Math.sign(delta);
+    if (next !== direction) { direction = next; travel = 0; }
+    travel += Math.abs(delta);
+    if (direction > 0 && y > 80 && travel >= 20) document.body.classList.add('scrolled-down');
+    else if (direction < 0 && travel >= 10) document.body.classList.remove('scrolled-down');
+  };
+  addEventListener('scroll', () => {
+    if (!dockFrame) dockFrame = requestAnimationFrame(() => { dockFrame = 0; scrollDock(); });
   }, { passive: true });
+  mobileChrome.addEventListener('change', () => { resetDock(); lift(0); bar(); renderDrawer(); });
+  addEventListener('hashchange', () => { resetDock(); requestAnimationFrame(resetDock); });
 
   /* Deslizar de lado cambia de sección en la biblioteca */
   let touch = null;
   addEventListener('touchstart', e => {
     const t = e.touches[0];
-    touch = e.touches.length === 1 && e.target.closest('#main') && !e.target.closest('.sections,.stats,.tilebar,input,select,textarea') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+    touch = e.touches.length === 1 && e.target.closest('#main') && !e.target.closest('.sections,.stats,.tilebar,.shelf-row,.radar-areas,.tabs,.tools,input,select,textarea,button,dialog') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
   }, { passive: true });
   addEventListener('touchend', e => {
     if (!touch) return;
@@ -6428,6 +6515,8 @@ window.M = window.M || {};
     if (next) location.hash = '#/' + next;
   }, { passive: true });
 
+  addEventListener('touchcancel', () => { touch = null; }, { passive: true });
+
   /* En PC la cabecera se oculta al bajar y vuelve en cuanto se sube, en cualquier punto de la página */
   let off = 0, was = 0;
   const lift = y => {
@@ -6435,7 +6524,7 @@ window.M = window.M || {};
     if (!el) return;
     y = Math.max(0, y);
     off = y ? Math.max(0, Math.min(80, off + y - was)) : 0; was = y;
-    const pc = matchMedia('(min-width:701px)').matches;
+    const pc = !mobileChrome.matches;
     el.style.translate = pc && off ? '0 -' + off + 'px' : '';
     el.classList.toggle('over', pc && off < 80 && y > off);
   };
@@ -6504,6 +6593,7 @@ window.M = window.M || {};
     main.replaceChildren(store.db.demo ? h('span.demo-flag', 'Datos de prueba') : '', view);
     [...main.querySelectorAll('.page-body,.table-wrap,.page')].forEach((e, i) => { if (scrolls[i]) e.scrollTop = scrolls[i]; });
     if (moved) { const [y, inner] = closing && places[path] || [0, 0]; scrollTo(0, y); view.scrollTop = inner; }
+    if (moved) resetDock();
     lastPath = path;
     document.title = (path ? spec.label + ' · ' : '') + 'mentis';
     bar();
@@ -6554,7 +6644,7 @@ window.M = window.M || {};
     ['todo', '#bar .bar-add, #main .page-head .tools>.btn.primary', 'Registrar', 'Con este botón añades un libro, curso, certificación u otro contenido.', 'Registrar → Libro → título «Hábitos atómicos», autor «James Clear» → Guardar.'],
     ['todo', '#bar .bar-foda, #main .tools>.ic-foda', 'Radar de habilidades', 'Tus habilidades de un vistazo: dónde estás fuerte y qué te falta.', 'Terminas «Hábitos atómicos» y sube «Disciplina y hábitos».'],
     ['cronograma', '#main .page-head', 'Plan', 'Tu cronograma: qué toca cada día y a qué hora.', 'Un curso de 19:00 a 21:00: al terminar ese día, lo marcas como hecho.'],
-    ['todo', '#bar .bar-find, #bar [aria-label^="Buscar (" ]', 'Buscar', 'Encuentra cualquier cosa por nombre, autor o tema.', 'Escribes «clear» y sale «Hábitos atómicos».'],
+    ['todo', '#mobile-dock .bar-find, #bar .bar-find, #bar [aria-label^="Buscar (" ]', 'Buscar', 'Encuentra cualquier cosa por nombre, autor o tema.', 'Escribes «clear» y sale «Hábitos atómicos».'],
     ['ajustes', '#main .page', 'Ajustes', 'Tu cuenta, claro u oscuro, la clasificación, TickTick y este tutorial. Todo se guarda en tu cuenta, nada en el navegador.', 'Entras desde el teléfono con tu correo y ves lo mismo que en la computadora.']
   ];
   function tour() {
@@ -6901,7 +6991,7 @@ window.M = window.M || {};
 
   function hideGate() {
     document.getElementById('gate')?.remove();
-    for (const id of ['bar', 'main']) document.getElementById(id)?.removeAttribute('inert');
+    for (const id of ['bar', 'main', 'mobile-dock']) document.getElementById(id)?.removeAttribute('inert');
   }
 
   /* Como en oken: se elige «Entrar» o «Crear cuenta» y hay un solo botón. */
@@ -6939,14 +7029,14 @@ window.M = window.M || {};
       h('h1', 'mentis'), h('p', 'Tu conocimiento, en tu cuenta.'),
       h('div.gate-tabs', choice),
       h('label', 'Correo', email), h('label', 'Contraseña', password), submit, status);
-    for (const id of ['bar', 'main']) document.getElementById(id)?.setAttribute('inert', '');
+    for (const id of ['bar', 'main', 'mobile-dock']) document.getElementById(id)?.setAttribute('inert', '');
     document.body.append(h('div', { id: 'gate' }, form));
     if (!matchMedia('(pointer:coarse)').matches) email.focus();
   }
 
   /* Al abrir la página con la sesión guardada: se traen los datos antes de dejar tocar nada. */
   async function resume() {
-    for (const id of ['bar', 'main']) document.getElementById(id)?.setAttribute('inert', '');
+    for (const id of ['bar', 'main', 'mobile-dock']) document.getElementById(id)?.setAttribute('inert', '');
     const status = h('p.gate-status', { role: 'status' }, 'Abriendo tu cuenta…');
     const actions = h('div.actions');
     document.body.append(h('div', { id: 'gate' }, h('div.gate-card', h('h1', 'mentis'), status, actions)));
