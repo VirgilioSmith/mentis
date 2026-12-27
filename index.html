@@ -1952,6 +1952,16 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .itinerary-content small{display:block;font-size:12px;line-height:1.35}.itinerary-state{color:var(--mute)}
 .itinerary-state.finished{color:var(--pos)}.itinerary-state.active{color:var(--c1)}
 @media(max-width:700px){.itinerary .rows>.itinerary-item{gap:9px}.itinerary-item>input{width:24px;height:24px}.itinerary-content{font-size:14px}.itinerary-item>.icon-btn{min-width:40px;min-height:40px}}
+
+/* Radar: conservar el gráfico clásico de una sola vista, con etiquetas calculadas y scroll estable. */
+.radar .area{stroke:#5b63d6;stroke-width:1.4;stroke-linejoin:round}
+:root[data-theme=dark] .radar .area{stroke:#8b92f0}
+.radar .ring,.radar .spoke{pointer-events:none}
+.radar-wrap>.radar{max-height:none;overflow:visible}
+.radar .axis{touch-action:manipulation}
+.radar .name{pointer-events:none}
+.radar .axis.none .name{opacity:.76}
+@media(max-width:700px){.radar-wrap>.radar{max-width:min(100%,460px);max-height:none}.radar-areas{scroll-snap-type:x proximity}.radar-areas button{scroll-snap-align:center}}
 </style>
 </head>
 <body>
@@ -4729,14 +4739,14 @@ window.M = window.M || {};
      (sin acentos; cada una vale como comienzo de palabra, y con $ tiene que ser la palabra entera). */
   const SKILLS = [
     ['blandas', 'Blandas', {
-      'Comunicación': 'comunica,communication,conversa,escucha,habilidades profesionales blandas,soft skill,ganar amigos',
+      'Comunicación': 'comunica,communication,conversa,escucha,escribi,escritura,habilidades profesionales blandas,soft skill,ganar amigos',
       'Oratoria': 'hablar en publico,oratoria,public speaking,presentacion,discurso',
       'Liderazgo': 'lider,leader,dirigir equipos,jefe,coaching',
       'Trabajo en equipo': 'equipo,teamwork,colaboracion',
       'Negociación': 'negocia,negotiat,conflicto',
       'Persuasión': 'persua,influencia,influir,convencer,seduccion,leyes del poder',
       'Relaciones': 'amor$,amores$,pareja,relacion,codependencia,amigos,limites',
-      'Inteligencia emocional': 'emocion,emotional,empatia,enamorate,autoestima,ansiedad,estres,paz interior,poder del ahora,mindfulness,meditacion',
+      'Inteligencia emocional': 'emocion,emotional,empatia,resilien,confianza,enamorate,autoestima,ansiedad,estres,paz interior,poder del ahora,mindfulness,meditacion',
       'Disciplina y hábitos': 'disciplina,habito,habit$,habits$,constancia,minimalis',
       'Gestión del tiempo': 'tiempo,time management,productiv,productivity,semana laboral,organizacion personal,enfoque',
       'Mentalidad y propósito': 'mentalidad,mindset,proposito,sentido,crecimiento,exito,fracaso,motivacion,monje,mente millonaria',
@@ -4913,51 +4923,93 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     w.forEach((x, i) => { out.add('=' + x); if (x.length > 5) out.add(x.slice(0, 5)); if (x.length > 7) { out.add(x.slice(0, 7)); out.add('~' + x.slice(-5)); } if (i) out.add(w[i - 1].slice(0, 5) + ' ' + x.slice(0, 5)); });
     return [...out];
   };
-  function train(samples) {
-    const labels = [...new Set(samples.map(s => s.label))], ids = new Map(), K = labels.length;
-    const data = samples.map(s => ({ y: labels.indexOf(s.label), k: s.weight || 1, f: pieces(s.text).map(p => { if (!ids.has(p)) ids.set(p, ids.size); return ids.get(p); }) })).filter(d => d.f.length);
-    const W = new Float32Array(ids.size * K), z = new Float32Array(K);
-    const score = f => { z.fill(0); const n = 1 / Math.sqrt(f.length); for (const j of f) for (let c = 0; c < K; c++) z[c] += W[j * K + c] * n; let top = -Infinity, sum = 0; for (const v of z) top = Math.max(top, v); for (let c = 0; c < K; c++) sum += z[c] = Math.exp(z[c] - top); for (let c = 0; c < K; c++) z[c] /= sum; return n; };
-    const gcd = (a,b) => b ? gcd(b,a%b) : a;
-    let stride = Math.max(1,Math.min(397,data.length-1));
-    while (stride > 1 && gcd(stride,data.length) !== 1) stride--;
-    for (let e = 0; e < 30; e++) for (let i = 0; i < data.length; i++) {
-      const d = data[(i * stride + e) % data.length], n = score(d.f), step = 1.5 * d.k / (1 + e * .08);
-      for (const j of d.f) for (let c = 0; c < K; c++) W[j * K + c] += step * n * ((c === d.y ? 1 : 0) - z[c]) - step * 1e-3 * W[j * K + c];
-    }
-    return title => {
-      const all = pieces(title), f = all.map(p => ids.get(p)).filter(j => j != null);
-      if (!f.length) return null;
-      score(f);
-      const best = z.indexOf(Math.max(...z));
-      // Cuánto del título conoce: con una palabra de cinco no se arriesga
-      const whole = all.filter(p => p[0] === '='), known = whole.filter(p => ids.has(p) || p.length > 5 && ids.has(p.slice(1, 6)) || p.length > 8 && ids.has('~' + p.slice(-5))).length / whole.length;
-      return { label: labels[best], sure: z[best] * known };
+  function createTrainer(samples) {
+    const labels=[...new Set(samples.map(s=>s.label))], ids=new Map(), K=labels.length;
+    const data=samples.map(s=>({y:labels.indexOf(s.label),k:s.weight||1,f:pieces(s.text).map(p=>{if(!ids.has(p))ids.set(p,ids.size);return ids.get(p);})})).filter(d=>d.f.length);
+    const W=new Float32Array(ids.size*K),z=new Float32Array(K);
+    const score=f=>{z.fill(0);const n=1/Math.sqrt(f.length);for(const j of f)for(let c=0;c<K;c++)z[c]+=W[j*K+c]*n;let top=-Infinity,sum=0;for(const v of z)top=Math.max(top,v);for(let c=0;c<K;c++)sum+=z[c]=Math.exp(z[c]-top);for(let c=0;c<K;c++)z[c]/=sum;return n;};
+    const gcd=(a,b)=>b?gcd(b,a%b):a;
+    let stride=Math.max(1,Math.min(397,data.length-1)),epoch=0,at=0;
+    while(stride>1&&gcd(stride,data.length)!==1)stride--;
+    return {
+      step(limit=512){
+        if(!data.length||!K)return true;
+        while(epoch<30&&limit-->0){
+          const d=data[(at*stride+epoch)%data.length],n=score(d.f),step=1.5*d.k/(1+epoch*.08);
+          for(const j of d.f)for(let c=0;c<K;c++)W[j*K+c]+=step*n*((c===d.y?1:0)-z[c])-step*1e-3*W[j*K+c];
+          if(++at===data.length){at=0;epoch++;}
+        }
+        return epoch>=30;
+      },
+      result:()=>({labels,entries:[...ids],W})
     };
   }
-  M.classifier = () => classifier();
-  let trained = null;
-  function modelNow(marks) {
-    const sign = JSON.stringify(marks.map(m => [m.title, m.skills]));
-    if (trained?.sign === sign) return trained.ask;
-    const plainWords = (group, name, words, weight) => words.split(',').map(w => ({ text: w.replace(/\(\?.*?\)|[$?()|]/g, ' '), label: group + '/' + name, weight }));
-    // Las correcciones exactas siguen disponibles; limitar el entrenamiento evita bloquear el teléfono.
-    const recent = [...marks].sort((a,b)=>String(b.updated_at || '').localeCompare(String(a.updated_at || ''))).slice(0,300);
-    const samples = [
-      ...EXAMPLES.split('\n').flatMap(l => { const [label, ...list] = l.split('|'); return list.map(text => ({ text, label })); }),
-      ...SKILLS.flatMap(([g, , list]) => Object.entries(list).flatMap(([name, words]) => [...plainWords(g, name, words, .6), ...plainWords(g, name, SUBJECT_WORDS[name] || '', .6)])),
-      ...recent.flatMap(m => (m.skills.length ? m.skills.slice(0,12) : ['generica']).flatMap(label => Array(4).fill({ text: m.title, label }))) // lo que dice la persona cuenta por seis
+  function predictor(model) {
+    const {labels,W}=model,ids=new Map(model.entries),K=labels.length,z=new Float32Array(K);
+    return title=>{
+      const all=pieces(title), f=all.map(p=>ids.get(p)).filter(j=>j!=null);
+      if(!f.length||!K)return null;
+      z.fill(0);const n=1/Math.sqrt(f.length);for(const j of f)for(let c=0;c<K;c++)z[c]+=W[j*K+c]*n;
+      let top=-Infinity,sum=0;for(const v of z)top=Math.max(top,v);for(let c=0;c<K;c++)sum+=z[c]=Math.exp(z[c]-top);for(let c=0;c<K;c++)z[c]/=sum;
+      let best=0;for(let c=1;c<K;c++)if(z[c]>z[best])best=c;
+      const whole=all.filter(p=>p[0]==='='),known=whole.length?whole.filter(p=>ids.has(p)||p.length>5&&ids.has(p.slice(1,6))||p.length>8&&ids.has('~'+p.slice(-5))).length/whole.length:0;
+      return {label:labels[best],sure:z[best]*known};
+    };
+  }
+  M.classifier=()=>classifier();
+  let trained=null, training=null;
+  function modelSamples(marks) {
+    const plainWords=(group,name,words,weight)=>words.split(',').map(w=>({text:w.replace(/\(\?.*?\)|[$?()|]/g,' '),label:group+'/'+name,weight}));
+    const recent=[...marks].sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||''))).slice(0,300);
+    return [
+      ...EXAMPLES.split('\n').flatMap(l=>{const [label,...list]=l.split('|');return list.map(text=>({text,label}));}),
+      ...SKILLS.flatMap(([g,,list])=>Object.entries(list).flatMap(([name,words])=>[...plainWords(g,name,words,.6),...plainWords(g,name,SUBJECT_WORDS[name]||'',.6)])),
+      ...recent.flatMap(m=>(m.skills.length?m.skills.slice(0,12):['generica']).flatMap(label=>Array(4).fill({text:m.title,label})))
     ];
-    trained = { sign, ask: train(samples) };
-    return trained.ask;
+  }
+  function modelNow(marks,options={}) {
+    const sign=JSON.stringify(marks.map(m=>[m.title,m.skills]));
+    if(trained?.sign===sign)return trained.ask;
+    if(!options.background){
+      const t=createTrainer(modelSamples(marks));while(!t.step(2048)){} trained={sign,ask:predictor(t.result())};return trained.ask;
+    }
+    if(training?.sign===sign){if(options.onReady)training.listeners.add(options.onReady);return null;}
+    if(training){training.worker?.terminate();training.cancelled=true;}
+    const task={sign,listeners:new Set(options.onReady?[options.onReady]:[]),cancelled:false,worker:null};training=task;
+    const samples=modelSamples(marks);
+    const finish=model=>{
+      if(task.cancelled||training!==task)return;
+      task.worker?.terminate();training=null;
+      trained={sign,ask:predictor(model)};
+      for(const listener of task.listeners)try{listener();}catch(e){console.warn('No se pudo refrescar el radar',e);}
+    };
+    let fallbackStarted=false;
+    const fallback=()=>{
+      if(fallbackStarted||task.cancelled)return;fallbackStarted=true;task.worker?.terminate();task.worker=null;
+      const t=createTrainer(samples);
+      const tick=()=>{if(task.cancelled||training!==task)return;const start=performance.now();let done=false;do{done=t.step(32);}while(!done&&performance.now()-start<7);if(done)finish(t.result());else setTimeout(tick,0);};
+      setTimeout(tick,0);
+    };
+    if(typeof Worker==='function'&&typeof Blob==='function'&&typeof URL!=='undefined'&&URL.createObjectURL){
+      let url;
+      try{
+        const code='const norm='+norm.toString()+';const FILLER='+FILLER.toString()+';const PLAIN='+PLAIN.toString()+';const pieces='+pieces.toString()+';'+createTrainer.toString()+';onmessage=e=>{const t=createTrainer(e.data);while(!t.step(2048)){}const m=t.result();postMessage(m,[m.W.buffer]);};';
+        url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+        const worker=task.worker=new Worker(url);
+        worker.onmessage=e=>finish(e.data);
+        worker.onerror=e=>{e.preventDefault?.();fallback();};
+        worker.postMessage(samples);
+      }catch(e){fallback();}finally{if(url)URL.revokeObjectURL(url);}
+    }else fallback();
+    return null;
   }
   /** El clasificador de este momento: lo corregido, lo parecido, las palabras claras y, para lo demás, el modelo. */
-  function classifier() {
+  function classifier(options={}) {
     const rules = skillRules(), words = subjectRules(), marks = marksOf().map(m => ({ m, set: wordsOf(m.title) }));
     const all = rules.flatMap(([group, , list]) => list.map(([name]) => ({ group, name }))), cache = new Map();
     const give = m => all.filter(k => m.skills.includes(k.group + '/' + k.name));
-    let unavailable = false;
-    const ask = title => { if (unavailable) return null; try { return modelNow(marks.map(x => x.m))(title); } catch (e) { unavailable = true; console.warn('Clasificador automático no disponible', e); return null; } };
+    let unavailable=false,waiting=false;
+    const ask=title=>{if(unavailable)return null;try{const model=modelNow(marks.map(x=>x.m),options);if(!model){waiting=true;return null;}return model(title);}catch(e){unavailable=true;console.warn('Clasificador automático no disponible',e);return null;}};
     const guess = title => {
       const g = ask(title);
       if (!g || !(g.sure >= .5) || g.label === 'otra') return null;
@@ -4965,7 +5017,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       const skills = all.filter(k => k.group + '/' + k.name === g.label);
       return skills.length ? { skills, guess: true } : null;
     };
-    return { rules, of(r, subject) {
+    return { rules, pending:()=>waiting, of(r, subject) {
       const title = String(subject ?? r?.title ?? '').trim();
       if (!norm(title)) return { skills: [] };
       const key = JSON.stringify([subject != null,title,r?.topic_id || '']);
@@ -4987,46 +5039,54 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   /** Radar de habilidades: una punta por habilidad, según lo que has terminado. */
   // Nivel de 0 a 20: lo primero es lo que más sube (10, 14, 16, 18 y 20 desde el quinto)
   const TOP = 20, levelOf = count => [0, 10, 14, 16, 18, 20][Math.max(0, Math.min(5, Math.floor(Number(count) || 0)))];
-  const RADAR_PAGE = 8;
-  function radarChart(axes, small, pick, chosen) {
-    const NS = 'http://www.w3.org/2000/svg';
-    const el = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
-    const W = small ? 390 : 800, H = small ? 350 : 600, R = small ? 88 : 210, cx = W / 2, cy = H / 2;
-    const at = (i, r) => { const t = 2 * Math.PI * i / Math.max(1, axes.length) - Math.PI / 2; return [cx + r * Math.cos(t), cy + r * Math.sin(t), Math.cos(t), Math.sin(t)]; };
-    const wrap = (name, limit) => {
-      const lines = [];
-      for (const token of String(name || '').split(/\s+/)) {
-        const pieces = token.match(new RegExp('.{1,' + limit + '}', 'gu')) || [];
-        for (const word of pieces) { const last = lines.at(-1); if (last && (last + ' ' + word).length <= limit) lines[lines.length - 1] += ' ' + word; else lines.push(word); }
+  const RADAR_PAGE=15;
+  function radarChart(axes,small,pick,chosen) {
+    const NS='http://www.w3.org/2000/svg';
+    const el=(tag,attrs,...kids)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);e.append(...kids);return e;};
+    const W=small?390:800,R=small?94:210,cx=W/2,lh=small?13:19;
+    const wrap=(name,limit)=>{
+      const lines=[];
+      for(const token of String(name||'').split(/\s+/))for(const word of token.match(new RegExp('.{1,'+limit+'}','gu'))||[]){
+        const last=lines.at(-1);if(last&&(last+' '+word).length<=limit)lines[lines.length-1]+=' '+word;else lines.push(word);
       }
-      if (lines.length > 3) { lines.length = 3; lines[2] = lines[2].slice(0,limit - 1) + '…'; }
-      return lines.length ? lines : ['—'];
+      if(lines.length>3){lines.length=3;lines[2]=lines[2].slice(0,limit-1)+'…';}return lines.length?lines:['—'];
     };
-    const points = key => axes.map((a,i) => at(i,R * Math.max(0,Math.min(TOP,Number(a[key]) || 0))/TOP)).map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
-    const polygon = (key, cls) => axes.length >= 3 ? el('polygon', { class: cls + ' grow', style: 'transform-origin:' + cx + 'px ' + cy + 'px', points: points(key) }) : el('polyline', { class: cls, points: points(key) });
-    const axis = (a,i) => {
-      const [edgeX,edgeY,c,sn] = at(i,R), side = c > .25 ? 1 : c < -.25 ? -1 : 0, center = side === 0;
-      const max = center ? small ? 24 : 34 : small ? 12 : 21, lines = wrap(a.name,max), lh = small ? 13 : 19;
-      const anchor = side > 0 ? 'start' : side < 0 ? 'end' : 'middle';
-      const x = center ? cx : cx + side * (R + (small ? 9 : 14));
-      const y = center ? (sn < 0 ? cy - R - 13 - (lines.length - 1)*lh : cy + R + lh + 5) : edgeY - (lines.length - 1)*lh/2 + lh*.35;
-      const width = center ? (small ? 174 : 300) : small ? 92 : 160;
-      const g = el('g', { class:'axis' + (a.name === chosen ? ' on' : '') + (a.total ? '' : ' none'), role:'button', tabindex:0, 'data-axis':i, 'aria-pressed':String(a.name===chosen),
-        'aria-label':a.name + ': nivel ' + a.level + ', ' + a.done + ' de ' + a.total + ' terminados' },
-        el('title',{},a.name + ' · ' + a.done + ' de ' + a.total + ' terminados'),
-        el('rect',{class:'radar-hit',x:center ? x-width/2:side>0?x-3:x-width+3,y:y-lh-3,width,height:Math.max(32,lines.length*lh+8),rx:7,fill:'transparent'}),
-        el('text',{class:'name','text-anchor':anchor},...lines.map((t,k)=>el('tspan',{x,y:y+k*lh},t))),
-        el('circle',{cx:edgeX,cy:edgeY,r:small?11:14,fill:'transparent'}), el('circle',{class:'radar-dot',cx:edgeX,cy:edgeY,r:small?3:4}));
-      g.addEventListener('click',()=>pick(a,false));
-      g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(a,true);}});
-      return g;
+    const layout=axes.map((a,i)=>{
+      const t=2*Math.PI*i/Math.max(1,axes.length)-Math.PI/2,c=Math.cos(t),sn=Math.sin(t),side=c>.05?1:c<-.05?-1:0;
+      const lines=wrap(a.name,side?(small?13:21):(small?24:34)),height=Math.max(28,lines.length*lh+8),width=side?(small?96:162):(small?174:300);
+      return {a,i,c,sn,side,lines,height,width};
+    });
+    const columns=[-1,1].map(side=>layout.filter(a=>a.side===side).sort((a,b)=>a.sn-b.sn));
+    const H=Math.max(small?350:600,...columns.map(col=>col.reduce((n,a)=>n+a.height+5,0)+40)),cy=H/2;
+    const at=(i,r)=>{const {c,sn}=layout[i];return[cx+r*c,cy+r*sn];};
+    for(const x of layout){
+      const p=cx+(R+(small?10:14))*x.c;
+      x.x=x.side>0?Math.min(W-x.width-5,Math.max(cx+R+8,p)):x.side<0?Math.max(x.width+5,Math.min(cx-R-8,p)):cx;
+      x.y=x.side?cy+R*x.sn:cy+(x.sn<0?-1:1)*(R+x.height/2+12);
+    }
+    for(const col of columns){
+      let bottom=16;
+      for(const a of col){a.y=Math.max(a.y,bottom+a.height/2);bottom=a.y+a.height/2+5;}
+      let top=H-16;
+      for(const a of [...col].reverse()){a.y=Math.min(a.y,top-a.height/2);top=a.y-a.height/2-5;}
+    }
+    const points=key=>axes.map((a,i)=>at(i,R*Math.max(0,Math.min(TOP,Number(a[key])||0))/TOP)).map(p=>p.map(x=>x.toFixed(1)).join(',')).join(' ');
+    const polygon=(key,cls)=>axes.length>=3?el('polygon',{class:cls+' grow',style:'transform-origin:'+cx+'px '+cy+'px',points:points(key)}):el('polyline',{class:cls,points:points(key)});
+    const axis=x=>{
+      const {a,i,side,lines,height,width}=x,[ex,ey]=at(i,R),y=x.y-(lines.length-1)*lh/2+lh*.34;
+      const g=el('g',{class:'axis'+(a.name===chosen?' on':'')+(a.total?'':' none'),role:'button',tabindex:0,'data-axis':i,'aria-pressed':String(a.name===chosen),'aria-label':a.name+': nivel '+a.level+', '+a.done+' de '+a.total+' terminados'},
+        el('title',{},a.name+' · '+a.done+' de '+a.total+' terminados'),
+        el('rect',{class:'radar-hit',x:side>0?x.x-3:side<0?x.x-width+3:x.x-width/2,y:x.y-height/2,width,height:Math.max(28,height),rx:5,fill:'transparent'}),
+        el('text',{class:'name','text-anchor':side>0?'start':side<0?'end':'middle'},...lines.map((t,k)=>el('tspan',{x:x.x,y:y+k*lh},t))),
+        el('circle',{cx:ex,cy:ey,r:small?12:16,fill:'transparent'}),el('circle',{class:'radar-dot',cx:ex,cy:ey,r:small?3:4}));
+      g.addEventListener('click',()=>pick(a,false));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(a,true);}});return g;
     };
     return el('svg',{class:'radar',viewBox:'0 0 '+W+' '+H,role:'group','aria-label':'Avance por habilidad. '+axes.map(a=>a.name+' '+a.done).join(', ')},
-      ...[1,2,3,4,5].map(n=>el('circle',{class:'ring',cx,cy,r:R*n/5})),
-      ...axes.map((a,i)=>{const [x,y]=at(i,R);return el('line',{class:'spoke'+(a.name===chosen?' on':''),x1:cx,y1:cy,x2:x,y2:y});}),
       polygon('have','have'),polygon('level','area'),
+      ...[1,2,3,4,5].map(n=>el('circle',{class:'ring',cx,cy,r:R*n/5})),
+      ...axes.map((a,i)=>{const[x,y]=at(i,R);return el('line',{class:'spoke'+(a.name===chosen?' on':''),x1:cx,y1:cy,x2:x,y2:y});}),
       ...[1,2,3,4,5].map(n=>el('text',{class:'scale',x:cx+3,y:cy-R*n/5-4},String(TOP*n/5))),
-      ...axes.map(axis));
+      ...layout.map(axis));
   }
 
   const AREA_ICONS = {
@@ -5093,19 +5153,37 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   /** Radar por sección, con una vista estable incluso cuando hay muchas habilidades. */
   function fodaDialog(scope = 'all', sorted = false) {
     const has = k => scope === 'all' || scope === k;
-    let rules, rows, sorting = false, seen = ['general', null, 0], close, revision = 0;
-    const load = () => {
-      const model = classifier(); rules = model.rules;
-      rows = ['book','course','certification','research','case','document'].filter(has).flatMap(k=>store.records(k))
-        .filter(r=>r && r.id && norm(r.title))
-        .map(r=>({ r, name:r.title, state:r.kind==='research'?'hecho':stateOf(r)||'pendiente', ...model.of(r) }));
-      const degrees = new Map(has('degree') ? store.records('degree').map(d=>[d.id,d]) : []);
-      for (const [id,degree] of degrees) for (const s of M.degree.effectiveSubjects(M.degree.subjectsOf(id))) if (norm(s.title)) rows.push({r:degree,name:s.title,subject:s,state:{aprobada:'hecho',cursando:'curso'}[s.status]||'pendiente',...model.of(null,s.title)});
-      const unique = new Map();
-      for (const x of rows) unique.set(x.subject ? 's:'+x.subject.id : 'r:'+x.r.id,x);
-      rows = [...unique.values()];
+    let rules,rows,sorting=false,seen=['general',null,0],close,revision=0,calculating=false;
+    const refresh=()=>{
+      if(!body.isConnected)return;
+      const panel=body.closest('.modal-body'),at=panel?.scrollTop||0;
+      load();if(sorting)sort();else draw(...seen);
+      if(panel)panel.scrollTop=at;
     };
-    load();
+    const load=()=>{
+      const model=classifier({background:true,onReady:refresh});rules=model.rules;
+      const lessonsBy=new Map();
+      if(has('course'))for(const l of store.all('lessons')||[])if(l?.course_id&&norm(l.title)){if(!lessonsBy.has(l.course_id))lessonsBy.set(l.course_id,[]);lessonsBy.get(l.course_id).push(l);}
+      rows=[];
+      for(const kind of ['book','course','certification','research','case','document'].filter(has)){
+        for(const r of store.records(kind)){
+          if(!r?.id||!norm(r.title))continue;
+          const lessons=kind==='course'?lessonsBy.get(r.id):null;
+          if(lessons?.length){
+            for(const lesson of lessons){
+              const status=lesson.done_on||r.status==='completado'?'hecho':lesson.remaining_seconds!=null&&Number(lesson.remaining_seconds)<Number(lesson.duration_seconds||lesson.minutes*60)?'curso':'pendiente';
+              rows.push({r,lesson,name:lesson.title,state:status,...model.of({title:lesson.title,topic_id:null})});
+            }
+          }else rows.push({r,name:r.title,state:r.kind==='research'?'hecho':stateOf(r)||'pendiente',...model.of(r)});
+        }
+      }
+      if(has('degree'))for(const degree of store.records('degree')){
+        for(const subject of M.degree.effectiveSubjects(M.degree.subjectsOf(degree.id)))if(norm(subject.title))rows.push({r:degree,name:subject.title,subject,state:{aprobada:'hecho',cursando:'curso'}[subject.status]||'pendiente',...model.of(null,subject.title)});
+      }
+      const unique=new Map();
+      for(const x of rows)unique.set(x.subject?'s:'+x.r.id+':'+(x.subject.id||norm(x.name)):x.lesson?'l:'+x.r.id+':'+(x.lesson.id||norm(x.name)):'r:'+x.r.id,x);
+      rows=[...unique.values()];calculating=model.pending();
+    };
     const count = items=>items.filter(x=>x.state==='hecho').length;
     const average = (list,key)=>list.length?Math.round(list.reduce((n,a)=>n+a[key],0)/list.length):0;
     const skillsIn = (group,list)=>list.map(([name])=>{
@@ -5125,12 +5203,13 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     };
     const order={curso:0,pendiente:1,hecho:3};
     const body=h('div.radar-wrap');
+    load();
     const list=a=>h('section.radar-list',{'aria-live':'polite'},
       h('h3',a.name,h('small',a.total?a.done+' de '+a.total+' terminados':'Sin registros asociados')),
       a.total?h('ul',[...a.mine].sort((x,y)=>order[x.state]-order[y.state]||x.name.localeCompare(y.name,'es')).map(x=>{
         const {r,name,state}=x,path=scope==='all'?'todo':KINDS[r.kind].route;
         return h('li',h('a',{href:'#/'+path+'/'+r.id,onclick:e=>{e.preventDefault();close?.();M.openEdit(path,r);}},
-          h('span',name,x.subject?h('small.radar-origin',r.title+(x.subject.term?' · '+x.subject.term:'')):null),
+          h('span',name,x.subject||x.lesson?h('small.radar-origin',r.title+(x.subject?.term?' · '+x.subject.term:'')):null),
           h('small'+(state==='hecho'?'.ok':''),x.subject?E.subjectStatus[x.subject.status]||'Pendiente':STATES[state]?.[0]||KINDS[r.kind].one)));
       })):null);
     const strip=h('div.radar-areas',{role:'tablist','aria-label':'Áreas de habilidades'},[['general','General'],...rules].map(([key,label])=>
@@ -5138,7 +5217,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const areas=view=>{
       for(const b of strip.children){
         const on=b.dataset.area===view;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
-        if(on)requestAnimationFrame(()=>{if(strip.isConnected&&strip.scrollWidth>strip.clientWidth)strip.scrollTo({left:Math.max(0,b.offsetLeft-(strip.clientWidth-b.offsetWidth)/2),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});});
+        if(on)requestAnimationFrame(()=>{if(strip.isConnected&&strip.scrollWidth>strip.clientWidth)strip.scrollTo({left:Math.max(0,b.offsetLeft-(strip.clientWidth-b.offsetWidth)/2),behavior:'auto'});});
       }
       return strip;
     };
@@ -5161,7 +5240,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       const prev=btn('Anterior',()=>draw(view,null,page-1)),next=btn('Siguiente',()=>draw(view,null,page+1));
       prev.disabled=page===0;next.disabled=page===pages-1;
       body.replaceChildren(...[areas(view),
-        h('div.radar-coverage', h('span',classified+' clasificados'), unclassified?h('span',unclassified+' por clasificar'):null),
+        calculating?h('div.radar-coverage',{'role':'status'},'Completando clasificación…'):null,
         axes.length?chart:M.ui.emptyState('No hay habilidades en esta área.'),
         pages>1?h('div.radar-pagination',prev,h('small',String(page+1)+' de '+pages),next):null,
         h('div.radar-key',h('span',h('i.done'),'Terminado'),h('span',h('i.have'),'En tu biblioteca')),
@@ -5179,9 +5258,9 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     };
     const found=h('div.sorter'),find=finder('Buscar materia, curso, libro o habilidad…',()=>sort());
     const sort=()=>{
-      const group=(label,all)=>{const own=find.hit(label)?all:all.filter(x=>find.hit(x.name)||x.subject&&find.hit(x.r.title));
+      const group=(label,all)=>{const own=find.hit(label)?all:all.filter(x=>find.hit(x.name)||(x.subject||x.lesson)&&find.hit(x.r.title));
         return own.length?h('section.radar-list',h('h3',label,h('small',String(own.length))),h('ul',[...own].sort((a,b)=>a.name.localeCompare(b.name,'es')).map(x=>
-          h('li',h('button',{type:'button',onclick:()=>assign(x)},h('span',x.name,x.subject?h('small.radar-origin',x.r.title):null),h('small',x.mark?'Puesto por ti':x.guess?'Modelo':x.subject?'Materia':KINDS[x.r.kind].one)))))):null;};
+          h('li',h('button',{type:'button',onclick:()=>assign(x)},h('span',x.name,x.subject||x.lesson?h('small.radar-origin',x.r.title):null),h('small',x.mark?'Puesto por ti':x.guess?'Modelo':x.subject?'Materia':x.lesson?'Curso del itinerario':KINDS[x.r.kind].one)))))):null;};
       if(found.parentNode!==body)body.replaceChildren(found);
       const out=[group('Sin clasificar',rows.filter(x=>!x.skills.length&&!x.generic)),
         ...rules.flatMap(([key,label,skills])=>{const parts=skills.map(([name])=>group(name,rows.filter(x=>x.skills.some(k=>k.group===key&&k.name===name)))).filter(Boolean);return parts.length?[h('h4',label),h('div.sorter-area',parts)]:[];}),
