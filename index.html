@@ -1941,6 +1941,17 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
   dialog.viewer>header :is(.icon-btn,.link){min-height:44px}
   .university-logo>img{padding:12%}
 }
+
+/* Itinerarios: enlace, docente y estado en una misma fila, sin desbordar en móvil. */
+.itinerary-overview{display:grid;gap:6px;padding:6px 0 12px}.itinerary-overview>b{font-size:14px}
+.itinerary .rows>.itinerary-item{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:10px;padding:12px 0}
+.itinerary-item>input{flex:none;margin-top:4px;width:20px;height:20px}.itinerary-item>.icon-btn{flex:none}
+.itinerary-content{flex:1;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.itinerary-content>b,.itinerary-link{font-weight:650;color:var(--ink);line-height:1.3}
+.itinerary-link{display:inline;align-self:start;text-decoration:none}.itinerary-link>svg{margin-left:4px;vertical-align:middle}
+.itinerary-content small{display:block;font-size:12px;line-height:1.35}.itinerary-state{color:var(--mute)}
+.itinerary-state.finished{color:var(--pos)}.itinerary-state.active{color:var(--c1)}
+@media(max-width:700px){.itinerary .rows>.itinerary-item{gap:9px}.itinerary-item>input{width:24px;height:24px}.itinerary-content{font-size:14px}.itinerary-item>.icon-btn{min-width:40px;min-height:40px}}
 </style>
 </head>
 <body>
@@ -2047,7 +2058,7 @@ window.M = window.M || {};
     book_reads: { book_id: nodeFk, started_on: { d: 1 }, finished_on: { d: 1 }, rating: { n: [1, 5] }, notes: {} },
     quotes: { node_id: nodeFk, body: { r: true }, locator: {}, comment: {} },
     courses: { completion_path: {}, completion_preview_path: {}, review_every: {}, review_on: { d: 1 }, cover_path: {}, institution: {}, platform: {}, instructor: {}, status: { r: true, e: E.courseStatus }, duration_hours: { n: [0, 100000] }, plan_from: { d: 1 }, plan_to: { d: 1 }, plan_time: {}, plan_minutes: { n: [1, 1440] }, progress: { n: [0, 100] }, progress_on: { d: 1 }, started_on: { d: 1 }, finished_on: { d: 1 }, url: { url: 1 }, notes: {} },
-    lessons: { course_id: nodeFk, module: {}, title: { r: true }, position: { n: [0, 100000] }, minutes: { n: [0, 100000] }, done_on: { d: 1 } },
+    lessons: { course_id: nodeFk, module: {}, title: { r: true }, position: { n: [0, 100000] }, minutes: { n: [0, 100000] }, duration_seconds: { n: [0, 6000000] }, remaining_seconds: { n: [0, 6000000] }, instructor: {}, url: { url: 1 }, done_on: { d: 1 } },
     assessments: { course_id: nodeFk, title: { r: true }, on_date: { r: true, d: 1 }, score: { n: [0, 100000] }, max_score: { n: [0.01, 100000] }, notes: {} },
     certifications: { review_every: {}, review_on: { d: 1 }, cover_path: {}, issuer: {}, issued_on: { d: 1 }, expires_on: { d: 1 }, status: { r: true, e: E.certStatus }, verify_url: { url: 1 }, credential_code: {}, document_path: {} },
     renewals: { certification_id: nodeFk, issued_on: { r: true, d: 1 }, expires_on: { d: 1 }, notes: {} },
@@ -2113,6 +2124,9 @@ window.M = window.M || {};
       if (table === 'books') {
         if (row.total_pages && row.current_page > row.total_pages) fail('La página actual supera el total', 'current_page');
         if (row.status === 'terminado' && !row.finished_on) fail('Un libro terminado necesita fecha de finalización', 'finished_on');
+      }
+      if (table === 'lessons') {
+        if (row.duration_seconds != null && row.remaining_seconds != null && row.remaining_seconds > row.duration_seconds) fail('El tiempo restante supera la duración','remaining');
       }
       if (table === 'courses' && row.status === 'completado' && !row.finished_on) fail('Un curso completado necesita fecha de finalización', 'finished_on');
       if (table === 'subjects' && byId[row.degree_id]?.kind !== 'degree') fail('La materia debe pertenecer a una carrera');
@@ -2558,10 +2572,18 @@ window.M = window.M || {};
     return { key: 'vigente', label: 'Vigente', tone: 'pos', expires };
   }
 
+  const lessonSeconds = l => Number.isFinite(l.duration_seconds) && l.duration_seconds > 0 ? Math.round(l.duration_seconds) : l.minutes > 0 ? Math.round(l.minutes*60) : 0;
+  const lessonRemaining = l => l.done_on ? 0 : Math.max(0,Math.min(lessonSeconds(l),l.remaining_seconds == null ? lessonSeconds(l) : l.remaining_seconds));
+  const lessonTime = sec => { sec=Math.max(0,Math.round(sec||0)); const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60; return [h&&h+' h',m&&m+' min',s&&s+' s'].filter(Boolean).join(' ')||'0 min'; };
   function courseProgress(db, c) {
     if (c.status === 'completado') return 100;
     const lessons = db.lessons.filter(l => l.course_id === c.id);
-    return lessons.length ? Math.round(100 * lessons.filter(l => l.done_on).length / lessons.length) : (c.progress || 0);
+    if (!lessons.length) return c.progress || 0;
+    const total=lessons.reduce((n,l)=>n+lessonSeconds(l),0);
+    const ratio=total && lessons.every(l=>lessonSeconds(l)>0)
+      ? 1-lessons.reduce((n,l)=>n+lessonRemaining(l),0)/total
+      : lessons.reduce((n,l)=>n+(l.done_on?1:lessonSeconds(l)?1-lessonRemaining(l)/lessonSeconds(l):0),0)/lessons.length;
+    return Math.round(100*Math.max(0,Math.min(1,ratio)));
   }
 
   /** Cumplimiento de actividades planificadas en un rango (las futuras no cuentan). */
@@ -2571,7 +2593,7 @@ window.M = window.M || {};
     return { done, total: list.length, value: list.length ? done / list.length : null };
   }
 
-  M.metrics = { events, sum, ranges, compare, series, goalProgress, compliance, byDiscipline, certState, courseProgress, activityRate, firstRecord };
+  M.metrics = { events, sum, ranges, compare, series, goalProgress, compliance, byDiscipline, certState, courseProgress, lessonSeconds, lessonRemaining, lessonTime, activityRate, firstRecord };
 })(window.M);
 </script>
 <script>
@@ -3486,22 +3508,44 @@ window.M = window.M || {};
   };
   /** El avance de un curso solo existe si es una ruta: lo dan sus checks, nadie lo escribe. */
   M.routeProgress = r => store.all('lessons').some(l => l.course_id === r.id) ? metrics.courseProgress(store.db, r) : 0;
-  /** Los cursos de una ruta, con su check. */
+  /** Un itinerario contiene cursos independientes con su enlace y avance. */
   function courseParts(rec) {
-        const lessons = lessonsOf(rec.id);
-        if (!lessons.length) return null;
-        const modules = [...new Set(lessons.map(l => l.module || 'Sin módulo'))];
-        if (rec.status === 'completado') return h('section.block', h('header', h('h3','Contenido del curso'), h('span.muted', M.plural(lessons.length,'tema','temas'))),
-          modules.map(m => [modules.length > 1 || m !== 'Sin módulo' ? h('h4.group',m) : null, recordRows(lessons.filter(l => (l.module || 'Sin módulo') === m), l => h('li', icon('book',17), h('span.grow',l.title), l.minutes ? h('span.muted',l.minutes+' min') : null))]));
-        const openLesson = () => formModal('Añadir curso a la ruta', [
-          { k: 'module', label: 'Módulo', list: [...new Set(lessons.map(l => l.module).filter(Boolean))] },
-          { k: 'title', label: 'Curso', req: true },
-          { k: 'minutes', label: 'Duración (min)', type: 'number', min: 0 }
-        ], { module: lessons.at(-1)?.module }, v => store.apply([add('lessons', { course_id: rec.id, module: v.module || '', title: v.title, minutes: v.minutes, position: (lessons.at(-1)?.position ?? -1) + 1 })]));
-        return h('section.block', h('header', h('h3', 'Cursos que incluye'), h('span.muted', lessons.filter(l => l.done_on).length + ' de ' + lessons.length), btn('Curso', openLesson, { icon: 'plus' })),
-            modules.map(m => [modules.length > 1 || m !== 'Sin módulo' ? h('h4.group', m) : null, recordRows(lessons.filter(l => (l.module || 'Sin módulo') === m), l => h('li',
-              h('input', { type: 'checkbox', checked: !!l.done_on, 'aria-label': 'Completada: ' + l.title, onchange: e => attempt(() => store.apply([upd('lessons', { id: l.id, done_on: e.target.checked ? today() : null })])) }),
-              h('span.grow' + (l.done_on ? '.done' : ''), l.title), h('span.muted', [l.minutes && l.minutes + ' min', l.done_on && fdate(l.done_on)].filter(Boolean).join(' · ')), removeRow('lessons', l, 'curso de la ruta')))]));
+    const lessons=lessonsOf(rec.id);
+    if(!lessons.length)return null;
+    const complete=rec.status==='completado', modules=[...new Set(lessons.map(l=>l.module||'Sin módulo'))];
+    const duration=l=>metrics.lessonSeconds(l), remaining=l=>metrics.lessonRemaining(l);
+    const clock=s=>s==null||s===0?'':Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+    const time=(v,k)=>{if(v==null||v==='')return null; const p=String(v).trim().split(':'); if(!/^\d+(?::\d{1,2}){0,2}$/.test(String(v).trim())||p.length>3||p.slice(1).some(n=>Number(n)>=60))throw new M.StoreError('Usa horas:minutos:segundos o minutos',k); return p.length===1?Number(p[0])*60:p.reduce((n,x)=>n*60+Number(x),0);};
+    const edit=l=>formModal(l?'Editar curso del itinerario':'Añadir curso al itinerario',[
+      {k:'title',label:'Curso',req:true,wide:true},{k:'instructor',label:'Instructor',wide:true},
+      {k:'url',label:'Enlace del curso',type:'url',wide:true},
+      {k:'module',label:'Módulo',list:[...new Set(lessons.map(x=>x.module).filter(Boolean))]},
+      {k:'duration',label:'Duración (h:mm:ss)',placeholder:'1:24:06',half:true},
+      {k:'remaining',label:'Restante (h:mm:ss)',placeholder:'0:27:52',half:true},
+      {k:'done_on',label:'Completado el',type:'date',max:today(),half:true}
+    ],{...l,module:l?.module||lessons.at(-1)?.module,duration:clock(l?duration(l):null),remaining:l&&l.done_on?'0:00:00':l&&l.remaining_seconds!=null?clock(remaining(l))||'0:00:00':''},v=>{
+      const total=time(v.duration,'duration'), left=time(v.remaining,'remaining');
+      if(left!=null&&total==null)throw new M.StoreError('Indica también la duración total','duration');
+      if(left!=null&&left>total)throw new M.StoreError('El restante no puede superar la duración','remaining');
+      if(v.done_on&&v.done_on>today())throw new M.StoreError('La fecha no puede ser futura','done_on');
+      const done=v.done_on||(left===0&&total>0?today():null), row={course_id:rec.id,module:v.module||'',title:v.title,instructor:v.instructor,url:v.url,minutes:total==null?null:total/60,duration_seconds:total,remaining_seconds:done?0:left,done_on:done,position:l?.position??(lessons.at(-1)?.position??-1)+1};
+      store.apply([l?upd('lessons',{id:l.id,...row}):add('lessons',row)]);
+    });
+    const total=lessons.reduce((n,l)=>n+duration(l),0), left=lessons.reduce((n,l)=>n+remaining(l),0), done=lessons.filter(l=>l.done_on).length;
+    const row=l=>{
+      const full=duration(l), rem=remaining(l), started=!l.done_on&&full>0&&rem<full;
+      const state=l.done_on?'Completado · '+fdate(l.done_on):started?'En curso · restan '+metrics.lessonTime(rem):'Pendiente';
+      return h('li.itinerary-item',
+        complete?icon('book',17):h('input',{type:'checkbox',checked:!!l.done_on,'aria-label':'Completar '+l.title,onchange:e=>attempt(()=>store.apply([upd('lessons',{id:l.id,done_on:e.target.checked?today():null,remaining_seconds:e.target.checked?0:full||null})]))}),
+        h('div.itinerary-content',l.url?h('a.itinerary-link',{href:l.url,target:'_blank',rel:'noopener noreferrer'},l.title,icon('arrow-up-right',12)):h('b',l.title),
+          h('small.muted',[l.instructor,full&&metrics.lessonTime(full)].filter(Boolean).join(' · ')),
+          h('small.itinerary-state'+(l.done_on?'.finished':started?'.active':''),state),
+          started?progress(1-rem/full):null),
+        !complete?iconBtn('edit','Editar '+l.title,()=>edit(l)):null);
+    };
+    return h('section.block.itinerary',h('header',h('h3','Itinerario de aprendizaje'),!complete&&btn('Curso',()=>edit(null),{icon:'plus'})),
+      h('div.itinerary-overview',h('b',done+' de '+lessons.length+' completados'),h('span.muted',total?metrics.lessonTime(total)+' en total':null),progress(metrics.courseProgress(store.db,rec)/100),total&&lessons.every(l=>duration(l)>0)&&!complete?h('small.muted',metrics.lessonTime(left)+' pendientes'):null),
+      modules.map(m=>[modules.length>1||m!=='Sin módulo'?h('h4.group',m):null,recordRows(lessons.filter(l=>(l.module||'Sin módulo')===m),row)]));
   }
 
   const SPECS = {
@@ -3563,7 +3607,7 @@ window.M = window.M || {};
         { k: 'platform', label: 'Plataforma', half: true, list: [...new Set(store.records('course').map(c => c.platform).filter(Boolean))] },
         { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true, half: true },
         { k: 'is_path', label: 'Es una ruta', type: 'switch', half: true },
-        { k: 'contents', label: 'Cursos de la ruta', type: 'textarea', rows: 6, when: v => v.is_path, placeholder: 'Escribe uno por línea, o pega la lista completa', hint: 'Cada uno tendrá su check. Si quitas una línea o apagas la ruta, se quita' },
+        { k: 'contents', label: 'Cursos de la ruta', type: 'textarea', rows: 6, when: v => v.is_path, placeholder: 'Escribe uno por línea, o pega la lista completa', hint: 'Cada curso conserva su enlace y avance si mantienes su nombre. Quitar una línea elimina ese curso del itinerario.' },
         { k: 'finished_on', label: 'Terminado el', type: 'date', wide: true, when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy' },
         { k: 'plan_from', label: 'Empiezo el', type: 'date', half: true },
         { k: 'plan_to', label: 'Pienso terminar el', type: 'date', half: true },
@@ -6010,43 +6054,61 @@ window.M = window.M || {};
   // En el horario van los cursos y las lecturas (documentos) que tengan hora
   const timed = () => [...store.records('course'), ...store.records('document')];
   const over = x => x.status === 'completado' || x.study_status === 'aprendido';
-  /* El cronograma no se toca: cada día se puede marcar hasta el siguiente. Si no, ese día se suma al final
-     del curso y corre los que van después a esa misma hora. Se calcula siempre; no cambia lo guardado. */
-  function planDates() {
-    const limit = addDays(today(), -1), marked = new Set(store.all('sessions').map(s => s.node_id + '|' + s.on_date));
-    const days = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
-    const out = new Map(), before = [];
-    const start = c => { const [h, m] = c.plan_time.split(':').map(Number); return h * 60 + m; };
-    const clash = (a, b) => start(a) < start(b) + (b.plan_minutes || 60) && start(b) < start(a) + (a.plan_minutes || 60);
-    const list = timed().filter(c => c.plan_time && c.plan_from && c.plan_to).sort((a, b) => a.plan_from.localeCompare(b.plan_from));
-    for (const c of list) {
-      // Hereda el atraso de los cursos anteriores que comparten sus horas
-      const moved = Math.max(0, ...before.filter(p => p.c.plan_to < c.plan_from && clash(p.c, c)).map(p => p.late));
-      const from = addDays(c.plan_from, moved);
-      let to = addDays(c.plan_to, moved), missed = 0;
-      if (!over(c)) {
-        for (let d = from, left = days(c.plan_from, c.plan_to) + 1, n = 0; left > 0 && n < 2000; d = addDays(d, 1), n++) {
-          if (d < limit && !marked.has(c.id + '|' + d)) missed++; else left--;
-          to = d;
-        }
-      } else if (c.finished_on && c.finished_on > to) missed = days(to, c.finished_on);
-      out.set(c.id, { from, to, late: moved + missed });
-      before.push({ c, late: moved + missed });
+  /* La fecha original no se modifica. Cada sesión vencida se desplaza al primer
+     día disponible desde hoy; el cálculo es idempotente y conserva el historial. */
+  let planCache=null;
+  function planDates(asOf=today()) {
+    const db=store.db;
+    if(planCache?.db===db&&planCache.day===asOf)return planCache.value;
+    const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+    const recorded=new Map();
+    for(const s of store.all('sessions')) if(s.node_id&&s.on_date&&s.on_date<=asOf) {
+      if(!recorded.has(s.node_id))recorded.set(s.node_id,new Set());
+      recorded.get(s.node_id).add(s.on_date);
     }
-    return out;
+    const out=new Map(), before=[];
+    const start=c=>{const [h,m]=c.plan_time.split(':').map(Number);return h*60+m;};
+    const clash=(a,b)=>start(a)<start(b)+(b.plan_minutes||60)&&start(b)<start(a)+(a.plan_minutes||60);
+    const list=timed().filter(c=>c.plan_time&&c.plan_from&&c.plan_to&&c.plan_to>=c.plan_from).sort((a,b)=>a.plan_from.localeCompare(b.plan_from)||a.id.localeCompare(b.id));
+    for(const c of list) {
+      // Solo se desplazan cursos originalmente consecutivos que comparten horario.
+      const moved=Math.max(0,...before.filter(p=>p.c.plan_to<c.plan_from&&clash(p.c,c)).map(p=>Math.max(0,days(c.plan_from,addDays(p.to,1)))));
+      const base=addDays(c.plan_from,moved), count=days(c.plan_from,c.plan_to)+1;
+      const marks=[...(recorded.get(c.id)||[])].filter(d=>d>=c.plan_from).sort();
+      const past=marks.filter(d=>d<asOf);
+      const isDone=over(c), hasToday=marks.includes(asOf), activeStart=base>asOf?base:asOf;
+      const beforeNext=marks.filter(d=>d<activeStart);
+      let from,to,next,attended=marks;
+      if(isDone) { from=marks[0]||c.started_on||c.plan_from; to=c.finished_on||marks.at(-1)||c.plan_to; next=null; attended=marks.filter(d=>d<=to); }
+      else if(past.length>=count) { from=past[0]; to=past[count-1]; next=null; attended=marks; }
+      else {
+        const remaining=Math.max(0,count-beforeNext.length);
+        next=remaining?activeStart:null;
+        to=remaining?addDays(activeStart,remaining-1):beforeNext[count-1];
+        from=marks[0]||next||base;
+      }
+      if(to<from)to=from;
+      const late=Math.max(0,days(c.plan_to,to));
+      const missed=Math.max(0,Math.min(days(base,asOf),days(base,to)+1)-past.filter(d=>d>=base&&d<=to).length);
+      out.set(c.id,{from,to,next,late,missed,base,attended:new Set(attended),hasToday});
+      before.push({c,to});
+    }
+    planCache={db,day:asOf,value:out};return out;
   }
   M.planDates = planDates;
   /** Las actividades «Empezar» y «Terminar» de un curso siguen sus fechas reales. */
   M.dueOf = (a, dates = planDates()) => {
     const d = a.node_id && dates.get(a.node_id);
-    return !d ? a.due_on : a.title.startsWith('Empezar: ') ? d.from : a.title.startsWith('Terminar: ') ? d.to : a.due_on;
+    return !d || a.status !== 'pendiente' ? a.due_on : a.title.startsWith('Empezar: ') ? d.from : a.title.startsWith('Terminar: ') ? d.to : a.due_on;
   };
 
   function planOn(date) {
     const slots = new Map(), dates = planDates();
     for (const c of timed()) {
-      const real = dates.get(c.id), from = real ? real.from : c.plan_from, to = real ? real.to : c.plan_to;
-      if (over(c) || !c.plan_time || !from || from > date || (to && to < date)) continue;
+      const real = dates.get(c.id), from = real ? real.next : c.plan_from, to = real ? real.to : c.plan_to;
+      // El pasado solo muestra sesiones efectivamente realizadas. Los días sin marca se reagendan.
+      const historical=real?.attended.has(date);
+      if(!c.plan_time||(!historical&&(date<today()||over(c)||!from||date<from||(to&&date>to))))continue;
       const key = c.plan_time + '|' + (c.plan_minutes || 60);
       if (!slots.has(key)) slots.set(key, { start_time: c.plan_time, minutes: c.plan_minutes || 60, courses: [] });
       slots.get(key).courses.push(c);
@@ -6072,13 +6134,13 @@ window.M = window.M || {};
   const nextPart = id => {
     const parts = store.all('lessons').filter(l => l.course_id === id).sort((a, b) => a.position - b.position), next = parts.find(l => !l.done_on);
     if (!parts.length) return null;
-    const text = parts.filter(l => l.done_on).length + '/' + parts.length + (next ? ' · Sigue: ' + next.title : ' · completa');
-    return h('span.plan-where', { title: text }, text);
+    const text = parts.filter(l => l.done_on).length + '/' + parts.length + (next ? ' · Sigue: ' + next.title + (next.remaining_seconds!=null&&metrics.lessonSeconds(next)>metrics.lessonRemaining(next)?' · '+metrics.lessonTime(metrics.lessonRemaining(next))+' restantes':'') : ' · completa');
+    return next?.url ? h('a.plan-where',{href:next.url,target:'_blank',rel:'noopener noreferrer',title:text},text+' ↗') : h('span.plan-where', { title: text }, text);
   };
   const planLinks = (x, date) => x.courses.map(c => {
     const done = studiedOn(c.id, date).length > 0, share = Math.max(1, Math.round(x.minutes / x.courses.length));
     return h('div.plan-row' + (done ? '.done' : '') + (justMarked === c.id + '|' + date ? '.pop' : ''),
-      h('input', { type: 'checkbox', checked: done, disabled: date > today() || date < addDays(today(), -1), title: date > today() ? 'Se marca cuando llegue el día' : date < addDays(today(), -1) ? (done ? 'Hecho' : 'Pasó el plazo: el día se sumó al final') : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
+      h('input', { type: 'checkbox', checked: done, disabled: date !== today() || over(c), title: date > today() ? 'Se marca cuando llegue el día' : date < today() ? 'Sesión registrada en el historial' : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
       h('div', h('a.plan-course', { href: '#/' + KINDS[c.kind].route + '/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit(KINDS[c.kind].route, { kind: c.kind, id: c.id }); } }, M.siteIcon(c), c.title),
         c.url ? h('a.plan-where', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, (c.platform || c.institution || c.issuer || (c.kind === 'course' ? 'Abrir curso' : 'Abrir lectura')) + ' ↗')
           : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null,
@@ -6099,7 +6161,16 @@ window.M = window.M || {};
       if (el === next) el.dataset.when = Number(el.dataset.from) <= now ? 'Ahora' : 'Sigue'; else delete el.dataset.when;
     }
   }
-  setInterval(() => markNow(document), 60000);
+  let shownDay=today(), pendingDay=false;
+  function refreshDay() {
+    const day=today();
+    if(day!==shownDay) { if(picked===shownDay) picked=day; shownDay=day; pendingDay=true; if(fRead())pushFeed(); }
+    if(pendingDay&&!document.querySelector('dialog[open]')&&M.render&&document.getElementById('main')) { pendingDay=false; M.render(); }
+    markNow(document);
+  }
+  setInterval(refreshDay, 15000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay();});
+  window.addEventListener('focus',refreshDay);
 
   const markedWeek = el => {
     markNow(el);
@@ -6119,9 +6190,10 @@ window.M = window.M || {};
     // Sin semana elegida se muestra la de hoy, también al cambiar de día con la app abierta
     const first = weekStart || addDays(t, 1 - weekday(t)), yesterday = addDays(t, -1);
     const dates = DAYS.map((d, i) => addDays(first, i));
-    const pending = planOn(yesterday).flatMap(x => x.courses).filter(c => !studiedOn(c.id, yesterday).length).length;
+    const pending = 0; // las sesiones de ayer ya se reagendaron al cambiar el día
     const fixed = store.all('timetable');
     const real = planDates(), dueOf = a => M.dueOf(a, real);
+    const rescheduled=[...real.values()].filter(d=>d.late&&d.next&&d.next<=t).length;
     const acts = store.all('activities').filter(a => dueOf(a) >= dates[0] && dueOf(a) <= dates[6] && a.status !== 'omitida');
     const shift = n => { weekStart = addDays(first, n * 7); M.render(); };
     const short = d => parse(d).getDate() + ' ' + M.MONTHS[parse(d).getMonth()];
@@ -6136,7 +6208,7 @@ window.M = window.M || {};
       const planned = planOn(date).flatMap(x => x.courses), made = planned.filter(c => studiedOn(c.id, date).length).length;
       return h('section.wk-day' + (date === t ? '.today' : '') + (date === picked ? '.picked' : '') + (planned.length && date <= t ? '.tracked' : ''),
         { 'aria-label': DAYS_LONG[i] + ' ' + short(date), style: '--done:' + (planned.length ? made / planned.length : 0) },
-        h('header', h('span', DAYS_LONG[i]), h('b', String(parse(date).getDate())), date === yesterday && pending ? h('small.due', 'Último día para marcar · ' + made + '/' + planned.length) : h('small', minutes ? hours(minutes) + (planned.length && date <= t ? ' · ' + made + '/' + planned.length + ' ✓' : '') : 'Libre')),
+        h('header', h('span', DAYS_LONG[i]), h('b', String(parse(date).getDate())), date === t && rescheduled ? h('small.due',rescheduled+' '+(rescheduled===1?'curso reagendado':'cursos reagendados')) : h('small', minutes ? hours(minutes) + (planned.length && date <= t ? ' · ' + made + '/' + planned.length + ' ✓' : '') : 'Libre')),
         h('ul', items.map(([x, isFixed]) => isFixed === null ? planCard(x, date) : weekCard(x, isFixed))),
         h('button.wk-add', { type: 'button', 'aria-label': 'Añadir actividad el ' + DAYS_LONG[i] + ' ' + short(date), onclick: () => editActivity(null, { due_on: date }) }, icon('plus', 14), 'Añadir'));
     };
@@ -6164,8 +6236,7 @@ window.M = window.M || {};
     return h('div.plan',
       h('div.plan-bar', iconBtn('left', 'Semana anterior', () => shift(-1)), h('h3', short(dates[0]) + ' – ' + short(dates[6]) + ' ' + dates[6].slice(0, 4)), iconBtn('right', 'Semana siguiente', () => shift(1)),
         btn('Hoy', () => { weekStart = null; picked = null; M.render(); }),
-        // El lunes, ayer queda en la semana anterior
-        !weekStart && pending && !dates.includes(yesterday) ? btn('Ayer sin marcar · ' + pending, () => { weekStart = addDays(first, -7); picked = yesterday; M.render(); }) : null,
+
         h('span.grow'), btn('Horario', () => editSlot(null), { icon: 'plus' })),
       strip,
       swipe(markedWeek(h('div.wk', { style: 'grid-template-columns:' + dates.map(d => 'minmax(' + (!matchMedia('(min-width:701px) and (max-width:1100px)').matches ? '0' : d === t || busy(d) ? '140px' : '54px') + ',' + (d === t ? '1.6' : busy(d) ? '1' : '.55') + 'fr)').join(' ') }, dates.map(column)))));
@@ -6213,10 +6284,15 @@ window.M = window.M || {};
       push(x.id, x.title, first, x.start_time, x.minutes, true);
     }
     for (const c of timed()) {
-      if (over(c) || !c.plan_time || !c.plan_from) continue;
-      const real = dates.get(c.id), from = real ? real.from : c.plan_from;
-      const count = real ? Math.round((Date.parse(real.to) - Date.parse(from)) / 864e5) + 1 : 0;
-      push('plan-' + c.id, c.title, from, c.plan_time, c.plan_minutes, false, count, !c.plan_to);
+      if(!c.plan_time||!c.plan_from)continue;
+      const real=dates.get(c.id);
+      if(real) {
+        if(done)for(const day of real.attended) if(day<t&&(!since||day>=since))push('plan-'+c.id+'-'+day,'✓ '+c.title,day,c.plan_time,c.plan_minutes);
+        if(!over(c)&&real.next) {
+          const from=real.next, count=Math.round((Date.parse(real.to)-Date.parse(from))/864e5)+1;
+          if(count>0)push('plan-'+c.id,c.title,from,c.plan_time,c.plan_minutes,false,count);
+        }
+      } else if(!over(c))push('plan-'+c.id,c.title,c.plan_from>t?c.plan_from:t,c.plan_time,c.plan_minutes,false,0,true);
     }
     for (const n of [...store.records('course'), ...store.records('certification'), ...store.records('document')]) if (n.review_on) push('revisar-' + n.id, 'Actualizar: ' + n.title, n.review_on);
     for (const c of store.records('certification')) { const end = metrics.certState(db, c, t).expires; if (end && end >= t) push('vence-' + c.id, 'Vence: ' + c.title, end); }
@@ -6308,6 +6384,7 @@ window.M = window.M || {};
   });
   // Al abrir mentis se pone al día (por si algo cambió con la conexión caída)
   setTimeout(() => { if (fRead()) pushFeed(); }, 2000);
+  window.addEventListener('online',()=>{if(fRead())pushFeed();});
 
   function feedSection() {
     const box = h('div.gcal-block');
