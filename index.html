@@ -1972,6 +1972,59 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .schedule-focus [hidden]{display:none!important}
 .focus-time{font-variant-numeric:tabular-nums}
 </style>
+
+<style>
+.yt-initial{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:0 0 8px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.yt-initial>div,.yt-schedule>div{display:grid;gap:4px;min-width:0}
+.yt-study{min-width:0;overflow:hidden}
+.yt-study>header{flex-wrap:wrap;gap:8px}
+.yt-channel,.yt-go-plan,.yt-help{color:var(--ink-2);overflow-wrap:anywhere;font-weight:600}
+.yt-status{font-size:12px;line-height:1.45;margin:4px 0 10px}
+.yt-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.yt-stat{min-width:0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);display:flex;flex-direction:column;gap:5px}
+.yt-stat small{font-size:11px;line-height:1.3;color:var(--mute)}
+.yt-stat b{font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.25}
+.yt-schedule{margin:14px 0 8px;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.yt-schedule>div{flex:1}
+.yt-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.yt-tools>.yt-tabs{flex:1;min-width:0;overflow-x:auto;max-width:100%}
+.yt-tabs>.tabs{overflow-x:auto;max-width:100%}
+.yt-tools>input{width:100%;max-width:250px}
+.yt-videos{list-style:none;margin:0;padding:0}
+.yt-video{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:12px 0;min-width:0}
+.yt-video>input{flex:none;width:22px;height:22px;accent-color:var(--pos)}
+.yt-video-main{flex:1;min-width:0}
+.yt-video-link{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.yt-video-link>span{min-width:0;display:grid;gap:4px}
+.yt-video-link b{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.yt-thumb{width:92px;flex:0 0 92px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--surface-3)}
+.yt-thumb.empty{display:grid;place-items:center}
+.yt-video-link small{font-size:11px;line-height:1.35}
+.yt-state{font-size:11px;color:var(--mute);display:block;margin-top:6px}
+.yt-state.done{color:var(--pos);font-weight:700}
+.yt-note-button{flex:none;font-size:11px;padding-inline:9px;gap:4px}
+.yt-pagination{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:8px}
+.yt-empty{padding:14px 0}
+.yt-teaching{display:flex;gap:6px;align-items:flex-start!important}
+.yt-teaching>div{flex:1;min-width:0;display:grid;gap:6px;overflow-wrap:anywhere}
+.yt-teaching>div>a{font-weight:700}
+.yt-teaching p{white-space:pre-wrap}
+.yt-application{color:var(--mute)}
+.yt-plan-videos{display:grid;gap:2px;min-width:0;margin-top:4px}
+.yt-plan-videos a{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.yt-import-status{grid-column:1/-1}
+@media(max-width:700px),(max-height:500px) and (pointer:coarse){
+.yt-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.yt-tools>input{max-width:none}
+.yt-thumb{width:74px;flex-basis:74px}
+.drawer .yt-study li.yt-video{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px}
+.drawer .yt-study .yt-video-main{grid-column:2}
+.drawer .yt-study li.yt-video>.yt-note-button{grid-column:2;grid-row:auto;justify-self:start;min-height:38px}
+.yt-video>input{width:24px;height:24px;align-self:start;margin-top:5px}
+.yt-initial{margin-inline:0}
+.yt-teaching>.icon-btn{width:40px}
+}
+</style>
 </head>
 <body>
 <div id="native-top" aria-hidden="true"></div>
@@ -2089,7 +2142,9 @@ window.M = window.M || {};
     documents: { cover_path: {}, plan_from: { d: 1 }, plan_to: { d: 1 }, plan_time: {}, plan_minutes: { n: [1, 1440] }, doc_type: { r: true, e: E.docType }, study_status: { e: E.studyStatus }, progress: { n: [0, 100] }, issuer: {}, dated_on: { d: 1 }, review_on: { d: 1 }, url: { url: 1 }, document_path: {}, notes: {} },
     degrees: { icon_path: {}, cover_path: {}, institution: {}, level: { r: true, e: E.degreeLevel }, status: { r: true, e: E.courseStatus }, total_credits: { n: [0, 1000] }, started_on: { d: 1 }, finished_on: { d: 1 } },
     subjects: { degree_id: nodeFk, code: {}, title: { r: true }, term: {}, credits: { n: [0, 100] }, grade: {}, status: { r: true, e: E.subjectStatus }, position: { n: [0, 100000] } },
-    cases: { cover_path: {}, subject: { r: true, e: E.caseSubject }, outcome: { r: true, e: E.caseOutcome }, study_status: { e: E.studyStatus }, industry: {}, period: {}, story: {}, decisions: {}, causes: {}, lessons: {}, application: {}, url: { url: 1 } },
+    cases: { cover_path: {}, subject: { r: true, e: E.caseSubject }, outcome: { r: true, e: E.caseOutcome }, study_status: { e: E.studyStatus }, industry: {}, period: {}, story: {}, decisions: {}, causes: {}, lessons: {}, application: {}, url: { url: 1 }, youtube_url: { url:1 }, youtube_channel_id: {}, youtube_synced_on: { d:1 }, plan_from: { d:1 }, plan_time: {}, plan_minutes: { n:[1,720] } },
+    case_videos: { case_id: nodeFk, video_id: { r:true,max:11 }, title: { max:400 }, published_on: { d:1 }, published_at: {}, duration_seconds: { n:[0,6000000] }, thumbnail: { url:1 }, url: { r:true,url:1 }, available: {}, refreshed_on: { d:1 }, done_on: { d:1 } },
+    case_teachings: { case_id: nodeFk, video_row_id: { r:true,fk:'case_videos' }, kind: { r:true,e:{ensenanza:1,estrategia:1,metodologia:1,idea:1,conclusion:1} }, text: { r:true }, application: {}, on_date: { r:true,d:1 } },
     skill_marks: { title: { r: true, max: 400 }, skills: {} },
     doc_updates: { document_id: nodeFk, on_date: { r: true, d: 1 }, learned: { r: true } },
     links: { source_id: nodeFk, target_id: nodeFk, relation: { r: true, e: E.relation }, note: {}, position: { n: [0, 100000] } },
@@ -2148,6 +2203,14 @@ window.M = window.M || {};
       }
       if (table === 'courses' && row.status === 'completado' && !row.finished_on) fail('Un curso completado necesita fecha de finalización', 'finished_on');
       if (table === 'subjects' && byId[row.degree_id]?.kind !== 'degree') fail('La materia debe pertenecer a una carrera');
+      if (table === 'case_videos' || table === 'case_teachings') {
+        const owner=db.cases.find(c=>c.id===row.case_id);
+        if(byId[row.case_id]?.kind!=='case'||owner?.subject!=='persona'||owner?.outcome!=='exito')fail('El video debe pertenecer a una Persona de éxito');
+        if(table==='case_videos'){
+          if(!/^[A-Za-z0-9_-]{11}$/.test(row.video_id)||row.url!=='https://www.youtube.com/watch?v='+row.video_id)fail('Enlace de video incorrecto');
+          if(db.case_videos.some(v=>v.id!==id&&v.case_id===row.case_id&&v.video_id===row.video_id))fail('Video duplicado en el caso');
+        }else if(!db.case_videos.some(v=>v.id===row.video_row_id&&v.case_id===row.case_id))fail('La enseñanza debe pertenecer al video de este caso');
+      }
       if (table === 'certifications' && row.status === 'obtenida' && !row.issued_on) fail('Indica la fecha de obtención', 'issued_on');
       if (table === 'assessments' && row.score != null && row.max_score != null && row.score > row.max_score) fail('La puntuación supera el máximo');
       if (table === 'research' && row.doi && db.research.some(x => x.id !== id && x.doi && x.doi.trim().toLowerCase() === row.doi.trim().toLowerCase())) fail('Ya existe una investigación con ese DOI');
@@ -2186,11 +2249,12 @@ window.M = window.M || {};
   function applyOps(source, ops, now = new Date().toISOString()) {
     const db = structuredClone(source);
     const touched = [];
-    const log = (table, row_id, op, before, after) => db.history.push({
-      id: uid(), table_name: table, row_id, op, at: now,
-      // del histórico solo se guarda lo que cambió
-      before: before && structuredClone(before), after: after && structuredClone(after)
-    });
+    const log = (table, row_id, op, before, after) => {
+      if(table==='case_videos' && (op!=='UPDATE'||!Object.prototype.hasOwnProperty.call(after||{},'done_on')))return;
+      db.history.push({id:uid(),table_name:table,row_id,op,at:now,
+        // del histórico solo se guarda lo que cambió
+        before:before&&structuredClone(before),after:after&&structuredClone(after)});
+    };
     for (const { t, op, row } of ops) {
       if (!TABLES[t]) fail('Tabla no permitida');
       if (op === 'delete') { removeRow(db, t, row.id, log); continue; }
@@ -3230,7 +3294,7 @@ window.M = window.M || {};
       ...specFields().filter(f => !f.first)
     ];
     let shut, changed, reading = null, dated = false, pensum = null;
-    const movable = !!id && MOVABLE.includes(kind) && !(kind === 'certification' && rec.document_path) && !(kind === 'course' && (rec.completion_path || store.linksOf(rec.id).some(x => M.courseEvidenceOf(store.db,x.other.id) === rec.id)));
+    const movable = !!id && MOVABLE.includes(kind) && !(kind==='case' && (rec.youtube_url || store.all('case_videos').some(v=>v.case_id===id))) && !(kind === 'certification' && rec.document_path) && !(kind === 'course' && (rec.completion_path || store.linksOf(rec.id).some(x => M.courseEvidenceOf(store.db,x.other.id) === rec.id)));
     formModal((id ? 'Editar ' : 'Registrar ') + KINDS[kind].one.toLowerCase(), fields, values, async v => {
       const rid = id || uid();
       if (kind === 'certification') {
@@ -3846,6 +3910,7 @@ window.M = window.M || {};
         { k: 'study_status', label: 'Estado', type: 'select', options: E.studyStatus, def: 'aprendiendo', half: true },
         { k: 'industry', label: 'Sector o campo', half: true },
         { k: 'url', label: 'Enlace', type: 'url', placeholder: 'https://…' },
+        { k:'youtube_url', label:'Canal de YouTube', type:'url', wide:true, placeholder:'https://www.youtube.com/@persona', when:v=>v.subject==='persona'&&v.outcome==='exito' },
         { k: 'period', label: 'Época', placeholder: '1990–2010' },
         { k: 'story', label: '¿Qué pasó?', type: 'textarea' },
         { k: 'decisions', label: 'Decisiones clave', type: 'textarea' },
@@ -3853,6 +3918,17 @@ window.M = window.M || {};
         { k: 'lessons', label: 'Lecciones', type: 'textarea' },
         { k: 'application', label: '¿Qué voy a imitar o evitar?', type: 'textarea' }
       ],
+      normalize(d,rec){
+        const qualifying=d.subject==='persona'&&d.outcome==='exito';
+        if(!qualifying&&rec?.id&&store.all('case_videos').some(v=>v.case_id===rec.id))throw new M.StoreError('Conserva la clasificación Persona de éxito mientras tenga un itinerario de YouTube','subject');
+        if(!qualifying){delete d.youtube_url;return;}
+        if(!d.youtube_url&&rec?.youtube_channel_id)throw new M.StoreError('El canal importado conserva su enlace y su historial','youtube_url');
+        if(d.youtube_url){
+          d.youtube_url=M.caseStudy.channelURL(d.youtube_url).url;
+          if(rec?.youtube_channel_id&&rec.youtube_url&&d.youtube_url!==rec.youtube_url)throw new M.StoreError('El canal ya está vinculado. Para otro canal registra una nueva persona','youtube_url');
+          if(!rec?.id||rec.plan_minutes==null)d.plan_minutes=rec?.plan_minutes||180;
+        }
+      },
       filter: ['outcome', E.caseOutcome],
       columns: () => [
         { label: 'Caso', get: r => h('b', r.title), sort: r => r.title },
@@ -3863,6 +3939,7 @@ window.M = window.M || {};
         { label: 'Estudio', width: '130px', get: r => E.studyStatus[r.study_status] || '—', sort: r => r.study_status || '' }
       ],
       summary: rec => [facts([['Es', E.caseSubject[rec.subject]], ['Resultado', E.caseOutcome[rec.outcome]], ['Sector', rec.industry], ['Época', rec.period], ['Estudio', E.studyStatus[rec.study_status]], ['Fuente', extLink(rec.url, rec)]]),
+        M.caseStudy?.section(rec),
         prose('Qué pasó', rec.story), prose('Decisiones clave', rec.decisions), prose(rec.outcome === 'exito' ? 'Por qué tuvo éxito' : 'Por qué fracasó', rec.causes), prose('Lecciones', rec.lessons), prose(rec.outcome === 'exito' ? 'Qué voy a imitar' : 'Qué voy a evitar', rec.application)],
       work: rec => [sessionList(rec.id), quoteList(rec.id), practiceList(rec.id)]
     },
@@ -4512,6 +4589,263 @@ window.M = window.M || {};
 
   M.degree = { read: readDegree, fromText, merge, wire, subjectsOf, effectiveSubjects, progressOf, subjectList };
 })(window.M);
+</script>
+<script>
+/* mentis · estudio de canales YouTube, solo Personas de éxito */
+(function(M){
+  'use strict';
+  const {h,store,today,fdate,addDays,norm}=M, {btn,formModal,attempt,iconBtn,toast}=M.ui, {add,upd,del}=M.ops;
+  const DAY=86400000, DEMO={title:'Felipe Vergara',subject:'persona',outcome:'exito',study_status:'aprendiendo',industry:'Marketing digital',topic:'Marketing digital',url:'https://www.youtube.com/@FelipeVergara',youtube_url:'https://www.youtube.com/@FelipeVergara',plan_minutes:180};
+  const eligible=r=>r?.kind==='case'&&r.subject==='persona'&&r.outcome==='exito';
+  const linked=r=>eligible(r)&&!!r.youtube_url;
+  const byDate=(a,b)=>String(a.published_at||'9999').localeCompare(String(b.published_at||'9999'))||a.video_id.localeCompare(b.video_id);
+  const videos=(id,db=store.db)=>(db.case_videos||[]).filter(v=>v.case_id===id&&v.available!==false).sort(byDate);
+  const allVideos=(id,db=store.db)=>(db.case_videos||[]).filter(v=>v.case_id===id);
+  const notes=(id,db=store.db)=>(db.case_teachings||[]).filter(v=>v.case_id===id).sort((a,b)=>String(b.on_date).localeCompare(String(a.on_date))||String(b.created_at).localeCompare(String(a.created_at)));
+  const kinds={ensenanza:'Enseñanza',estrategia:'Estrategia',metodologia:'Metodología',idea:'Idea de negocio',conclusion:'Conclusión'};
+  const duration=s=>{const m=/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(String(s||''));if(!m)return null;const n=+((m[1]||0))*86400+ +(m[2]||0)*3600+ +(m[3]||0)*60+ +(m[4]||0);return n>0&&Number.isFinite(n)?Math.round(n):null;};
+  const seconds=v=>Number.isFinite(v.duration_seconds)&&v.duration_seconds>0?v.duration_seconds:0;
+  const time=s=>M.metrics.lessonTime(s);
+  const stats=(rec,db=store.db)=>{
+    const list=videos(rec.id,db), done=list.filter(v=>v.done_on), pending=list.filter(v=>!v.done_on);
+    const sum=a=>a.reduce((n,v)=>n+seconds(v),0), unknown=a=>a.filter(v=>!seconds(v)).length;
+    return {list,done,pending,total:list.length,completed:done.length,remaining:pending.length,totalSeconds:sum(list),doneSeconds:sum(done),pendingSeconds:sum(pending),unknown:unknown(list),unknownDone:unknown(done),unknownPending:unknown(pending),ratio:list.length?done.length/list.length:null};
+  };
+  const finished=(rec,db=store.db)=>{const s=stats(rec,db);return !!rec.youtube_synced_on&&s.total>0&&!s.remaining;};
+  const daysBetween=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/DAY);
+  function plan(rec,asOf=today(),marks=[]){
+    if(!linked(rec)||!rec.plan_from||!rec.plan_time)return null;
+    const m=stats(rec), base=rec.plan_from, attended=[...new Set(marks.filter(d=>d>=base&&d<=asOf))].sort(), doneToday=attended.includes(asOf);
+    const active=!rec.youtube_synced_on||m.remaining>0;
+    const maxDay=base>asOf?base:asOf, next=active?(doneToday&&maxDay===asOf?addDays(maxDay,1):maxDay):null;
+    const daily=Math.max(1,rec.plan_minutes||180)*60;
+    const enough=!!rec.youtube_synced_on&&!m.unknownPending;
+    const days=enough&&m.remaining?Math.max(1,Math.ceil(m.pendingSeconds/daily)):null;
+    const completedDay=m.done.map(v=>v.done_on).sort().at(-1)||null;
+    const to=active?(next&&days?addDays(next,days-1):null):completedDay;
+    const past=attended.filter(d=>d<asOf), missed=Math.max(0,daysBetween(base,asOf)-past.length);
+    return {from:attended[0]||next||base,to,next,late:missed,missed,base,attended:new Set(attended),hasToday:doneToday};
+  }
+  const estimate=(rec,m=stats(rec),asOf=today())=>{
+    if(!rec.youtube_synced_on||!m.total||m.unknownPending)return null;
+    if(!m.remaining)return m.done.map(v=>v.done_on).sort().at(-1)||null;
+    const live=M.planDates?.(asOf)?.get(rec.id);
+    if(live?.to)return live.to;
+    const start=rec.plan_from&&rec.plan_from>asOf?rec.plan_from:asOf;
+    return addDays(start,Math.max(0,Math.ceil(m.pendingSeconds/((rec.plan_minutes||180)*60))-1));
+  };
+  function channelURL(raw){
+    let u;try{u=new URL(String(raw||'').trim());}catch(e){throw new M.StoreError('Pega una URL válida de un canal de YouTube','youtube_url');}
+    const host=u.hostname.toLowerCase();
+    if(u.protocol!=='https:'||!['youtube.com','www.youtube.com','m.youtube.com'].includes(host)||u.username||u.password||u.port)throw new M.StoreError('Usa una URL https://www.youtube.com/@canal','youtube_url');
+    const p=u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    if(/^@[\p{L}\p{N}._-]+$/u.test(p[0]||''))return {url:'https://www.youtube.com/'+encodeURIComponent(p[0]).replace(/^%40/,'@'),query:{forHandle:p[0]}};
+    if(p[0]==='channel'&&/^UC[A-Za-z0-9_-]{22}$/.test(p[1]||''))return {url:'https://www.youtube.com/channel/'+p[1],query:{id:p[1]}};
+    if(p[0]==='user'&&/^[\w.-]+$/.test(p[1]||''))return {url:'https://www.youtube.com/user/'+p[1],query:{forUsername:p[1]}};
+    throw new M.StoreError('Usa el enlace del canal con @nombre o /channel/UC… (no el de un video)','youtube_url');
+  }
+  // La clave se conserva únicamente en memoria durante la sesión de Mentis; nunca en la cuenta ni en GitHub.
+  let apiKey='';
+  const keyForUser=()=>apiKey;
+  async function api(resource,params,key,fetcher=fetch){
+    const url=new URL('https://www.googleapis.com/youtube/v3/'+resource);
+    for(const [k,v] of Object.entries(params))if(v!==null&&v!==undefined&&v!=='')url.searchParams.set(k,v);
+    url.searchParams.set('key',key);
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),30000);
+    try{
+      const response=await fetcher(url.toString(),{signal:controller.signal,referrerPolicy:'strict-origin-when-cross-origin'});
+      let json;try{json=await response.json();}catch(e){throw new Error('YouTube devolvió una respuesta que no se pudo leer.');}
+      if(!response.ok||json.error){
+        const reason=json.error?.errors?.[0]?.reason||'', code=json.error?.code||response.status;
+        if(reason==='quotaExceeded'||reason==='dailyLimitExceeded'||code===429)throw new Error('YouTube alcanzó el límite de consultas. Intenta más tarde; no se modificó el itinerario.');
+        if(code===400||code===401||code===403)throw new Error('No se pudo autorizar la consulta. Verifica la clave, YouTube Data API v3 y sus restricciones de sitio.');
+        throw new Error('YouTube no pudo completar la consulta ('+code+'). Intenta de nuevo.');
+      }
+      if(!Array.isArray(json.items))throw new Error('YouTube no devolvió una lista válida.');
+      return json;
+    }catch(e){if(e.name==='AbortError')throw new Error('YouTube tardó demasiado. Intenta nuevamente.');if(e instanceof TypeError)throw new Error('No se pudo conectar a la API de YouTube. Revisa tu conexión.');throw e;}
+    finally{clearTimeout(timer);}
+  }
+  async function fetchChannel(raw,key,report=()=>{},fetcher=fetch){
+    if(!String(key||'').trim())throw new M.StoreError('Necesitas una clave de YouTube Data API v3','api_key');
+    const channel=channelURL(raw);
+    report('Identificando canal…');
+    const channels=await api('channels',{part:'contentDetails,snippet',...channel.query,maxResults:1,fields:'items(id,snippet(title),contentDetails/relatedPlaylists/uploads)'},key,fetcher);
+    const c=channels.items[0], uploads=c?.contentDetails?.relatedPlaylists?.uploads;
+    if(!c?.id||!uploads)throw new Error('No se encontró un canal público con ese enlace.');
+    // No usar search.list: tiene un límite de resultados. Recorremos la playlist completa de subidas.
+    const ids=new Set(), pages=new Set();let token=null;
+    do{
+      if(token&&pages.has(token))throw new Error('YouTube repitió una página; no se guardó una importación incompleta.');
+      if(token)pages.add(token);
+      const page=await api('playlistItems',{part:'contentDetails',playlistId:uploads,maxResults:50,pageToken:token,fields:'nextPageToken,items/contentDetails/videoId'},key,fetcher);
+      for(const x of page.items)if(/^[A-Za-z0-9_-]{11}$/.test(x?.contentDetails?.videoId||''))ids.add(x.contentDetails.videoId);
+      token=page.nextPageToken||null;report('Localizados '+ids.size+' videos…');
+    }while(token);
+    const list=[], all=[...ids];
+    for(let i=0;i<all.length;i+=50){
+      const detail=await api('videos',{part:'snippet,contentDetails,status',id:all.slice(i,i+50).join(','),fields:'items(id,snippet(title,publishedAt,channelId,liveBroadcastContent,thumbnails),contentDetails/duration,status/privacyStatus)'},key,fetcher);
+      for(const v of detail.items){
+        if(v.status?.privacyStatus!=='public'||v.snippet?.channelId!==c.id||v.snippet.liveBroadcastContent==='upcoming')continue;
+        const title=String(v.snippet.title||'').trim(), published=String(v.snippet.publishedAt||'');
+        if(!title||!/^\d{4}-\d{2}-\d{2}T/.test(published)||!Number.isFinite(Date.parse(published)))throw new Error('Un video público no tiene metadatos válidos; vuelve a importar.');
+        const t=v.snippet.thumbnails||{};
+        const thumb=[t.medium?.url,t.high?.url,t.default?.url].find(x=>typeof x==='string'&&/^https:\/\/(?:i\.ytimg\.com|img\.youtube\.com)\//.test(x))||null;
+        list.push({video_id:v.id,title,published_at:published,published_on:published.slice(0,10),duration_seconds:duration(v.contentDetails?.duration),thumbnail:thumb,url:'https://www.youtube.com/watch?v='+v.id,available:true});
+      }
+      report('Verificando videos '+Math.min(i+50,all.length)+' de '+all.length+'…');
+    }
+    return {url:channel.url,channelId:c.id,channelTitle:c.snippet?.title||'',list:list.sort(byDate)};
+  }
+  function merge(rec,result,db=store.db,day=today()){
+    if(!eligible(rec))throw new Error('Este canal solo corresponde a una Persona de éxito.');
+    if(rec.youtube_channel_id&&rec.youtube_channel_id!==result.channelId)throw new Error('El enlace corresponde a otro canal. Registra una nueva persona sin reemplazar el historial.');
+    const existing=new Map(allVideos(rec.id,db).map(v=>[v.video_id,v])), seen=new Set(), ops=[];
+    for(const v of result.list){
+      if(seen.has(v.video_id))continue;seen.add(v.video_id);
+      const prior=existing.get(v.video_id), row={case_id:rec.id,...v,refreshed_on:day};
+      ops.push(prior?upd('case_videos',{id:prior.id,...row}):add('case_videos',{...row,done_on:null}));
+    }
+    // Los que dejaron de estar disponibles no cuentan en el catálogo. Sus marcas y enseñanzas se conservan.
+    for(const v of existing.values())if(!seen.has(v.video_id)&&v.available!==false)ops.push(upd('case_videos',{id:v.id,available:false,refreshed_on:day}));
+    const activePending=result.list.some(v=>!existing.get(v.video_id)?.done_on);
+    const row={id:rec.id,youtube_url:result.url,youtube_channel_id:result.channelId,youtube_synced_on:day};
+    if(!rec.url)row.url=result.url;
+    if(result.list.length&& !activePending)row.study_status='aprendido';
+    else if(activePending&&rec.study_status==='aprendido')row.study_status='aprendiendo';
+    if(rec.plan_minutes==null)row.plan_minutes=180;
+    ops.push(upd('cases',row));
+    return ops;
+  }
+  function mark(rec,v,checked){
+    const current=store.get('case_videos',v.id), fresh=store.record(rec.id);
+    if(!current||!eligible(fresh)||current.case_id!==fresh.id||current.available===false)return false;
+    const list=videos(fresh.id), ops=[upd('case_videos',{id:v.id,done_on:checked?today():null})];
+    const allDone=list.length>0&&list.every(x=>x.id===v.id?checked:!!x.done_on);
+    if(allDone&&fresh.study_status!=='aprendido')ops.push(upd('cases',{id:fresh.id,study_status:'aprendido'}));
+    if(!allDone&&fresh.study_status!=='aprendiendo')ops.push(upd('cases',{id:fresh.id,study_status:'aprendiendo'}));
+    return attempt(()=>store.apply(ops));
+  }
+  function importDialog(rec){
+    const progress=h('p.yt-import-status',{role:'status','aria-live':'polite'},'');
+    formModal(rec.youtube_synced_on?'Actualizar canal de YouTube':'Importar canal de YouTube',[
+      {k:'youtube_url',label:'URL del canal',type:'url',req:true,wide:true,placeholder:'https://www.youtube.com/@persona'},
+      {k:'api_key',label:'Clave de YouTube Data API v3',type:'password',req:true,wide:true,hint:'Usa una clave restringida a YouTube Data API v3 y al dominio de Mentis. No se guardará en la cuenta.'}
+    ],{youtube_url:rec.youtube_url||(/^https:\/\/(?:www\.)?youtube\.com\//.test(rec.url||'')?rec.url:null),api_key:keyForUser()},async v=>{
+      const current=store.record(rec.id);if(!eligible(current))throw new Error('La ficha ya no existe.');
+      const identity=M.cloud?.signedIn?.();
+      const result=await fetchChannel(v.youtube_url,v.api_key,msg=>{progress.textContent=msg;});
+      const latest=store.record(rec.id);if(!eligible(latest)||M.cloud?.signedIn?.()!==identity)throw new Error('La cuenta cambió durante la importación.');
+      store.apply(merge(latest,result));apiKey=v.api_key.trim();
+      toast(result.list.length+' videos públicos verificados','ok');
+    },{done:'Canal actualizado',save:'Importar videos'});
+    const dialog=[...document.querySelectorAll('dialog')].at(-1);
+    if(dialog){const key=dialog.querySelector('#f-api_key');if(key){key.autocomplete='off';key.spellcheck=false;}dialog.querySelector('form')?.append(progress,h('a.yt-help',{href:'https://console.cloud.google.com/apis/library/youtube.googleapis.com',target:'_blank',rel:'noopener noreferrer'},'Activar la API y obtener una clave ↗'));}
+  }
+  function scheduleDialog(rec){
+    formModal('Programar estudio diario',[
+      {k:'plan_from',label:'Empezar el',type:'date',req:true,half:true,def:today()},
+      {k:'plan_time',label:'Hora de inicio',type:'time',req:true,half:true},
+      {k:'plan_minutes',label:'Minutos de estudio al día',type:'number',req:true,min:1,max:720,step:1,wide:true,def:180}
+    ],{plan_from:rec.plan_from||today(),plan_time:rec.plan_time||'',plan_minutes:rec.plan_minutes||180},v=>{
+      if(!/^\d\d:\d\d$/.test(v.plan_time||''))throw new M.StoreError('Indica una hora válida','plan_time');
+      const [hh,mm]=v.plan_time.split(':').map(Number);
+      if(hh>23||mm>59||!Number.isInteger(v.plan_minutes)||v.plan_minutes<1||v.plan_minutes>720||hh*60+mm+v.plan_minutes>1440)throw new M.StoreError('La sesión debe terminar antes de medianoche','plan_minutes');
+      const fresh=store.record(rec.id);if(!linked(fresh))throw new Error('Primero registra el enlace del canal.');
+      store.apply([upd('cases',{id:rec.id,...v})]);
+    });
+  }
+  function editNote(rec,v,old=null){
+    if(!v)throw new Error('Selecciona un video.');
+    formModal(old?'Editar enseñanza':'Registrar enseñanza',[
+      {k:'kind',label:'Tipo',type:'select',options:kinds,req:true,def:'ensenanza',wide:true},
+      {k:'text',label:'Lo que aprendí',type:'textarea',rows:5,req:true,wide:true},
+      {k:'application',label:'Cómo lo voy a aplicar',type:'textarea',rows:3,wide:true}
+    ],old||{},data=>{
+      if(!store.get('case_videos',v.id)||!eligible(store.record(rec.id)))throw new Error('El video ya no está en el caso.');
+      const row={...data,case_id:rec.id,video_row_id:v.id,on_date:old?.on_date||today()};
+      store.apply([old?upd('case_teachings',{id:old.id,...row}):add('case_teachings',row)]);
+    });
+  }
+  function nextVideos(rec,date,real,minutes){
+    const m=stats(rec), budget=(minutes||rec.plan_minutes||180)*60;
+    if(!m.pending.length||!real?.next||date<real.next)return [];
+    const offset=Math.max(0,daysBetween(real.next,date))*budget, limit=offset+budget;
+    let cursor=0;const result=[];
+    for(const v of m.pending){
+      const sec=seconds(v);
+      if(!sec){if(cursor<limit&&cursor>=offset)result.push({v,seconds:null});break;}
+      const end=cursor+sec;
+      if(cursor<limit&&end>offset)result.push({v,seconds:Math.min(end,limit)-Math.max(cursor,offset)});
+      cursor=end;if(cursor>=limit)break;
+    }
+    return result;
+  }
+  function agenda(rec,date,minutes,real,done){
+    if(!linked(rec)||done||date<today())return null;
+    const upcoming=nextVideos(rec,date,real,minutes);
+    if(!upcoming.length)return !rec.youtube_synced_on?h('span.plan-where','Importa el canal para ver los videos'):null;
+    return h('div.yt-plan-videos',upcoming.slice(0,4).map(({v,seconds:part})=>h('a.plan-where',{href:v.url,target:'_blank',rel:'noopener noreferrer',title:v.title},
+      v.title+' · '+(part==null?'duración por confirmar':time(part)+(part<seconds(v)?' en este bloque':''))+' ↗')),
+      upcoming.length>4?h('a.plan-where',{href:'#/casos/'+rec.id},'Ver '+(upcoming.length-4)+' videos más'):null);
+  }
+  const filters=new Map();
+  function section(rec){
+    if(!eligible(rec))return null;
+    const m=stats(rec), state=filters.get(rec.id)||{status:'pending',q:'',page:0};filters.set(rec.id,state);
+    const has=!!rec.youtube_url, allNotes=notes(rec.id), videoById=new Map(allVideos(rec.id).map(v=>[v.id,v])), eta=estimate(rec,m);
+    if(!has)return h('section.block.yt-study',h('header',h('h3','Estudio del canal'),btn('Importar YouTube',()=>importDialog(rec),{icon:'plus'})));
+    const statsCell=(label,value)=>h('div.yt-stat',h('small',label),h('b',value));
+    const durationLabel=(s,unknown)=> (unknown?'≥ ':'')+time(s);
+    const status=rec.youtube_synced_on? 'Actualizado '+fdate(rec.youtube_synced_on)+(daysBetween(rec.youtube_synced_on,today())>=25?' · Actualiza los datos del canal':''):'Aún no importado';
+    const render=()=>{
+      let rows=m.list.filter(v=>(state.status==='all'||(state.status==='done'?!!v.done_on:!v.done_on))&&(!state.q||norm(v.title).includes(norm(state.q))));
+      if(state.status==='archive')rows=allVideos(rec.id).filter(v=>v.available===false&&(!state.q||norm(v.title).includes(norm(state.q)))).sort(byDate);
+      const pageSize=30,totalPages=Math.max(1,Math.ceil(rows.length/pageSize));state.page=Math.min(Math.max(0,state.page),totalPages-1);
+      const teachingCounts=new Map();for(const n of allNotes)teachingCounts.set(n.video_row_id,(teachingCounts.get(n.video_row_id)||0)+1);
+      const row=v=>{
+        const completed=!!v.done_on, available=v.available!==false;
+        const image=v.thumbnail?h('img.yt-thumb',{src:v.thumbnail,loading:'lazy',alt:'',referrerpolicy:'no-referrer'}):h('span.yt-thumb.empty',M.ui.icon('book',24));
+        const link=h('a.yt-video-link',{href:v.url,target:'_blank',rel:'noopener noreferrer'},image,h('span',h('b',v.title||'Video de YouTube'),h('small.muted',[v.published_on&&fdate(v.published_on),seconds(v)?time(seconds(v)):'Duración no disponible'].filter(Boolean).join(' · '))));
+        return h('li.yt-video',available?h('input',{type:'checkbox',checked:completed,'aria-label':'Completar '+v.title,onchange:e=>{if(!mark(rec,v,e.target.checked))e.target.checked=completed;}}):null,
+          h('div.yt-video-main',link,h('small.yt-state'+(completed?'.done':''),completed?'Completado':'Pendiente',!available?' · Ya no disponible':'')),
+          h('button.btn.yt-note-button',{type:'button',title:'Registrar enseñanza',onclick:()=>editNote(rec,v)},M.ui.icon('plus',16),teachingCounts.get(v.id)||'Enseñanza'));
+      };
+      list.replaceChildren(rows.length?h('ul.yt-videos',rows.slice(state.page*pageSize,(state.page+1)*pageSize).map(row)):h('p.muted.yt-empty',rec.youtube_synced_on?'No hay videos en esta selección.':'Importa el canal para comenzar.'),
+        totalPages>1?h('div.yt-pagination',h('button.btn',{type:'button',disabled:state.page===0,onclick:()=>{state.page--;render();}},'Anterior'),h('small',String(state.page+1)+' / '+totalPages),h('button.btn',{type:'button',disabled:state.page===totalPages-1,onclick:()=>{state.page++;render();}},'Siguiente')):null);
+    };
+    const list=h('div.yt-video-list');render();
+    const archive=allVideos(rec.id).filter(v=>v.available===false).length;
+    const selectors=[['pending','Pendientes'],['done','Completados'],['all','Todos'],...(archive?[['archive','No disponibles']]:[])];
+    if(!selectors.some(([key])=>key===state.status))state.status='pending';
+    const filter=h('div.yt-tabs');const paintTabs=()=>filter.replaceChildren(M.ui.tabs(selectors,state.status,x=>{state.status=x;state.page=0;render();paintTabs();}));paintTabs();render();
+    const search=h('input.filter',{type:'search',value:state.q,placeholder:'Buscar video…','aria-label':'Buscar video',oninput:e=>{state.q=e.target.value;state.page=0;render();}});
+    const teachingBlock=allNotes.length?h('section.block.yt-teachings',h('header',h('h3','Enseñanzas y aplicación')),h('ul.rows',allNotes.map(n=>{
+      const v=videoById.get(n.video_row_id);
+      return h('li.yt-teaching',h('div',h('small.muted',kinds[n.kind]+' · '+fdate(n.on_date)),v?h('a',{href:v.url,target:'_blank',rel:'noopener noreferrer'},v.title||'Video de YouTube'):null,h('p',n.text),n.application?h('p.yt-application',h('b','Aplicación: '),n.application):null),
+        iconBtn('edit','Editar enseñanza',()=>editNote(rec,v,n)),iconBtn('trash','Eliminar enseñanza',()=>M.ui.confirmBox('Eliminar enseñanza','Se eliminará únicamente esta anotación.','Eliminar',()=>attempt(()=>store.apply([del('case_teachings',n.id)])))));
+    }))):null;
+    const clearSchedule=()=>M.ui.confirmBox('Quitar horario','El itinerario y las marcas de los videos se conservan.','Quitar',()=>attempt(()=>store.apply([upd('cases',{id:rec.id,plan_from:null,plan_time:null})])));
+    return [h('section.block.yt-study',h('header',h('h3','Estudio del canal'),btn(rec.youtube_synced_on?'Actualizar':'Importar',()=>importDialog(rec),{icon:'plus'})),
+      has?h('a.yt-channel',{href:rec.youtube_url,target:'_blank',rel:'noopener noreferrer'},rec.youtube_url.replace(/^https:\/\/www\.youtube\.com\//,''),' ↗'):null,
+      has?h('p.muted.yt-status',status):h('p.muted','Importa el contenido público de un canal para estudiar sus videos en orden cronológico.'),
+      h('div.yt-metrics',statsCell('Videos totales',rec.youtube_synced_on?m.total:'—'),statsCell('Completados',rec.youtube_synced_on?m.completed:'—'),statsCell('Pendientes',rec.youtube_synced_on?m.remaining:'—'),statsCell('Horas totales',rec.youtube_synced_on?durationLabel(m.totalSeconds,m.unknown):'—'),statsCell('Horas completadas',rec.youtube_synced_on?durationLabel(m.doneSeconds,m.unknownDone):'—'),statsCell('Horas pendientes',rec.youtube_synced_on?durationLabel(m.pendingSeconds,m.unknownPending):'—'),statsCell('Cumplimiento (videos)',m.ratio==null?'—':Math.round(m.ratio*100)+'%'),statsCell('Finalización estimada',eta?fdate(eta):'—')),
+      m.ratio!=null?M.ui.progress(m.ratio):null,
+      m.unknown?h('p.muted.yt-status',m.unknown+' video(s) sin duración confirmada. Las horas son un mínimo; la fecha se calcula cuando se conozca la duración pendiente.'):null,
+      h('div.yt-schedule',h('div',h('b',time((rec.plan_minutes||180)*60)+' diarias'),h('small.muted',rec.plan_time&&rec.plan_from?rec.plan_time+' · desde '+fdate(rec.plan_from):'Sin hora programada')),has?btn(rec.plan_time?'Editar horario':'Programar',()=>scheduleDialog(rec),{icon:'calendar'}):null,rec.plan_time?iconBtn('x','Quitar horario',clearSchedule):null),
+      has&&rec.plan_time?h('a.yt-go-plan',{href:'#/cronograma'},'Ver horario y Pomodoro ↗'):null,
+      h('div.yt-tools',filter,search),list,
+      h('p.muted.yt-status','Los videos se completan manualmente. Las horas corresponden a la duración de los videos, no al tiempo del Pomodoro.')),
+      teachingBlock];
+  }
+  function addInitial(){
+    const existing=store.records('case').find(c=>eligible(c)&&norm(c.title)===norm(DEMO.title));
+    if(existing){location.hash='#/casos/'+existing.id;return;}
+    M.editRecord('case',null,DEMO,id=>{location.hash='#/casos/'+id;});
+  }
+  M.caseStudy={eligible,linked,finished,stats,plan,estimate,channelURL,fetchChannel,merge,mark,section,agenda,nextVideos,addInitial,initial:DEMO};
+})(window.M);
+
 </script>
 <script>
 /* mentis · página de módulo y ficha lateral (comunes a todos los tipos). */
@@ -5498,7 +5832,8 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       }
       else if (kind === 'competency') content = competencyCards(rows);
       else content = shelf(rows, open, byState(rows), kind === 'book');
-      body.replaceChildren(content);
+      const initial=kind==='case'&&(s.tile==null||s.tile===0)&&!s.q&&!s.status&&!s.area&&!all.some(c=>M.caseStudy.eligible(c)&&norm(c.title)===norm(M.caseStudy.initial.title));
+      body.replaceChildren(...(initial?[h('div.yt-initial',h('div',h('b','Felipe Vergara'),h('small.muted','Marketing digital · YouTube · 3 h diarias')),btn('Registrar',()=>M.caseStudy.addInitial(),{icon:'plus'}))]:[]),content);
       document.body.classList.toggle('filtered', !!(s.status || s.area));
       bar.hidden = !!lent;
       bar.replaceChildren(statTiles(tiles.map(([label, fn]) => [label, fn ? all.filter(fn).length : all.length]), s.tile, i => { s.tile = i; draw(); }));
@@ -5558,7 +5893,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       h('a.grow', { href: '#/' + KINDS[i.node.kind].route + '/' + i.node.id }, i.node.title), h('small.muted', 'vía ' + [...i.via].slice(0, 2).join(', ')))))] : null;
   }
 
-  const TABLE_NAMES = { skill_marks: 'Habilidad corregida', degrees: 'Carrera', subjects: 'Materia', cases: 'Caso', documents: 'Documento', doc_updates: 'Actualización', nodes: 'Ficha', books: 'Libro', courses: 'Curso', certifications: 'Certificación', research: 'Investigación', insights: 'Enseñanza', competencies: 'Competencia', sessions: 'Sesión', quotes: 'Cita', lessons: 'Lección', assessments: 'Evaluación', renewals: 'Renovación', links: 'Conexión', practices: 'Aplicación', competency_levels: 'Nivel', book_reads: 'Lectura anterior', activities: 'Actividad', routes: 'Ruta', timetable: 'Horario', goals: 'Objetivo', taxonomy: 'Clasificación' };
+  const TABLE_NAMES = { case_videos:'Video de YouTube',case_teachings:'Enseñanza del video',skill_marks: 'Habilidad corregida', degrees: 'Carrera', subjects: 'Materia', cases: 'Caso', documents: 'Documento', doc_updates: 'Actualización', nodes: 'Ficha', books: 'Libro', courses: 'Curso', certifications: 'Certificación', research: 'Investigación', insights: 'Enseñanza', competencies: 'Competencia', sessions: 'Sesión', quotes: 'Cita', lessons: 'Lección', assessments: 'Evaluación', renewals: 'Renovación', links: 'Conexión', practices: 'Aplicación', competency_levels: 'Nivel', book_reads: 'Lectura anterior', activities: 'Actividad', routes: 'Ruta', timetable: 'Horario', goals: 'Objetivo', taxonomy: 'Clasificación' };
   const FIELD_NAMES = { title: 'título', status: 'estado', current_page: 'página', progress: 'progreso', level: 'nivel', finished_on: 'finalización', started_on: 'inicio', rating: 'valoración', impact: 'impacto', notes: 'apuntes', reflection: 'reflexión', tags: 'etiquetas', topic_id: 'clasificación', done_on: 'completada', due_on: 'fecha', expires_on: 'vencimiento', institution: 'institución', platform: 'plataforma', instructor: 'instructor', url: 'página web', duration_hours: 'horas', plan_time: 'hora', plan_minutes: 'minutos al día', plan_from: 'en horario desde', plan_to: 'en horario hasta', total_pages: 'páginas', holding: 'dónde está', holder: 'lo tiene', format: 'formato', study_status: 'estado', doc_type: 'tipo de documento', issuer: 'emisor', issued_on: 'obtenida', review_on: 'revisar el', review_every: 'revisar cada', title: 'título', disambiguator: 'autor o institución', kind: 'tipo' };
   const FILE_FIELDS = { cover_url: 'portada', cover_path: 'portada', document_path: 'archivo', icon_path: 'icono', completion_path: 'constancia', completion_preview_path: 'vista previa', progress_on: null };
   const OPS = { INSERT: ['Creado', 'pos'], UPDATE: ['Cambiado', 'info'], DELETE: ['Eliminado', 'neg'] };
@@ -6124,8 +6459,8 @@ window.M = window.M || {};
   /** Semana en siete columnas: horario fijo y actividades, en orden de hora. */
   /* Horario diario de los cursos: uno por franja, con todos los que la comparten */
   // En el horario van los cursos y las lecturas (documentos) que tengan hora
-  const timed = () => [...store.records('course'), ...store.records('document')];
-  const over = x => x.status === 'completado' || x.study_status === 'aprendido';
+  const timed = () => [...store.records('course'), ...store.records('document'), ...store.records('case').filter(c=>M.caseStudy.linked(c)&&c.plan_time&&c.plan_from)];
+  const over = x => M.caseStudy.linked(x) ? M.caseStudy.finished(x) : x.status === 'completado' || x.study_status === 'aprendido';
   /* La fecha original no se modifica. Cada sesión vencida se desplaza al primer
      día disponible desde hoy; el cálculo es idempotente y conserva el historial. */
   let planCache=null;
@@ -6141,7 +6476,7 @@ window.M = window.M || {};
     const out=new Map(), before=[];
     const start=c=>{const [h,m]=c.plan_time.split(':').map(Number);return h*60+m;};
     const clash=(a,b)=>start(a)<start(b)+(b.plan_minutes||60)&&start(b)<start(a)+(a.plan_minutes||60);
-    const list=timed().filter(c=>c.plan_time&&c.plan_from&&c.plan_to&&c.plan_to>=c.plan_from).sort((a,b)=>a.plan_from.localeCompare(b.plan_from)||a.id.localeCompare(b.id));
+    const list=timed().filter(c=>c.kind!=='case'&&c.plan_time&&c.plan_from&&c.plan_to&&c.plan_to>=c.plan_from).sort((a,b)=>a.plan_from.localeCompare(b.plan_from)||a.id.localeCompare(b.id));
     for(const c of list) {
       // Solo se desplazan cursos originalmente consecutivos que comparten horario.
       const moved=Math.max(0,...before.filter(p=>p.c.plan_to<c.plan_from&&clash(p.c,c)).map(p=>Math.max(0,days(c.plan_from,addDays(p.to,1)))));
@@ -6165,6 +6500,12 @@ window.M = window.M || {};
       out.set(c.id,{from,to,next,late,missed,base,attended:new Set(attended),hasToday});
       before.push({c,to});
     }
+    // A personal channel has no manually estimated end date: unfinished videos determine future blocks.
+    // Missed calendar days move forward with the same session history and never mark a video as watched.
+    for(const c of timed().filter(x=>x.kind==='case')){
+      const real=M.caseStudy.plan(c,asOf,[...(recorded.get(c.id)||[])]);
+      if(real)out.set(c.id,real);
+    }
     planCache={db,day:asOf,value:out};return out;
   }
   M.planDates = planDates;
@@ -6179,9 +6520,9 @@ window.M = window.M || {};
     for (const c of timed()) {
       const real = dates.get(c.id), from = real ? real.next : c.plan_from, to = real ? real.to : c.plan_to;
       // El pasado solo muestra sesiones efectivamente realizadas. Los días sin marca se reagendan.
-      const historical=real?.attended.has(date);
+      const historical=real?.attended.has(date)||(c.kind==='case'&&date===today()&&M.caseStudy.finished(c)&&real?.to===date&&c.plan_from<=date);
       if(!c.plan_time||(!historical&&(date<today()||over(c)||!from||date<from||(to&&date>to))))continue;
-      const key = c.plan_time + '|' + (c.plan_minutes || 60);
+      const key = c.plan_time + '|' + (c.plan_minutes || 60) + (c.kind==='case'?'|'+c.id:'');
       if (!slots.has(key)) slots.set(key, { start_time: c.plan_time, minutes: c.plan_minutes || 60, courses: [] });
       slots.get(key).courses.push(c);
     }
@@ -6197,7 +6538,8 @@ window.M = window.M || {};
     const list = studiedOn(c.id, date), mine = list.filter(s => s.note === 'Horario');
     if (list.length && !mine.length) { M.ui.toast('Ese día tiene una sesión registrada a mano: bórrala desde la ficha del curso'); return M.render(); }
     const ops = mine.length ? mine.map(s => del('sessions', s.id)) : [add('sessions', { node_id: c.id, on_date: date, minutes, note: 'Horario' })];
-    if (!mine.length && c.status === 'pendiente') ops.push(upd('courses', { id: c.id, status: 'en_curso', started_on: c.started_on || date }));
+    if (!mine.length && c.kind==='course' && c.status === 'pendiente') ops.push(upd('courses', { id: c.id, status: 'en_curso', started_on: c.started_on || date }));
+    if (!mine.length && c.kind==='case' && c.study_status==='pendiente') ops.push(upd('cases',{id:c.id,study_status:'aprendiendo'}));
     if (!mine.length && c.kind === 'document' && (c.study_status || 'pendiente') === 'pendiente') ops.push(upd('documents', { id: c.id, study_status: 'aprendiendo' }));
     const rest = planOn(date).flatMap(x => x.courses).filter(x => x.id !== c.id && !studiedOn(x.id, date).length).length;
     if (!mine.length) { justMarked = c.id + '|' + date; setTimeout(() => { justMarked = null; }, 600); navigator.vibrate?.(rest ? 12 : [14, 60, 24]); }
@@ -6212,11 +6554,11 @@ window.M = window.M || {};
   const planLinks = (x, date) => x.courses.map(c => {
     const done = studiedOn(c.id, date).length > 0, share = Math.max(1, Math.round(x.minutes / x.courses.length));
     return h('div.plan-row' + (done ? '.done' : '') + (justMarked === c.id + '|' + date ? '.pop' : ''),
-      h('input', { type: 'checkbox', checked: done, disabled: date !== today() || over(c), title: date > today() ? 'Se marca cuando llegue el día' : date < today() ? 'Sesión registrada en el historial' : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
+      h('input', { type: 'checkbox', checked: done, disabled: date !== today() || (over(c)&&c.kind!=='case'), title: date > today() ? 'Se marca cuando llegue el día' : date < today() ? 'Sesión registrada en el historial' : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
       h('div', h('a.plan-course', { href: '#/' + KINDS[c.kind].route + '/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit(KINDS[c.kind].route, { kind: c.kind, id: c.id }); } }, M.siteIcon(c), c.title),
         c.url ? h('a.plan-where', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, (c.platform || c.institution || c.issuer || (c.kind === 'course' ? 'Abrir curso' : 'Abrir lectura')) + ' ↗')
           : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null,
-        nextPart(c.id)));
+        c.kind==='case'?M.caseStudy.agenda(c,date,share,planDates().get(c.id),done):nextPart(c.id)));
   });
   // En el teléfono se marca tocando la tarjeta entera
   const tapMark = e => {
@@ -6405,8 +6747,9 @@ window.M = window.M || {};
       if(real) {
         if(done)for(const day of real.attended) if(day<t&&(!since||day>=since))push('plan-'+c.id+'-'+day,'✓ '+c.title,day,c.plan_time,c.plan_minutes);
         if(!over(c)&&real.next) {
-          const from=real.next, count=Math.round((Date.parse(real.to)-Date.parse(from))/864e5)+1;
+          const from=real.next, count=real.to?Math.round((Date.parse(real.to)-Date.parse(from))/864e5)+1:0;
           if(count>0)push('plan-'+c.id,c.title,from,c.plan_time,c.plan_minutes,false,count);
+          else if(c.kind==='case'&&!real.to)push('plan-'+c.id,c.title,from,c.plan_time,c.plan_minutes,false,0,true);
         }
       } else if(!over(c))push('plan-'+c.id,c.title,c.plan_from>t?c.plan_from:t,c.plan_time,c.plan_minutes,false,0,true);
     }
