@@ -2043,24 +2043,25 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .session-fold>summary{cursor:pointer;font-weight:600;list-style:revert;padding:2px 0}
 .session-fold[open]>summary{margin-bottom:12px}
 .session-fold>.block{margin:0;padding:0;border:0;background:transparent}
-/* Inicio en PC: desplazamiento nativo sin barra visible, manteniendo el ancho del contenido. */
+/* Una sola superficie de desplazamiento para el contenido principal. */
 @media (min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine) {
-  #main:has(>.page.nf){left:0;right:0;scrollbar-width:none!important}
-  #main>.page.nf{
-    padding-inline:max(14px,calc((100vw - 1560px)/2));
-    overflow-x:hidden;
-    overflow-y:auto;
-    scrollbar-width:none!important;
-    scrollbar-color:transparent transparent!important;
-    -ms-overflow-style:none;
-  }
-  #main:has(>.page.nf)::-webkit-scrollbar,
-  #main>.page.nf::-webkit-scrollbar{
-    display:none!important;
-    width:0!important;
-    height:0!important;
-  }
+  html{height:auto;min-height:100%;overflow-y:auto;scrollbar-width:none}
+  html::-webkit-scrollbar{display:none}
+  body{height:auto;min-height:100vh;overflow:visible}
+  #main{position:relative;inset:auto;min-height:100vh;padding-inline:max(14px,calc((100vw - 1560px)/2))}
+  #main>.page{height:auto;min-height:100vh;overflow:visible}
+  #main>.page>.fill,#main>.page>.two-col,#main>.page>.cal-layout,#main>.page>.settings,#main>.page>div:not([class]){flex:none;overflow:visible}
+  #main>.page .page-body,#main>.page .goals,#main>.page .stages,#main>.page .learning{flex:none;overflow:visible}
+  #main .wk{grid-template-rows:auto;align-items:stretch;overflow-x:auto;overflow-y:hidden}
+  #main .wk-day>ul{overflow:visible;flex:none}
+  #main .ag-list{overflow:visible;flex:none}
 }
+/* Las capas modales conservan un solo scroll propio; el documento espera. */
+html:has(dialog[open],#drawer .drawer,#gate){overflow:hidden}
+.shelf-row{scroll-snap-type:none}
+.university-logo>img{object-fit:contain}
+.nf-pic>.university-logo{display:grid;place-items:center;width:100%;height:100%}
+.bb-emblem>.university-logo{display:inline-grid;width:96px;height:96px;place-items:center;opacity:1}
 </style>
 </head>
 <body>
@@ -2178,6 +2179,7 @@ window.M = window.M || {};
     competency_levels: { competency_id: nodeFk, level: { r: true, n: [1, 5] }, on_date: { r: true, d: 1 }, evidence: {} },
     routes: { description: {}, starts_on: { d: 1 }, ends_on: { d: 1 } },
     documents: { cover_path: {}, plan_from: { d: 1 }, plan_to: { d: 1 }, plan_time: {}, plan_minutes: { n: [1, 1440] }, doc_type: { r: true, e: E.docType }, study_status: { e: E.studyStatus }, progress: { n: [0, 100] }, issuer: {}, dated_on: { d: 1 }, review_on: { d: 1 }, url: { url: 1 }, document_path: {}, notes: {} },
+    institution_logos: { name: { r:true,max:400 }, key: { r:true,max:400 }, icon_path: {} },
     degrees: { icon_path: {}, cover_path: {}, institution: {}, level: { r: true, e: E.degreeLevel }, status: { r: true, e: E.courseStatus }, total_credits: { n: [0, 1000] }, started_on: { d: 1 }, finished_on: { d: 1 } },
     subjects: { degree_id: nodeFk, code: {}, title: { r: true }, term: {}, credits: { n: [0, 100] }, grade: {}, status: { r: true, e: E.subjectStatus }, position: { n: [0, 100000] } },
     cases: { cover_path: {}, subject: { r: true, e: E.caseSubject }, outcome: { r: true, e: E.caseOutcome }, study_status: { e: E.studyStatus }, industry: {}, period: {}, story: {}, decisions: {}, causes: {}, lessons: {}, application: {}, url: { url: 1 }, youtube_url: { url:1 }, youtube_channel_id: {}, youtube_synced_on: { d:1 }, youtube_api_synced_on: { d:1 }, youtube_api_sync_at: {}, plan_from: { d:1 }, plan_time: {}, plan_minutes: { n:[1,720] } },
@@ -2240,6 +2242,7 @@ window.M = window.M || {};
       if (table === 'lessons') {
       }
       if (table === 'courses' && row.status === 'completado' && !row.finished_on) fail('Un curso completado necesita fecha de finalización', 'finished_on');
+      if(table==='institution_logos'&&(row.key!==norm(row.name)||db.institution_logos.some(x=>x.id!==id&&x.key===row.key)))fail('La institución debe tener un único logotipo','name');
       if (table === 'subjects' && byId[row.degree_id]?.kind !== 'degree') fail('La materia debe pertenecer a una carrera');
       if (table === 'case_videos' || table === 'case_teachings') {
         const owner=db.cases.find(c=>c.id===row.case_id);
@@ -2419,7 +2422,24 @@ window.M = window.M || {};
     discipline(topicId) { return this.topicPath(topicId)[0] || null; }
   };
 
-  Object.assign(M, { courseEvidenceOf, store, KINDS, LIBRARY_KINDS, LEVELS, E, TABLES, emptyDb: empty, applyOps, validateAll, StoreError });
+  const institutionName = rec => rec?.kind==='degree'||rec?.kind==='course' ? rec.institution : rec?.kind==='certification' ? rec.issuer : null;
+  function institutionLogoPath(rec, db=store.db) {
+    const key=norm(institutionName(rec));
+    if(!key)return rec?.kind==='degree'?rec.icon_path||rec.cover_path||null:null;
+    const saved=(db.institution_logos||[]).find(x=>x.key===key);
+    if(saved)return saved.icon_path||null;
+    const legacy=(db.degrees||[]).filter(x=>norm(x.institution)===key);
+    return rec?.kind==='degree'&&rec.icon_path||legacy.find(x=>x.icon_path)?.icon_path||(rec?.kind==='degree'?rec.cover_path:null)||null;
+  }
+  function institutionLogoOps(name,path,db=store.db) {
+    const key=norm(name);
+    if(!key)throw new StoreError('Indica primero el nombre de la institución','institution');
+    const row=(db.institution_logos||[]).find(x=>x.key===key);
+    const changes=[{t:'institution_logos',op:row?'update':'insert',row:{id:row?.id||uid(),name,key,icon_path:path||null}}];
+    for(const d of db.degrees||[])if(norm(d.institution)===key&&d.icon_path)changes.push({t:'degrees',op:'update',row:{id:d.id,icon_path:null}});
+    return changes;
+  }
+  Object.assign(M, { institutionName,institutionLogoPath,institutionLogoOps,courseEvidenceOf, store, KINDS, LIBRARY_KINDS, LEVELS, E, TABLES, emptyDb: empty, applyOps, validateAll, StoreError });
 })(window.M);
 </script>
 <script>
@@ -2546,6 +2566,32 @@ window.M = window.M || {};
     pdfDate(file) {
       return this.pdfPage(file, async page => M.dateIn((await page.getTextContent()).items.map(x => x.str).join(' ')));
     },
+    async putLogo(file) {
+      if(!file||file.size>MAX_FILE)throw new M.StoreError('El logotipo supera 25 MB','institution_logo');
+      const ext=String(file.name||'').split('.').pop().toLowerCase();
+      const allowed={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml'};
+      const mime=allowed[ext] || file.type;
+      if(!Object.values(allowed).includes(mime))throw new M.StoreError('Elige PNG, JPG, WebP o SVG','institution_logo');
+      const source=new Blob([file],{type:mime}),url=URL.createObjectURL(source);
+      try{
+        const img=new Image();
+        await new Promise((ok,ko)=>{img.onload=ok;img.onerror=ko;img.src=url;});
+        if(!img.naturalWidth||!img.naturalHeight)throw Error('Imagen vacía');
+        let result=new File([source],file.name||'logotipo.'+ext,{type:mime});
+        if(mime==='image/svg+xml'){
+          const scale=Math.min(2,1600/Math.max(img.naturalWidth,img.naturalHeight));
+          const canvas=document.createElement('canvas');
+          canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+          canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+          const blob=await new Promise(ok=>canvas.toBlob(ok,'image/png'));
+          if(!blob)throw Error('No se pudo convertir');
+          result=new File([blob],String(file.name||'logotipo.svg').replace(/\.svg$/i,'')+'.png',{type:'image/png'});
+        }
+        this.check(result);
+        const path=M.uid();mem.set(path,{blob:result,name:result.name});return path;
+      } catch(e){throw new M.StoreError('No se pudo abrir el logotipo: utiliza una imagen válida','institution_logo');}
+      finally{URL.revokeObjectURL(url);}
+    },
     async put(file) {
       file = await this.ready(file);
       this.check(file);
@@ -2573,7 +2619,7 @@ window.M = window.M || {};
     clear: async () => mem.clear(),
     /** Rutas de archivo que alguna ficha usa. */
     referenced(db) {
-      return new Set([...['books', 'courses', 'certifications', 'research', 'documents', 'cases', 'degrees'].flatMap(t => (db[t] || []).map(x => x.cover_path)), ...db.certifications.map(c => c.document_path), ...db.courses.flatMap(c => [c.completion_path,c.completion_preview_path]), ...db.degrees.map(d => d.icon_path), ...db.research.map(r => r.document_path), ...(db.documents || []).map(d => d.document_path)].filter(Boolean));
+      return new Set([...['books', 'courses', 'certifications', 'research', 'documents', 'cases', 'degrees'].flatMap(t => (db[t] || []).map(x => x.cover_path)), ...db.certifications.map(c => c.document_path), ...db.courses.flatMap(c => [c.completion_path,c.completion_preview_path]), ...db.degrees.map(d => d.icon_path), ...(db.institution_logos||[]).map(d=>d.icon_path), ...db.research.map(r => r.document_path), ...(db.documents || []).map(d => d.document_path)].filter(Boolean));
     },
     async sweep(db) {
       const used = this.referenced(db);
@@ -2936,6 +2982,9 @@ window.M = window.M || {};
           pic.hidden = true;
           if (file && !/pdf$/i.test(file.type)) { const url = URL.createObjectURL(file); pic.onload = () => { pic.hidden = false; URL.revokeObjectURL(url); }; pic.onerror = () => URL.revokeObjectURL(url); pic.src = url; }
         });
+        if(f.k==='institution_logo'&&values[f.store])M.files.get(values[f.store]).then(saved=>{
+          if(saved&&!input.files.length){const url=URL.createObjectURL(saved.blob);pic.onload=()=>{pic.hidden=false;URL.revokeObjectURL(url);};pic.onerror=()=>URL.revokeObjectURL(url);pic.src=url;}
+        }).catch(()=>{});
         picker = h('span.file-pick', pic, icon('plus', 18), text, input);
       } else input = h('input', { type: f.type || 'text', value: v, min: f.min, max: f.max, step: f.type === 'number' ? (f.step || 'any') : null, placeholder: f.placeholder, list: f.list ? 'dl-' + f.k : null });
       input.id = 'f-' + f.k;
@@ -3319,10 +3368,13 @@ window.M = window.M || {};
     const spec = SPECS[kind];
     const rec = id ? store.record(id) : { ...preset };
     const table_ = KINDS[kind].table;
-    const specFields = () => [...spec.fields(rec), ...(['document', 'research', 'case'].includes(kind)
+    const academic=['degree','course','certification'].includes(kind);
+    const logoFields=academic?[{k:'institution_logo',label:'Logotipo de la institución',type:'file',accept:'image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg',pick:'Elegir logotipo',store:'institution_logo_path',wide:true},{k:'remove_institution_logo',label:'Eliminar logotipo de la institución',type:'switch',wide:true}]:[];
+    const specFields = () => [...spec.fields(rec), ...logoFields, ...(['document', 'research', 'case'].includes(kind)
       ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path' }] : [])];
     const pathOf = tid => store.topicPath(tid).map(x => x.name).join(' › ');
     const values = { ...rec, contents: kind === 'course' ? (id ? lessonsOf(id).map(l => l.title).join('\n') : (preset.contents || '')) : '', authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
+    if(academic)values.institution_logo_path=M.institutionLogoPath({...rec,kind});
     if(kind === 'course') values.duration_text = metrics.durationClock(rec.duration_hours == null ? null : Math.round(rec.duration_hours * 3600));
     const fields = [
       ...spec.fields(rec).filter(f => f.first),
@@ -3343,7 +3395,7 @@ window.M = window.M || {};
         if (!v.title) throw new M.StoreError('Indica el nombre de la certificación','title');
       }
       const detail = {};
-      for (const f of specFields()) if (f.k && f.type !== 'file') detail[f.k] = v[f.k];
+      for (const f of specFields()) if (f.k && f.type !== 'file' && f.k!=='remove_institution_logo') detail[f.k] = v[f.k];
       spec.normalize?.(detail, rec);
       const uploaded = [], replaced = [];
       // El PDF de la universidad solo se lee: no se guarda en ningún sitio
@@ -3359,7 +3411,18 @@ window.M = window.M || {};
       }
       // El total es editable: no sustituirlo por la suma de un récord parcial.
       try {
-      for (const f of specFields()) if (f.type === 'file' && f.store && v[f.k]) {
+      let logoOps=[];
+      if(academic&&(v.institution_logo||v.remove_institution_logo)){
+        const name=kind==='certification'?detail.issuer:detail.institution;
+        if(!name?.trim())throw new M.StoreError('Indica primero el nombre de la institución',kind==='certification'?'issuer':'institution');
+        if(v.institution_logo&&v.remove_institution_logo)throw new M.StoreError('Elige cambiar o eliminar el logotipo, no ambos','institution_logo');
+        const old=M.institutionLogoPath({...detail,kind});
+        const path=v.institution_logo?await M.files.putLogo(v.institution_logo):null;
+        if(path)uploaded.push(path);
+        if(old)replaced.push(old);
+        logoOps=M.institutionLogoOps(name,path);
+      }
+      for (const f of specFields()) if (f.type === 'file' && f.store && f.k!=='institution_logo' && v[f.k]) {
         const path = await M.files.put(v[f.k]);
         uploaded.push(path);
         if (rec[f.store]) replaced.push(rec[f.store]);
@@ -3379,6 +3442,11 @@ window.M = window.M || {};
         id: rid, kind, title: v.title, topic_id: topic.id, tags: rec.tags || [],
         disambiguator: spec.authors ? String(v.authors || '').split(';')[0].trim() : (spec.distinct ? detail[spec.distinct] ?? rec[spec.distinct] ?? '' : '')
       };
+      // Si una carrera cambia de institución, el antiguo logo sigue asociado al nombre original.
+      if(kind==='degree'&&id&&rec.icon_path&&norm(rec.institution)!==norm(detail.institution)){
+        if(norm(rec.institution)&&!(store.db.institution_logos||[]).some(x=>x.key===norm(rec.institution)))logoOps.unshift(...M.institutionLogoOps(rec.institution,rec.icon_path));
+        detail.icon_path=null;
+      }
       const ops = [...topic.ops, id ? upd('nodes', node) : add('nodes', node)];
       if (table_) ops.push(id ? upd(table_, { id: rid, ...detail }) : add(table_, { id: rid, ...detail }));
       if (spec.authors) ops.push(...authorOps(rid, v.authors));
@@ -3389,6 +3457,7 @@ window.M = window.M || {};
         ops.push(...M.degree.subjectsOf(rid).map(s => upd('subjects', { id: s.id, status: 'aprobada' })));
       }
       spec.after?.(ops, { id: rid, rec, detail, isNew: !id });
+      ops.push(...logoOps);
       store.apply(ops); }
       catch (e) { for (const p of new Set(uploaded)) if (!M.files.referenced(store.db).has(p)) await M.files.remove(p); throw e; }
       for (const p of new Set(replaced)) if (!M.files.referenced(store.db).has(p)) await M.files.remove(p);
@@ -3945,7 +4014,6 @@ window.M = window.M || {};
       fields: rec => [
         { k: 'pensum', label: rec?.id ? 'Actualizar con un PDF' : 'Tu pensum o récord de notas', type: 'file', accept: 'application/pdf', pick: 'Elegir PDF', wide: true, first: true },
         { k: 'institution', label: 'Universidad', wide: true },
-        { k: 'icon', label: 'Icono de la universidad', type: 'file', accept: 'image/*', pick: 'Elegir icono o logotipo', store: 'icon_path', wide: true },
         { k: 'level', label: 'Nivel', type: 'select', options: E.degreeLevel, req: true, def: 'licenciatura', half: true },
         { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true, def: 'en_curso', half: true },
         { k: 'total_credits', label: 'Créditos del plan', type: 'number', min: 0, max: 1000, half: true },
@@ -5794,10 +5862,9 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   const nameTone = title => [...title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5;
   /* Los libros tienen su portada; lo demás, el logo de su página en grande (o el icono de su tipo) */
   function universityLogo(rec, cls) {
-    const name = norm(rec.institution), peers = name ? store.records('degree').filter(r => norm(r.institution) === name) : [];
-    const path = rec.icon_path || peers.find(r => r.icon_path)?.icon_path || rec.cover_path;
-    const box = h('span.'+cls+'.university-logo',icon('campus',32));
-    if (path) M.files.get(path).then(f => { if (!f) return; const img = h('img',{alt:rec.institution || '',loading:'lazy'}); img.addEventListener('load',()=>box.replaceChildren(img),{once:true}); img.src=M.fileUrl(path,f.blob); }).catch(()=>{});
+    const path=M.institutionLogoPath(rec);
+    const box=h('span.'+cls+'.university-logo',icon(rec.kind==='degree'?'campus':KINDS[rec.kind].icon,32));
+    if(path)M.files.get(path).then(f=>{if(!f)return;const img=h('img',{alt:M.institutionName(rec)||'',loading:'lazy'});img.addEventListener('load',()=>box.replaceChildren(img),{once:true});img.src=M.fileUrl(path,f.blob);}).catch(()=>{});
     return box;
   }
   function legacyProofs(rec) {
@@ -5810,7 +5877,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     return old ? { document_path:old.document_path || old.cover_path, cover_path:old.cover_path } : null;
   }
   function thumb(r, covers) {
-    if (r.kind === 'degree') return universityLogo(r,'tile.mark.k'+nameTone(r.title));
+    if (r.kind === 'degree' || (M.institutionLogoPath(r)&&!r.cover_path&&!r.cover_url&&!courseProof(r))) return universityLogo(r,'tile.mark.k'+nameTone(r.title));
     const proof = courseProof(r);
     if (proof?.cover_path) { const box=cover({...r,cover_path:proof.cover_path}); box.classList.add('doc','k'+nameTone(r.title)); return box; }
     if (r.kind !== 'book' && !r.cover_path) {
@@ -6116,7 +6183,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       phoneNow() ? null : art(),
       h('header' + (phoneNow() && (document || M.portada?.(rec)) ? '.webbed' : ''),
         M.portada?.(rec) ? h('img.web-glow', { src: M.portada(rec), alt: '', 'aria-hidden': 'true', referrerpolicy: 'no-referrer' }) : null,
-        h('div.drawer-id', rec.kind === 'degree' ? universityLogo(rec,'drawer-logo') : rec.kind === 'book' || (rec.cover_path && !isDoc(rec)) ? cover(rec) : M.siteOf(rec) ? h('span.drawer-logo', M.siteIcon(rec)) : h('span.drawer-logo.type', icon(meta.icon, 32)), h('div',
+        h('div.drawer-id', (rec.kind === 'degree'||M.institutionLogoPath(rec)) ? universityLogo(rec,'drawer-logo') : rec.kind === 'book' || (rec.cover_path && !isDoc(rec)) ? cover(rec) : M.siteOf(rec) ? h('span.drawer-logo', M.siteIcon(rec)) : h('span.drawer-logo.type', icon(meta.icon, 32)), h('div',
           h('small', icon(meta.icon, 14), meta.one + (path ? ' · ' + path : '')),
           h('h2', rec.title),
           rec.kind === 'book' && M.authorNames(rec) ? h('p.drawer-by', M.authorNames(rec)) : null,
@@ -6151,7 +6218,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       h('div', input, h('button.btn.primary', { type: 'submit' }, 'Guardar')));
   }
 
-  Object.assign(M, { libIcons, thumb, shelf, shelfLine, byState, stateRank: r => STATE_ORDER[stateOf(r)], views: { ...(M.views || {}), listPage, todo: allPage }, drawer, cover, historyList, statsDialog });
+  Object.assign(M, { universityLogo, libIcons, thumb, shelf, shelfLine, byState, stateRank: r => STATE_ORDER[stateOf(r)], views: { ...(M.views || {}), listPage, todo: allPage }, drawer, cover, historyList, statsDialog });
 })(window.M);
 </script>
 <script>
@@ -6325,10 +6392,10 @@ window.M = window.M || {};
   const webGlow = src => h('img.web-glow', { src, alt: '', 'aria-hidden': 'true', referrerpolicy: 'no-referrer', onerror: e => e.target.remove() });
   function card({ rec, line, note, warn, ratio, button, flag, tap }) {
     const kind = KINDS[rec.kind], by = rec.kind === 'case' ? null : byOf(rec);
-    const pic = rec.cover_path || rec.cover_url || rec.isbn, web = M.portada?.(rec), site = !pic && !web && rec.kind !== 'book' && M.siteOf(rec);
+    const pic = rec.cover_path || rec.cover_url || rec.isbn, web = M.portada?.(rec), logo = !pic&&!web&&M.institutionLogoPath(rec), site = !pic && !web && rec.kind !== 'book' && (logo||M.siteOf(rec));
     const node = h('li.nf-card.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + tone(rec.topic_id) + (pic ? '.pic' : web ? '.web' : site ? '.pic.site' : ''),
       web ? h('span.web-art', webGlow(web), webImage(web)) : null,
-      pic ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)) : site ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.siteIcon(rec)) : null,
+      pic ? h('span.nf-pic', { 'aria-hidden': 'true' }, M.cover(rec)) : site ? h('span.nf-pic', { 'aria-hidden': 'true' }, logo?M.universityLogo(rec,'institution-mark'):M.siteIcon(rec)) : null,
       h('a', { href: link(rec), onclick: tap },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
         h('b', rec.title),
@@ -6348,30 +6415,7 @@ window.M = window.M || {};
   function row(title, items, make) {
     if (!items.length) return null;
     const list = h('ul.shelf-row', items.map(make));
-    const first = list.firstElementChild;
-    // Vuelta sin fin: si no caben todas, se repiten a cada lado y la posición salta una vuelta sin que se note
-    let lap = 0, idle = null;
-    const copies = () => items.map(item => {
-      const el = make(item);
-      el.classList.add('copy');
-      el.setAttribute('aria-hidden', 'true');
-      el.querySelectorAll('a,button').forEach(x => { x.tabIndex = -1; });
-      return el;
-    });
-    const loop = () => {
-      if (lap || !list.clientWidth || list.scrollWidth <= list.clientWidth + 4) return;
-      const before = copies();
-      list.prepend(...before);
-      list.append(...copies());
-      lap = first.offsetLeft - before[0].offsetLeft;
-      list.scrollLeft = lap;
-    };
-    const wrap = () => {
-      if (!lap) return;
-      if (list.scrollLeft < lap * .5) list.scrollLeft += lap;
-      else if (list.scrollLeft > lap * 1.5) list.scrollLeft -= lap;
-    };
-    const move = n => { wrap(); list.scrollBy({ left: n * list.clientWidth * .85, behavior: 'smooth' }); };
+    const move = n => list.scrollBy({left:n*list.clientWidth*.85,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
     const section = h('section.flix-row', { 'aria-label': title },
       h('header', h('h2', title)),
       h('div.rail',
@@ -6379,17 +6423,13 @@ window.M = window.M || {};
         list,
         h('button.arrow.next', { type: 'button', 'aria-label': 'Ver más en ' + title, onclick: () => move(1) }, icon('right', 24))));
     const edges = () => {
-      section.classList.toggle('has-prev', !!lap || list.scrollLeft > 4);
-      section.classList.toggle('has-next', !!lap || list.scrollLeft + list.clientWidth < list.scrollWidth - 4);
+      section.classList.toggle('has-prev', list.scrollLeft > 4);
+      section.classList.toggle('has-next', list.scrollLeft + list.clientWidth < list.scrollWidth - 4);
     };
-    list.addEventListener('scroll', () => {
-      edges();
-      clearTimeout(idle);
-      // Con un gesto rápido se puede llegar al borde antes de parar: se salta en el acto
-      if (lap && (list.scrollLeft < 4 || list.scrollLeft > list.scrollWidth - list.clientWidth - 4)) wrap();
-      else idle = setTimeout(wrap, 140);
-    }, { passive: true });
-    new ResizeObserver(() => { loop(); edges(); }).observe(list);
+    list.addEventListener('scroll',edges,{passive:true});
+    requestAnimationFrame(edges);
+    const observer=new ResizeObserver(()=>{if(list.isConnected)edges();else observer.disconnect();});
+    observer.observe(list);
     return section;
   }
 
@@ -6413,7 +6453,7 @@ window.M = window.M || {};
       stage.classList.toggle('tap', !!rec);
       stage.onclick = rec ? e => { if (!e.target.closest('a,button')) location.hash = link(rec); } : null;
       stage.replaceChildren(...(web ? [webGlow(web), webImage(web), h('span.web-shade')] : []), ...(rec ? [rec.cover_path || rec.cover_url || rec.isbn || rec.kind === 'book' ? h('div.bb-cover', { 'aria-hidden': 'true' }, M.cover(rec)) : null, h('div.bb-text',
-        h('span.bb-emblem', { 'aria-hidden': 'true' }, (rec.kind !== 'book' && M.siteIcon(rec)) || icon(KINDS[rec.kind].icon, 84)),
+        h('span.bb-emblem', { 'aria-hidden': 'true' }, (M.institutionLogoPath(rec)?M.universityLogo(rec,'institution-mark'):(rec.kind !== 'book' && M.siteIcon(rec))) || icon(KINDS[rec.kind].icon, 84)),
         h('small', 'Continuar aprendiendo · ' + topic(rec)),
         h('h2', rec.title),
         M.siteOf(rec) ? h('p.site-row', M.siteIcon(rec), M.siteOf(rec).name) : null,
@@ -6433,7 +6473,7 @@ window.M = window.M || {};
       stage,
       h('div.bb-foot', dots,
         h('div.bb-tools', alerts)));
-    let touched = 0, from = null, swiped = false, wheel = 0;
+    let touched = 0, from = null, swiped = false;
     const go = n => { if (featured.length < 2) return; slide = (slide + n + featured.length) % featured.length; touched = Date.now(); paint(); };
     box.addEventListener('pointerdown', e => { swiped = false; from = e.button ? null : { x: e.clientX, y: e.clientY }; });
     box.addEventListener('pointerup', e => {
@@ -6446,13 +6486,6 @@ window.M = window.M || {};
     // Lo que se deslizó no cuenta como toque
     box.addEventListener('click', e => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
     box.addEventListener('dragstart', e => e.preventDefault());
-    box.addEventListener('wheel', e => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      e.preventDefault();
-      if (Date.now() - touched < 500) return;
-      wheel += e.deltaX;
-      if (Math.abs(wheel) > 60) { go(wheel > 0 ? 1 : -1); wheel = 0; }
-    }, { passive: false });
     clearInterval(timer);
     if (featured.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       timer = setInterval(() => {
@@ -7563,7 +7596,7 @@ window.M = window.M || {};
     el.style.translate = pc && off ? '0 -' + off + 'px' : '';
     el.classList.toggle('over', pc && off < 80 && y > off);
   };
-  document.addEventListener('scroll', e => { if (e.target.classList?.contains('page')) lift(e.target.scrollTop); }, true);
+  addEventListener('scroll',()=>{if(!mobileChrome.matches)lift(scrollY);},{passive:true});
   addEventListener('hashchange', () => lift(0));
 
   /* El botón de buscar del teléfono actúa según donde estés: en la biblioteca filtra la sección; en el plan busca tus cursos */
@@ -7620,16 +7653,16 @@ window.M = window.M || {};
     const { path, id } = route();
     const main = document.getElementById('main');
     const scrolls = path === lastPath ? [...main.querySelectorAll('.page-body,.table-wrap,.page')].map(e => e.scrollTop) : [];
-    const moved = path !== lastPath, sameWindowY = !moved && mobileChrome.matches ? scrollY : null;
-    if (moved && lastPath !== null) places[lastPath] = [scrollY, main.querySelector('.page')?.scrollTop || 0];
+    const moved = path !== lastPath, sameWindowY = !moved ? scrollY : null;
+    if (moved && lastPath !== null) places[lastPath] = scrollY;
     const spec = ROUTES[path];
     const view = KINDS[spec.view] ? M.views.listPage(spec.view) : M.views[spec.view]();
     sections(view, path);
     if (moved && !closing) view.classList.add('enter');
     main.replaceChildren(store.db.demo ? h('span.demo-flag', 'Datos de prueba') : '', view);
     [...main.querySelectorAll('.page-body,.table-wrap,.page')].forEach((e, i) => { if (scrolls[i]) e.scrollTop = scrolls[i]; });
-    if (moved) { const [y, inner] = closing && places[path] || [0, 0]; scrollTo(0, y); view.scrollTop = inner; }
-    else if(sameWindowY!=null&&Math.abs(scrollY-sameWindowY)>1)scrollTo(0,sameWindowY);
+    if (moved) { scrollTo({top:closing?(places[path]||0):0,behavior:'instant'}); }
+    else if(sameWindowY!=null&&Math.abs(scrollY-sameWindowY)>1)scrollTo({top:sameWindowY,behavior:'instant'});
     if (moved) resetDock();
     lastPath = path;
     document.title = (path ? spec.label + ' · ' : '') + 'mentis';
