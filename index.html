@@ -1992,8 +1992,7 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 </style>
 
 <style>
-.yt-initial{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:0 0 8px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-.yt-initial>div,.yt-schedule>div{display:grid;gap:4px;min-width:0}
+.yt-schedule>div{display:grid;gap:4px;min-width:0}
 .yt-study{min-width:0;overflow:hidden}
 .yt-study>header{flex-wrap:wrap;gap:8px}
 .yt-channel,.yt-go-plan,.yt-help{color:var(--ink-2);overflow-wrap:anywhere;font-weight:600}
@@ -2039,9 +2038,11 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .drawer .yt-study .yt-video-main{grid-column:2}
 .drawer .yt-study li.yt-video>.yt-note-button{grid-column:2;grid-row:auto;justify-self:start;min-height:38px}
 .yt-video>input{width:24px;height:24px;align-self:start;margin-top:5px}
-.yt-initial{margin-inline:0}
 .yt-teaching>.icon-btn{width:40px}
 }
+.session-fold>summary{cursor:pointer;font-weight:600;list-style:revert;padding:2px 0}
+.session-fold[open]>summary{margin-bottom:12px}
+.session-fold>.block{margin:0;padding:0;border:0;background:transparent}
 </style>
 </head>
 <body>
@@ -2118,6 +2119,7 @@ window.M = window.M || {};
     case: { table: 'cases', one: 'Caso', many: 'Casos de estudio', route: 'casos', icon: 'briefcase' },
     degree: { table: 'degrees', one: 'Carrera', many: 'Universidad', route: 'universidad', icon: 'campus' }
   };
+  const LIBRARY_KINDS = Object.freeze(['book','course','degree','certification','research','case','document']);
   const LEVELS = ['Disciplina', 'Área', 'Tema', 'Concepto'];
   const E = {
     bookStatus: { pendiente: 'Pendiente', leyendo: 'Leyendo', terminado: 'Terminado' },
@@ -2399,7 +2401,7 @@ window.M = window.M || {};
     discipline(topicId) { return this.topicPath(topicId)[0] || null; }
   };
 
-  Object.assign(M, { courseEvidenceOf, store, KINDS, LEVELS, E, TABLES, emptyDb: empty, applyOps, validateAll, StoreError });
+  Object.assign(M, { courseEvidenceOf, store, KINDS, LIBRARY_KINDS, LEVELS, E, TABLES, emptyDb: empty, applyOps, validateAll, StoreError });
 })(window.M);
 </script>
 <script>
@@ -3308,7 +3310,7 @@ window.M = window.M || {};
       ...spec.fields(rec).filter(f => f.first),
       ...([{ k: 'title', label: kind === 'certification' ? 'Nombre de la certificación' : kind === 'insight' ? 'Enseñanza en una frase' : kind === 'course' || kind === 'competency' || kind === 'route' || kind === 'author' || kind === 'case' || kind === 'degree' ? 'Nombre' : 'Título', req: true, wide: true }]),
       ...(spec.authors ? [{ k: 'authors', label: 'Autores', hint: 'Separa varios con punto y coma', list: store.records('author').map(a => a.title) }] : []),
-      ...(kind === 'author' || kind === 'certification' || kind === 'degree' ? [] : [{ k: 'topic', label: 'Clasificación', wide: true, placeholder: 'Ej. Salud, o Salud › Sueño',
+      ...(kind === 'author' ? [] : [{ k: 'topic', label: 'Clasificación', wide: true, placeholder: 'Ej. Salud, o Salud › Sueño',
         combo: topicOptions().map(o => o[1])}]),
       ...specFields().filter(f => !f.first)
     ];
@@ -3354,7 +3356,7 @@ window.M = window.M || {};
           if (detail.cover_path) uploaded.push(detail.cover_path);
         }
       }
-      const topic = kind === 'author' || kind === 'certification' || kind === 'degree' ? { id: rec.topic_id ?? null, ops: [] } : topicFrom(v.topic);
+      const topic = kind === 'author' ? { id: rec.topic_id ?? null, ops: [] } : topicFrom(v.topic);
       const node = {
         id: rid, kind, title: v.title, topic_id: topic.id, tags: rec.tags || [],
         disambiguator: spec.authors ? String(v.authors || '').split(';')[0].trim() : (spec.distinct ? detail[spec.distinct] ?? rec[spec.distinct] ?? '' : '')
@@ -3466,7 +3468,7 @@ window.M = window.M || {};
 
   function logSession(nodeId, preset = {}) {
     const rec = nodeId ? store.record(nodeId) : null;
-    const studyable = store.all('nodes').filter(n => ['book', 'course', 'research', 'certification', 'document', 'case'].includes(n.kind) && !M.courseEvidenceOf(store.db,n.id)).map(n => [n.id, n.title]);
+    const studyable = store.all('nodes').filter(n => M.LIBRARY_KINDS.includes(n.kind) && !M.courseEvidenceOf(store.db,n.id)).map(n => [n.id, n.title]);
     formModal('Registrar sesión de estudio', [
       ...(nodeId ? [] : [{ k: 'node_id', label: 'Sobre', type: 'select', options: studyable, wide: true }]),
       { k: 'on_date', label: 'Fecha', type: 'date', req: true, def: today(), max: today() },
@@ -3479,7 +3481,7 @@ window.M = window.M || {};
       ops.push(add('sessions', { node_id: node, on_date: v.on_date, minutes: v.minutes, note: v.note }));
       const n = node && store.record(node);
       if (n?.kind === 'book' && n.status === 'pendiente') ops.push(upd('books', { id: node, status: 'leyendo', started_on: n.started_on || v.on_date }));
-      if (n?.kind === 'course' && n.status === 'pendiente') ops.push(upd('courses', { id: node, status: 'en_curso', started_on: n.started_on || v.on_date }));
+      if (['course','degree'].includes(n?.kind) && n.status === 'pendiente') ops.push(upd(KINDS[n.kind].table, { id: node, status: 'en_curso', started_on: n.started_on || v.on_date }));
       if (n?.kind === 'case' && n.study_status === 'pendiente') ops.push(upd('cases', { id: node, study_status: 'aprendiendo' }));
       if (n?.kind === 'document' && n.study_status === 'pendiente') ops.push(upd('documents', { id: node, study_status: 'aprendiendo' }));
       store.apply(ops);
@@ -3509,7 +3511,7 @@ window.M = window.M || {};
     const total = list.reduce((a, s) => a + s.minutes, 0);
     return h('section.block',
       h('header', h('h3', 'Sesiones'), h('span.muted', num(total / 60, 1) + ' h en ' + list.length), btn('Sesión', () => logSession(nodeId), { icon: 'plus' })),
-      recordRows(list.slice(0, 40), s => h('li', h('b', fdate(s.on_date)), h('span', s.minutes + ' min' + (s.pages ? ' · ' + s.pages + ' pág.' : '')), h('span.grow.muted', s.note || ''), removeRow('sessions', s, 'sesión'))));
+      recordRows(list, s => h('li', h('b', fdate(s.on_date)), h('span', s.minutes + ' min' + (s.pages ? ' · ' + s.pages + ' pág.' : '')), h('span.grow.muted', s.note || ''), removeRow('sessions', s, 'sesión'))));
   }
 
   function quoteList(nodeId) {
@@ -3604,6 +3606,22 @@ window.M = window.M || {};
     return day ? fdate(day) + (r.plan_time ? ' · ' + r.plan_time : '') : '—';
   };
   /** Importación opcional de títulos, sin duplicar ni borrar contenidos ya registrados. */
+  function normalizeStudyPlan(d, rec = {}) {
+    const keys = ['plan_from','plan_to','plan_time','plan_minutes'];
+    const value = k => Object.prototype.hasOwnProperty.call(d,k) ? d[k] : rec[k];
+    if (!keys.some(k => (value(k) ?? null) !== (rec[k] ?? null))) return;
+    const [from,to,time,minutes] = keys.map(value);
+    if (!from && !to && !time) { if (minutes != null && !(rec.plan_from||rec.plan_to||rec.plan_time)) throw new M.StoreError('Indica también las fechas y la hora de estudio','plan_from'); if (minutes != null) d.plan_minutes = null; return; }
+    for(const [k,v,label] of [['plan_from',from,'cuándo empiezas'],['plan_to',to,'cuándo piensas terminar'],['plan_time',time,'a qué hora estudias']])
+      if(!v) throw new M.StoreError('Para ponerlo en el horario, indica '+label,k);
+    if(to<from) throw new M.StoreError('La fecha de terminar es anterior a la de empezar','plan_to');
+    const m = minutes ?? 60;
+    if(!Number.isInteger(m)||m<1||m>1440) throw new M.StoreError('Indica una duración válida en minutos','plan_minutes');
+    const t = /^(\d{2}):(\d{2})(?::\d{2})?$/.exec(time);
+    if(!t||+t[1]>23||+t[2]>59) throw new M.StoreError('Indica una hora válida','plan_time');
+    if(+t[1]*60 + +t[2] + m > 1440) throw new M.StoreError('La sesión debe terminar antes de medianoche','plan_minutes');
+    if(minutes==null) d.plan_minutes = m;
+  }
   function itineraryOps(id,text){
     const lines=String(text||'').split('\n').map(x=>[x.trim(),x.replace(/^\s*(?:[-•*]|\d+[.)])\s+/,'').trim()]).filter(([raw,clean])=>raw&&clean);
     if(!lines.length)return [];
@@ -3720,6 +3738,7 @@ window.M = window.M || {};
         { k: 'plan_from', label: 'Empiezo el', type: 'date', half: true },
         { k: 'plan_to', label: 'Pienso terminar el', type: 'date', half: true },
         { k: 'plan_time', label: 'Hora de estudio', type: 'time', half: true },
+        { k: 'plan_minutes', label: 'Minutos al día', type: 'number', min: 1, max: 1440, step: 1, half: true },
         { ...reviewField, hint: null, half: true },
         { k: 'url', label: 'Página del curso', type: 'url', wide: true, placeholder: 'https://…' }
       ],
@@ -3727,10 +3746,7 @@ window.M = window.M || {};
         planReview(d, rec);
         // Lo que ya no se pregunta se conserva
         if (!('started_on' in d)) d.started_on = rec?.started_on || null;
-        // Con algún dato del cronograma hacen falta los demás: si no, el curso no saldría y no se sabría por qué
-        const want = ['plan_from', 'plan_to', 'plan_time'], changed = want.some(k => k in d && (d[k] || null) !== (rec?.[k] || null));
-        if (changed && want.some(k => d[k])) for (const [k, ask] of [['plan_from', 'cuándo empiezas'], ['plan_to', 'cuándo piensas terminar'], ['plan_time', 'a qué hora lo estudias']])
-          if (!d[k]) throw new M.StoreError('Para ponerlo en el cronograma, indica ' + ask, k);
+        normalizeStudyPlan(d, rec);
         if ('duration_text' in d) { const seconds=metrics.parseDuration(d.duration_text,'duration_text'); d.duration_hours=seconds==null?null:seconds/3600; delete d.duration_text; }
         if (d.status === 'en_curso' && !d.started_on) d.started_on = today();
         if (d.status === 'completado') {
@@ -3950,8 +3966,8 @@ window.M = window.M || {};
       ],
       normalize(d,rec){
         const qualifying=d.subject==='persona'&&d.outcome==='exito';
-        if(!qualifying&&rec?.id&&store.all('case_videos').some(v=>v.case_id===rec.id))throw new M.StoreError('Conserva la clasificación Persona de éxito mientras tenga un itinerario de YouTube','subject');
-        if(!qualifying){delete d.youtube_url;return;}
+        if(!qualifying&&rec?.id&&(rec.youtube_channel_id||rec.youtube_synced_on||store.all('case_videos').some(v=>v.case_id===rec.id)))throw new M.StoreError('Conserva la clasificación Persona de éxito mientras tenga un itinerario de YouTube','subject');
+        if(!qualifying){d.youtube_url=null;return;}
         if(!d.youtube_url&&(rec?.youtube_channel_id||rec?.youtube_synced_on))throw new M.StoreError('El canal importado conserva su enlace y su historial','youtube_url');
         if(d.youtube_url){
           d.youtube_url=M.caseStudy.channelURL(d.youtube_url).url;
@@ -3984,13 +4000,14 @@ window.M = window.M || {};
         { k: 'plan_from', label: 'Empiezo el', type: 'date', half: true },
         { k: 'plan_to', label: 'Pienso terminar el', type: 'date', half: true },
         { k: 'plan_time', label: 'Hora de estudio', type: 'time', half: true },
-        { k: 'plan_minutes', label: 'Minutos al día', type: 'number', min: 1, max: 1440, half: true },
+        { k: 'plan_minutes', label: 'Minutos al día', type: 'number', min: 1, max: 1440, step: 1, half: true },
         { k: 'review_on', label: 'Próxima revisión', type: 'date', half: true },
         { k: 'progress', label: 'Avance (%)', type: 'number', min: 0, max: 100, half: true },
         { k: 'document', label: 'Archivo (PDF o imagen)', type: 'file', accept: 'application/pdf,image/png,image/jpeg,image/webp', store: 'document_path' },
         { k: 'url', label: 'Enlace', type: 'url', placeholder: 'https://…' },
         { k: 'notes', label: 'Notas', type: 'textarea' }
       ],
+      normalize: normalizeStudyPlan,
       actions: rec => [btn('Actualizar', () => logUpdate(rec.id))],
       summary: rec => [facts([['Tipo', E.docType[rec.doc_type]], ['Estudio', E.studyStatus[rec.study_status]], ['Avance', rec.progress != null && progress(rec.progress / 100)], ['Estado', badge(...M.DOC_STATUS[M.docState(rec)])], ['Próxima revisión', rec.review_on && fdate(rec.review_on)], ['Origen', rec.issuer], ['Fecha', rec.dated_on && fdate(rec.dated_on)], ['Archivo', fileLink(rec.document_path, 'Descargar')], ['Enlace', extLink(rec.url, rec)]]), prose('Notas', rec.notes)],
       work: rec => [sessionList(rec.id), h('section.block', h('header', h('h3', 'Actualizaciones'), btn('Actualizar', () => logUpdate(rec.id), { icon: 'plus' })),
@@ -4019,7 +4036,7 @@ window.M = window.M || {};
   const originalFields = SPECS.insight.fields;
   SPECS.insight.fields = rec => originalFields(rec).map(f => f.k === 'origin_id' && rec.id ? { ...f, def: originOf(rec)?.id } : f);
 
-  Object.assign(M, { fileLink, logUpdate, SPECS, editRecord, deleteRecord, logSession, authorNames, topicName, topicOptions, originOf, ops: { add, upd, del } });
+  Object.assign(M, { fileLink, logUpdate, SPECS, editRecord, deleteRecord, logSession, sessionList, authorNames, topicName, topicOptions, originOf, ops: { add, upd, del } });
 })(window.M);
 </script>
 <script>
@@ -4625,7 +4642,7 @@ window.M = window.M || {};
 (function(M){
   'use strict';
   const {h,store,today,fdate,addDays,norm}=M, {btn,formModal,attempt,iconBtn,toast}=M.ui, {add,upd,del}=M.ops;
-  const DAY=86400000, DEMO={title:'Felipe Vergara',subject:'persona',outcome:'exito',study_status:'aprendiendo',industry:'Marketing digital',topic:'Marketing digital',url:'https://www.youtube.com/@FelipeVergara',youtube_url:'https://www.youtube.com/@FelipeVergara',plan_minutes:180};
+  const DAY=86400000;
   const eligible=r=>r?.kind==='case'&&r.subject==='persona'&&r.outcome==='exito';
   const linked=r=>eligible(r)&&!!r.youtube_url;
   const byDate=(a,b)=>String(a.published_at||'9999').localeCompare(String(b.published_at||'9999'))||a.video_id.localeCompare(b.video_id);
@@ -4903,12 +4920,7 @@ window.M = window.M || {};
       h('p.muted.yt-status','Marca los videos al completarlos. El catálogo y las métricas se actualizan automáticamente.')),
       teachingBlock];
   }
-  function addInitial(){
-    const existing=store.records('case').find(c=>eligible(c)&&norm(c.title)===norm(DEMO.title));
-    if(existing){location.hash='#/casos/'+existing.id;return;}
-    M.editRecord('case',null,DEMO,id=>{location.hash='#/casos/'+id;});
-  }
-  M.caseStudy={eligible,linked,finished,stats,plan,estimate,channelURL,videoId,readDuration,readDate,merge,mark,section,agenda,nextVideos,addInitial,settingsCard,refreshAll,initial:DEMO};
+  M.caseStudy={eligible,linked,finished,stats,plan,estimate,channelURL,videoId,readDuration,readDate,merge,mark,section,agenda,nextVideos,settingsCard,refreshAll};
 })(window.M);
 
 </script>
@@ -5673,7 +5685,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
-  const ALL_KINDS = ['book', 'course', 'degree', 'certification', 'research', 'case', 'document'];
+  const ALL_KINDS = M.LIBRARY_KINDS;
   const allState = { q: '', tile: null, status: '', area: '' };
   const STATES = { curso: ['En curso', 'info'], pendiente: ['Pendiente', 'mute'], hecho: ['Terminado', 'pos'] };
   function stateOf(r) {
@@ -5844,7 +5856,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const draw = () => {
       const q = norm(s.q);
       const base = all.filter(r => (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
-        (!q || norm([r.title, byWho(r), r.holder, r.tags.join(' '), M.topicName(r)].join(' ')).includes(q)));
+        M.recordMatches(r,q));
       const rows = base.filter(r => !s.status || stateOf(r) === s.status)
         .sort((a, b) => order[stateOf(a)] - order[stateOf(b)] || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       const states = ['curso', 'pendiente', 'hecho'];
@@ -5881,11 +5893,10 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const cols = () => kind === 'course' || kind === 'book' ? filled(spec.columns(), all) : spec.columns();
     const draw = () => {
       const q = norm(s.q), test = s.tile == null ? null : tiles[s.tile][1];
-      const subjects = kind === 'degree' && q ? new Set(store.all('subjects').filter(x => norm([x.title,x.code,x.term].join(' ')).includes(q)).map(x => x.degree_id)) : null;
       const lent = kind === 'book' && s.lent;
       const rows = all.filter(r => (lent ? r.holding === 'prestado' || r.holding === 'me_prestaron' : !test || test(r)) &&
         (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
-        (!q || subjects?.has(r.id) || norm([r.title, M.authorNames(r), r.holder, r.tags.join(' '), M.topicName(r), r.institution, r.issuer, r.source, r.area, r.industry, E.caseSubject[r.subject]].join(' ')).includes(q)))
+        M.recordMatches(r,q))
         .sort((a, b) => (lent ? (a.holding === 'me_prestaron') - (b.holding === 'me_prestaron') : 0) || STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || rank(a) - rank(b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       let content;
       if (!all.length) content = emptyState(kind === 'degree' ? 'Sube el PDF de tu pensum o de tu récord de notas y las materias se ponen solas.' : 'Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
@@ -5897,8 +5908,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       }
       else if (kind === 'competency') content = competencyCards(rows);
       else content = shelf(rows, open, byState(rows), kind === 'book');
-      const initial=kind==='case'&&(s.tile==null||s.tile===0)&&!s.q&&!s.status&&!s.area&&!all.some(c=>M.caseStudy.eligible(c)&&norm(c.title)===norm(M.caseStudy.initial.title));
-      body.replaceChildren(...(initial?[h('div.yt-initial',h('div',h('b','Felipe Vergara'),h('small.muted','Marketing digital · YouTube · 3 h diarias')),btn('Registrar',()=>M.caseStudy.addInitial(),{icon:'plus'}))]:[]),content);
+      body.replaceChildren(content);
       document.body.classList.toggle('filtered', !!(s.status || s.area));
       bar.hidden = !!lent;
       bar.replaceChildren(statTiles(tiles.map(([label, fn]) => [label, fn ? all.filter(fn).length : all.length]), s.tile, i => { s.tile = i; draw(); }));
@@ -6069,6 +6079,14 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       legacy.map(x=>h('div.legacy-proof',h('b',x.other.title), x.other.issued_on ? h('small.muted',fdate(x.other.issued_on)) : null, h('div.proof-actions',M.fileLink(x.other.document_path || x.other.cover_path,'Descargar'),btn('Es una certificación independiente',()=>M.ui.confirmBox('Conservar certificación','La credencial volverá a Certificaciones sin modificar el curso.','Conservar',()=>M.ui.attempt(()=>store.apply([M.ops.del('links',x.link.id)]),'Certificación independiente')))))),
       !proof && !legacy.length ? h('p.muted','Adjunta el documento que confirma que terminaste este curso.') : null);
   }
+  function studySessions(rec) {
+    const count=store.all('sessions').filter(x=>x.node_id===rec.id).length;
+    const fold=h('details.block.session-fold',h('summary','Sesiones de estudio · '+count));
+    // Evita montar el historial completo de cada ficha hasta que se abre.
+    let mounted=false;
+    fold.addEventListener('toggle',()=>{if(fold.open&&!mounted){mounted=true;fold.append(M.sessionList(rec.id));}});
+    return fold;
+  }
   function drawer(id, close) {
     const rec = store.record(id);
     if (!rec) return null;
@@ -6089,7 +6107,8 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
         h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
           rec.kind === 'certification' ? btn('Borrar', () => dropCert(rec), { icon: 'trash' }) : iconBtn('trash', 'Eliminar', () => M.deleteRecord(rec, close)), phoneNow() ? null : iconBtn('x', 'Cerrar', close))),
       stateSwitch(rec),
-      h('div.drawer-body', spec.summary(rec), courseCert(rec), !proof?.cover_path && linkBox(rec)),
+      h('div.drawer-body', spec.summary(rec), courseCert(rec), !proof?.cover_path && linkBox(rec),
+        M.LIBRARY_KINDS.includes(rec.kind) && studySessions(rec)),
       // En el teléfono la ✕ va aparte de la cabecera: queda siempre a la vista al bajar
       phoneNow() ? iconBtn('x', 'Cerrar', close) : null);
   }
@@ -6160,7 +6179,7 @@ window.M = window.M || {};
       bar.replaceChildren(M.statTiles(tiles.map(([label, key]) => [label, all.filter(r => r.status === key).length]), picked < 0 ? null : picked, i => { state.status = i == null ? '' : tiles[i][1]; draw(); }));
       const q = norm(state.q);
       const list = all.filter(r => (!state.status || r.status === state.status) &&
-        (!q || norm([r.rec.title, r.rec.issuer, r.rec.tags.join(' '), M.topicName(r.rec), r.type].join(' ')).includes(q)))
+        M.recordMatches(r.rec,q))
         .sort((a, b) => M.stateRank(a.rec) - M.stateRank(b.rec)); // dentro de cada estado, primero lo que toca revisar antes
       body.replaceChildren(!all.length ? emptyState('Todavía no hay documentos.', btn('Registrar documento', create, { kind: 'primary', icon: 'plus' }))
         : !list.length ? emptyState('Sin coincidencias')
@@ -6239,7 +6258,14 @@ window.M = window.M || {};
         const total=c.duration_hours != null ? c.duration_hours*3600 : parts.reduce((n,l)=>n+metrics.lessonSeconds(l),0);
         return {...item(c,null,'—',true), text: [parts.length ? parts.filter(l=>l.done_on).length+' de '+parts.length+' completados' : '',total ? metrics.lessonTime(total) : ''].filter(Boolean).join(' · ') || null};
       }),
-      ...store.records('case').filter(c => c.study_status === 'aprendiendo').map(c => ({ ...item(c, null, '—', true), text: M.E.caseSubject[c.subject] + ' · ' + M.E.caseOutcome[c.outcome] })),
+      ...store.records('degree').filter(c=>c.status==='en_curso').map(c=>{
+        const p=M.degree.progressOf(c);
+        return {...item(c,p.ratio,'—',true),text:c.institution||null};
+      }),
+      ...store.records('case').filter(c => c.study_status === 'aprendiendo' && !(M.caseStudy.linked(c)&&M.caseStudy.finished(c))).map(c => {
+        const m=M.caseStudy.linked(c)?M.caseStudy.stats(c):null;
+        return {...item(c,null,'—',true),text:m?m.completed+' de '+m.total+' videos completados':M.E.caseSubject[c.subject]+' · '+M.E.caseOutcome[c.outcome]};
+      }),
       ...store.records('document').map(d => ({ d, state: M.docState(d, t) }))
         .filter(x => x.d.study_status === 'aprendiendo' || x.state === 'por_revisar' || x.state === 'desactualizado')
         .map(({ d, state }) => {
@@ -6247,7 +6273,7 @@ window.M = window.M || {};
           const it = item(d, d.progress == null ? null : d.progress / 100, '—', true);
           return { ...it, review: review && d.study_status !== 'aprendiendo', text: review ? (state === 'desactualizado' ? 'Desactualizado desde el ' : 'Revisar antes del ') + fdate(d.review_on) : 'Aprendiendo' };
         }),
-      ...store.records('certification').filter(c => c.status === 'en_proceso').map(c => item(c, null, 'Obtener', false))
+      ...store.records('certification').filter(c => c.status === 'en_proceso').map(c => item(c, null, 'Obtener', true))
     ];
     const urgency = i => i.review ? 0 : i.idle !== null && i.idle > STALE_DAYS ? 1 : 2;
     return all.sort((a, b) => urgency(a) - urgency(b));
@@ -6259,7 +6285,7 @@ window.M = window.M || {};
 
   const href = i => '#/' + KINDS[i.rec.kind].route + '/' + i.rec.id;
 
-  const byOf = rec => rec.kind === 'case' ? rec.lessons : rec.kind === 'book' ? M.authorNames(rec) : rec.kind === 'course' ? rec.institution : rec.kind === 'certification' || rec.kind === 'document' ? rec.issuer : null;
+  const byOf = rec => rec.kind === 'case' ? rec.industry : rec.kind === 'degree' ? rec.institution : rec.kind === 'book' ? M.authorNames(rec) : rec.kind === 'course' ? rec.institution : rec.kind === 'certification' || rec.kind === 'document' ? rec.issuer : null;
   const link = rec => '#//' + rec.id;
   const topic = rec => store.discipline(rec.topic_id)?.name || KINDS[rec.kind].one;
   const detail = i => i.text ? i.text : i.pending === '—' ? KINDS[i.rec.kind].one : i.rec.kind === 'certification' ? 'Por obtener' : 'Falta: ' + i.pending;
@@ -6288,7 +6314,7 @@ window.M = window.M || {};
       h('a', { href: link(rec), onclick: tap },
         h('small', icon(kind.icon, 13), topic(rec), flag && badge(flag.label, flag.tone)),
         h('b', rec.title),
-        (by || rec.kind === 'case' || topic(rec) !== kind.one) && h('span.nf-by', by || (rec.kind === 'case' ? rec.lessons : kind.one))),
+        (by || rec.kind === 'case' || topic(rec) !== kind.one) && h('span.nf-by', by || (rec.kind === 'case' ? rec.industry || kind.one : kind.one))),
       h('div.nf-info', line && h('span', line), note && (warn ? badge(note, 'warn') : h('span', note))),
       (ratio != null || button) && h('div.nf-foot',
         ratio == null ? h('span.grow') : [watch(ratio), h('em', Math.round(100 * Math.min(1, ratio)) + '%')],
@@ -6424,7 +6450,7 @@ window.M = window.M || {};
   }
 
   /** Lo pendiente que ya tiene la portada de su enlace. */
-  const pendingWithCover = () => ['course', 'certification'].flatMap(k => store.records(k)).filter(r => r.status === 'pendiente' && M.portada?.(r));
+  const pendingWithCover = () => M.LIBRARY_KINDS.flatMap(k=>store.records(k)).filter(r=>r.status==='pendiente'||r.study_status==='pendiente').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
 
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
@@ -6432,7 +6458,7 @@ window.M = window.M || {};
     const behind = goals.filter(g => g.state === 'atrasado').length;
     const late = db.activities.filter(a => a.status === 'pendiente' && M.dueOf(a) < t).length;
 
-    const active = items.filter(i => !i.review && i.rec.kind !== 'case');
+    const active = items.filter(i => !i.review);
     const recent = [...active].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
     const alerts = [
       behind ? h('a.bb-chip.alert', { href: '#/cronograma', onclick: () => M.openPlan('objetivos') }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
@@ -6463,13 +6489,13 @@ window.M = window.M || {};
   let view = 'horario', weekStart = null, picked = null;
   const DAYS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
   const weekday = s => (parse(s).getDay() + 6) % 7 + 1;
-  const nodeOptions = () => store.all('nodes').filter(n => !['author'].includes(n.kind) && !M.courseEvidenceOf(store.db,n.id)).map(n => [n.id, KINDS[n.kind].one + ' · ' + n.title]);
+  const nodeOptions = current => store.all('nodes').filter(n => n.id === current || (M.LIBRARY_KINDS.includes(n.kind) && !M.courseEvidenceOf(store.db,n.id))).map(n => [n.id, KINDS[n.kind].one + ' · ' + n.title]);
   const remove = (t, row, what) => iconBtn('trash', 'Eliminar', () => confirmBox('Eliminar ' + what, '«' + row.title + '» se eliminará.', 'Eliminar', () => attempt(() => store.apply([del(t, row.id)]), 'Eliminado')));
 
   function editActivity(a, preset = {}) {
     formModal(a ? 'Editar actividad' : 'Nueva actividad', [
       { k: 'title', label: 'Actividad', req: true, wide: true },
-      { k: 'node_id', label: 'Relacionada con', type: 'select', options: nodeOptions(), wide: true },
+      { k: 'node_id', label: 'Relacionada con', type: 'select', options: nodeOptions(a?.node_id || preset.node_id), wide: true },
       { k: 'due_on', label: 'Fecha', type: 'date', req: true, def: today() },
       { k: 'start_time', label: 'Hora', type: 'time' },
       { k: 'minutes', label: 'Duración (min)', type: 'number', min: 1, max: 1440 }
@@ -6503,7 +6529,7 @@ window.M = window.M || {};
   function editSlot(slot, preset) {
     formModal(slot ? 'Editar horario' : 'Nuevo horario semanal', [
       { k: 'title', label: 'Nombre', req: true, wide: true },
-      { k: 'node_id', label: 'Relacionado con', type: 'select', options: nodeOptions(), wide: true },
+      { k: 'node_id', label: 'Relacionado con', type: 'select', options: nodeOptions(slot?.node_id || preset?.node_id), wide: true },
       { k: 'weekday', label: 'Día', type: 'select', options: DAYS.map((d, i) => [String(i + 1), M.cap(d)]), req: true },
       { k: 'start_time', label: 'Hora', type: 'time', req: true },
       { k: 'minutes', label: 'Duración (min)', type: 'number', req: true, min: 1, max: 1440 }
@@ -6602,7 +6628,7 @@ window.M = window.M || {};
   let justMarked = null; // para animar solo lo que se acaba de marcar
   function toggleStudied(c, date, minutes) {
     const list = studiedOn(c.id, date), mine = list.filter(s => s.note === 'Horario');
-    if (list.length && !mine.length) { M.ui.toast('Ese día tiene una sesión registrada a mano: bórrala desde la ficha del curso'); return M.render(); }
+    if (list.length && !mine.length) { M.ui.toast('Ese día tiene una sesión registrada a mano: puedes quitarla en Sesiones de estudio, dentro de su ficha'); return M.render(); }
     const ops = mine.length ? mine.map(s => del('sessions', s.id)) : [add('sessions', { node_id: c.id, on_date: date, minutes, note: 'Horario' })];
     if (!mine.length && c.kind==='course' && c.status === 'pendiente') ops.push(upd('courses', { id: c.id, status: 'en_curso', started_on: c.started_on || date }));
     if (!mine.length && c.kind==='case' && c.study_status==='pendiente') ops.push(upd('cases',{id:c.id,study_status:'aprendiendo'}));
@@ -6938,7 +6964,7 @@ window.M = window.M || {};
 
   /* ── Ruta: etapas con cualquier contenido de la biblioteca ── */
   const STEP = 'paso_de_ruta';
-  const IN_ROUTE = ['book', 'course', 'certification', 'research', 'document', 'case'];
+  const IN_ROUTE = M.LIBRARY_KINDS;
   const isDone = x => x.status === 'terminado' || x.status === 'completado' || x.status === 'obtenida' || x.study_status === 'aprendido';
   const stages = () => store.records('route').sort((a, b) => (a.starts_on || '9999').localeCompare(b.starts_on || '9999') || a.title.localeCompare(b.title, 'es', { numeric: true }));
   const pathOf = stage => stage.disambiguator || 'Mi programa';
@@ -6956,7 +6982,7 @@ window.M = window.M || {};
   }
   const removePath = name => confirmBox('Eliminar programa', '«' + name + '» y sus etapas se eliminarán. Su contenido sigue en la biblioteca.', 'Eliminar', () => attempt(() => store.apply(stages().filter(x => pathOf(x) === name).map(x => del('nodes', x.id))), 'Programa eliminado'));
   const stepsOf = id => store.db.links.filter(l => l.relation === STEP && l.source_id === id).sort((a, b) => (a.position || 0) - (b.position || 0))
-    .map(link => ({ link, rec: store.record(link.target_id) })).filter(x => x.rec && IN_ROUTE.includes(x.rec.kind));
+    .map(link => ({ link, rec: store.record(M.courseEvidenceOf(store.db,link.target_id)||link.target_id) })).filter(x => x.rec && IN_ROUTE.includes(x.rec.kind));
 
   /** El primer «Etapa N» que no esté usado en el programa. */
   function nextStage() {
@@ -6983,11 +7009,11 @@ window.M = window.M || {};
 
   function addStep(stage) {
     const used = new Set(stepsOf(stage.id).map(x => x.rec.id));
-    const existing = store.all('nodes').filter(n => IN_ROUTE.includes(n.kind) && !used.has(n.id))
+    const existing = store.all('nodes').filter(n => IN_ROUTE.includes(n.kind) && !used.has(n.id) && !M.courseEvidenceOf(store.db,n.id))
       .sort((a, b) => IN_ROUTE.indexOf(a.kind) - IN_ROUTE.indexOf(b.kind) || a.title.localeCompare(b.title, 'es'))
       .map(n => [n.id, KINDS[n.kind].one + ' · ' + n.title]);
     formModal('Añadir a ' + stage.title, [{ k: 'target', label: 'Contenido', type: 'select', req: true, wide: true,
-      options: [...['book', 'document', 'research', 'course', 'certification', 'case'].map(k => ['new:' + k, '＋ Crear ' + KINDS[k].one.toLowerCase()]), ...existing] }], {}, v => {
+      options: [...IN_ROUTE.map(k => ['new:' + k, '＋ Crear ' + KINDS[k].one.toLowerCase()]), ...existing] }], {}, v => {
       if (!v.target.startsWith('new:')) return link(stage, v.target);
       setTimeout(() => M.editRecord(v.target.slice(4), null, {}, id => attempt(() => link(stage, id))), 0);
     });
@@ -7072,33 +7098,47 @@ window.M = window.M || {};
   const { add, upd, del } = M.ops;
 
   // Las rutas ya no forman parte de mentis; las guardadas se conservan, pero no se muestran.
-  const shown = () => store.all('nodes').filter(n => !['route', 'insight', 'competency'].includes(n.kind) && !M.courseEvidenceOf(store.db,n.id));
+  const shown = () => store.all('nodes').filter(n => M.LIBRARY_KINDS.includes(n.kind) && !M.courseEvidenceOf(store.db,n.id));
   const open = id => {
     const n = store.get('nodes', id);
-    if (['book', 'course', 'degree', 'certification', 'research', 'case', 'document'].includes(n.kind)) M.openEdit(KINDS[n.kind].route, n);
+    if (M.LIBRARY_KINDS.includes(n.kind)) M.openEdit(KINDS[n.kind].route, n);
     else location.hash = '#/' + KINDS[n.kind].route + '/' + id;
   };
 
   /** Texto buscable de un nodo: ficha, detalle, autores, citas y lecciones. */
+  let searchCache=null;
   function haystack() {
+    if(searchCache?.db===store.db) return searchCache;
     const extra = new Map();
     const push = (id, ...t) => extra.set(id, (extra.get(id) || '') + ' ' + t.filter(Boolean).join(' '));
     for (const x of store.all('quotes')) push(x.node_id, x.body, x.comment);
     for (const x of store.all('lessons')) push(x.course_id, x.title, x.module);
+    for (const x of store.all('subjects')) push(x.degree_id, x.title, x.code, x.term);
+    for (const x of store.all('case_videos')) if(x.available!==false) push(x.case_id,x.title);
+    for (const x of store.all('case_teachings')) push(x.case_id,x.text,x.application,x.kind);
+    for (const x of store.all('doc_updates')) push(x.document_id,x.learned);
     for (const x of store.all('practices')) push(x.node_id, x.description, x.outcome);
     for (const l of store.all('links')) if (l.relation === 'autor') push(l.target_id, store.get('nodes', l.source_id)?.title);
     const skip = new Set(['id', 'created_at', 'updated_at', 'cover_path', 'document_path', 'icon_path', 'completion_path', 'completion_preview_path', 'topic_id', 'kind', 'title']);
-    return shown().map(n => {
+    const entries = shown().map(n => {
       const r = store.record(n.id);
       const body = Object.entries(r).filter(([k, v]) => !skip.has(k) && typeof v === 'string').map(([, v]) => v).join(' ');
       const path = store.topicPath(n.topic_id).map(t => t.name).join(' ');
-      return { node: r, title: norm(r.title), text: norm([r.title, r.tags.join(' '), path, body, extra.get(n.id)].join(' ')) };
+      const labels=[M.E.caseSubject[r.subject],M.E.caseOutcome[r.outcome],M.E.docType[r.doc_type],M.E.degreeLevel[r.level],M.KINDS[r.kind].one];
+      return { node:r, title:norm(r.title), text:norm([r.title,(r.tags||[]).join(' '),path,body,labels.join(' '),extra.get(n.id)].join(' ')) };
     });
+    return searchCache={db:store.db,entries,byId:new Map(entries.map(x=>[x.node.id,x]))};
   }
-  function search(query, limit = 40) {
+  function recordMatches(rec,query) {
+    const words=norm(query).split(' ').filter(Boolean);
+    if(!words.length) return true;
+    const hit=haystack().byId.get(rec.id);
+    return words.every(w=>(hit?.text||norm(rec.title)).includes(w));
+  }
+  function search(query, limit = 40, only = null) {
     const words = norm(query).split(' ').filter(Boolean);
     if (!words.length) return [];
-    return haystack().filter(x => words.every(w => x.text.includes(w)))
+    return haystack().entries.filter(x => (!only||x.node.kind===only)&&words.every(w => x.text.includes(w)))
       .sort((a, b) => words.filter(w => b.title.includes(w)).length - words.filter(w => a.title.includes(w)).length || a.node.title.localeCompare(b.node.title, 'es'))
       .slice(0, limit).map(x => x.node);
   }
@@ -7122,7 +7162,7 @@ window.M = window.M || {};
   function finder(only) {
     if (document.querySelector('dialog.finder')) return;
     const all = store.all('nodes').filter(n => !HIDDEN.includes(n.kind) && !M.courseEvidenceOf(store.db,n.id));
-    let kind = all.some(n => n.kind === only) ? only : null;
+    let kind = M.LIBRARY_KINDS.includes(only) ? only : null;
     const list = h('div.finder-list'), chips = h('div.finder-chips');
     const input = h('input', { type: 'search', placeholder: 'Escribe lo que buscas…', 'aria-label': 'Buscar', enterkeyhint: 'search', autocomplete: 'off', oninput: () => draw() });
     const dlg = h('dialog.finder', { 'aria-label': 'Buscar' },
@@ -7136,12 +7176,12 @@ window.M = window.M || {};
     const recent = () => {
       const ids = [...store.all('sessions')].sort((a, b) => b.on_date.localeCompare(a.on_date)).map(x => x.node_id);
       const newest = [...all].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).map(n => n.id);
-      return [...new Set([...ids, ...newest])].map(id => id && store.get('nodes', id)).filter(n => n && !HIDDEN.includes(n.kind) && (!kind || n.kind === kind)).slice(0, 8);
+      return [...new Set([...ids, ...newest])].map(id => id && store.get('nodes', id)).filter(n => n && !HIDDEN.includes(n.kind) && !M.courseEvidenceOf(store.db,n.id) && (!kind || n.kind === kind)).slice(0, 8);
     };
     function draw() {
       const q = input.value.trim(), words = norm(q).split(' ').filter(Boolean);
-      const found = q ? search(q, 200).filter(n => !HIDDEN.includes(n.kind)) : [];
-      const kinds = [...new Set(all.map(n => n.kind))];
+      const found = q ? search(q, Infinity) : [];
+      const kinds = M.LIBRARY_KINDS.filter(k => k===kind||all.some(n=>n.kind===k));
       chips.replaceChildren(...[null, ...kinds].map(k => {
         const n = q ? found.filter(x => !k || x.kind === k).length : 0;
         return h('button' + (k === kind ? '.on' : ''), { type: 'button', onclick: () => { kind = k; draw(); input.focus(); } }, k ? KINDS[k].many : 'Todo', q ? h('small', n) : null);
@@ -7161,10 +7201,10 @@ window.M = window.M || {};
   function palette(only) {
     if (matchMedia('(max-width:700px)').matches) return finder(only);
     if (document.querySelector('dialog.palette')) return;
-    const fits = n => (!only || n.kind === only) && !M.courseEvidenceOf(store.db,n.id);
+    const fits = n => M.LIBRARY_KINDS.includes(n.kind) && (!only || n.kind === only) && !M.courseEvidenceOf(store.db,n.id);
     let results = [], at = 0;
     const list = h('ul.rows', { role: 'listbox' });
-    const input = h('input', { type: 'search', placeholder: only === 'course' ? 'Buscar un curso…' : matchMedia('(max-width:700px)').matches ? 'Buscar…' : 'Buscar libros, cursos, autores, citas…', 'aria-label': 'Búsqueda global' });
+    const input = h('input', { type: 'search', placeholder: only === 'course' ? 'Buscar un curso…' : matchMedia('(max-width:700px)').matches ? 'Buscar…' : 'Buscar en la biblioteca…', 'aria-label': 'Búsqueda global' });
     const dlg = h('dialog.modal.palette', h('div.palette-input', icon('search'), input, h('button.btn.palette-close', { type: 'button', onclick: () => close() }, 'Cerrar')), list);
     const close = () => { dlg.close(); dlg.remove(); };
     const go = n => { close(); open(n.id); };
@@ -7186,7 +7226,7 @@ window.M = window.M || {};
         ...(!results.length ? [h('li.none', input.value ? 'Sin resultados' : 'Escribe para buscar en todo tu conocimiento')] : []));
       list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
     };
-    input.addEventListener('input', () => { results = input.value.trim() ? search(input.value).filter(n => !HIDDEN.includes(n.kind) && fits(n)) : recent(); at = 0; draw(); });
+    input.addEventListener('input', () => { results = input.value.trim() ? search(input.value,40,only).filter(n => !HIDDEN.includes(n.kind) && fits(n)) : recent(); at = 0; draw(); });
     input.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(0, Math.min(results.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))); draw(); }
       if (e.key === 'Enter' && results[at]) go(results[at]);
@@ -7201,6 +7241,7 @@ window.M = window.M || {};
   }
 
   M.search = search;
+  M.recordMatches = recordMatches;
   M.palette = palette;
 })(window.M);
 </script>
