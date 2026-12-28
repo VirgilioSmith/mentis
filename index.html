@@ -1781,9 +1781,20 @@ input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55
   :root:root .page.nf .billboard .bb-stage .bb-cover{margin-top:20px;height:clamp(86px,calc(100svh - 490px),135px)}
 }
 #native-top{display:none}
+@property --hero-top{syntax:"<color>";inherits:true;initial-value:#3f2d20}
+@property --drawer-fill{syntax:"<color>";inherits:true;initial-value:#7a5a3a}
+@media (max-width:700px), (max-height:500px) and (pointer:coarse){
+  :root:root .page.nf .billboard .bb-stage{transition:--hero-top .26s ease-out}
+  :root:root .drawer{transition:--drawer-fill .26s ease-out}
+  :root:root .page.nf .billboard .bb-stage.washed::after{background:linear-gradient(180deg,var(--hero-top) 0,var(--hero-top) max(13%,env(safe-area-inset-top,0px)),transparent 43%,rgb(14 12 10 / .88) 100%)}
+  :root:root .page.nf .billboard .bb-stage.web>.web-shade{background:linear-gradient(180deg,var(--hero-top) 0,var(--hero-top) max(12%,env(safe-area-inset-top,0px)),transparent 42%,rgb(14 12 10 / .8) 100%)}
+}
+@media (prefers-reduced-motion:reduce){
+  :root:root .page.nf .billboard .bb-stage,:root:root .drawer{transition:none!important}
+}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   /* Fuera de Inicio, vuelve la zona segura al color normal del módulo. */
-  #gate::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--surface);z-index:2;pointer-events:none}
+  #gate::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--native-color,var(--bg));z-index:2;pointer-events:none}
 }
 @media (min-width:701px) and (min-height:501px){
   :root:root .page.nf .billboard{flex-basis:clamp(248px,41dvh,410px)}
@@ -1862,15 +1873,20 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
   :root:root .drawer:not(.kind-book)>header:not(.webbed)>.drawer-id{flex:1;justify-content:center}
   :root:root .drawer>header>img.drawer-web{object-fit:contain;max-height:clamp(160px,37svh,320px)}
   :root:root .drawer>.drawer-body{padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
-  /* WebKit muestrea la superficie real: canvas, body y zona segura comparten un color opaco.
-     El área de toque y la posición del menú no se modifican. */
+  /* Una zona superior estable: se pinta desde el borde físico y termina en un
+     degradado suave, sin sumar espacio al contenido ni alterar el scroll. */
+  :root{--native-safe:env(safe-area-inset-top,0px)}
   :root[data-native-chrome],:root[data-native-chrome] body{background-color:var(--native-color,var(--bg));background-image:none}
   :root[data-native-chrome] body::before{display:none}
-  :root[data-native-chrome] #native-top{display:block;position:fixed;inset:0 0 auto;height:max(1px,env(safe-area-inset-top,0px));background:var(--native-color,var(--bg));z-index:19;pointer-events:none;opacity:1;backdrop-filter:none;-webkit-backdrop-filter:none}
-  :root[data-native-chrome][data-home-top] #native-top{height:max(24px,env(safe-area-inset-top,0px))}
+  :root[data-native-chrome] #native-top{
+    display:block;position:fixed;inset:0 0 auto;height:calc(var(--native-safe) + 16px);
+    background:linear-gradient(180deg,var(--native-color,var(--bg)) 0,var(--native-edge,var(--native-color,var(--bg))) var(--native-safe),transparent 100%);
+    z-index:19;pointer-events:none;opacity:1;backdrop-filter:none;-webkit-backdrop-filter:none;
+    contain:layout style;transform:translateZ(0)}
   :root[data-native-chrome][data-drawer-chrome] #native-top{z-index:32}
-  /* El encabezado de la ficha se pinta desde y=0, incluido el espacio detrás del reloj. */
-  :root:root .drawer>header{background-color:var(--top)}
+  /* Mismo color en la cabecera y detrás del reloj, para todas las fichas. */
+  :root:root .drawer{--drawer-fill:var(--top);background:var(--drawer-fill)}
+  :root:root .drawer>header{background:linear-gradient(180deg,var(--drawer-fill) 0,var(--drawer-fill) max(18%,var(--native-safe)),color-mix(in srgb,var(--drawer-fill) 62%,#0d0b09) 100%)}
   :root:root .drawer>header:not(:has(.web-glow))>.drawer-id{min-width:0}
   :root[data-native-chrome] #main:not(:has(>.page.nf)){background-color:var(--bg);min-height:100%}
   :root:root dialog.radar-modal{position:fixed;inset:0;margin:0;border-radius:0;border:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;overflow:hidden;box-shadow:none}
@@ -6386,7 +6402,8 @@ window.M = window.M || {};
       timer = setInterval(() => {
         if (!box.isConnected) return clearInterval(timer);
         if (Date.now() - touched < 7000) return;
-        if (box.matches(':hover') || box.contains(document.activeElement) || document.querySelector('dialog')) return;
+        if (box.matches(':hover') || box.contains(document.activeElement) || document.querySelector('dialog,#gate,#drawer .drawer')) return;
+        if(matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches&&stage.getBoundingClientRect().top < -12)return;
         slide = (slide + 1) % featured.length;
         paint();
       }, 7000);
@@ -7254,53 +7271,125 @@ window.M = window.M || {};
 
   const route = () => { const [, path = '', id = null] = location.hash.split('/'); const parent = id && M.courseEvidenceOf(store.db,id); return parent ? {path:'cursos',id:parent} : { path: ROUTES[path] ? path : '', id }; };
 
-  // Una sola superficie superior para la PWA, Safari y el resto de móviles.
+  // La zona segura tiene un color continuo, derivado de la superficie que pasa por ella.
   const mobileChrome = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)');
   const standaloneChrome = matchMedia('(display-mode:standalone)');
-  const paintBar = M.paintBar = () => {
-    const root = document.documentElement, dark = root.dataset.theme === 'dark', mobile=mobileChrome.matches;
-    const gate = document.getElementById('gate');
-    const fullscreen = mobile && !gate ? document.querySelector('dialog.radar-modal[open],dialog.finder[open],dialog.viewer[open]') : null;
-    const sheet = mobile && !gate && !fullscreen ? document.querySelector('#drawer .drawer') : null;
-    const stage = mobile && !gate && !fullscreen && !sheet ? document.querySelector('#main>.page.nf .bb-stage') : null;
-    const rootStyle=getComputedStyle(root);
-    const normal=rootStyle.getPropertyValue(gate?'--surface':'--bg').trim() || (dark?'#000000':'#F5F5F5');
-    const strip=document.getElementById('native-top');
-    const safeTop = strip ? strip.offsetHeight : 0;
-    const bounds=stage?.getBoundingClientRect();
-    const heroColor=bounds && bounds.bottom>Math.max(safeTop,24) ? getComputedStyle(stage).getPropertyValue('--hero-top').trim() : '';
-    const sheetStyle=sheet && getComputedStyle(sheet);
-    const sheetHead=sheet?.querySelector(':scope > header');
-    const sheetColor=sheetStyle && (sheetHead && sheetHead.getBoundingClientRect().bottom<=Math.max(safeTop,24)
-      ? rootStyle.getPropertyValue('--surface').trim() : sheetStyle.getPropertyValue('--top').trim());
-    const overlayColor=fullscreen && getComputedStyle(fullscreen).backgroundColor;
-    const color=overlayColor && overlayColor!=='rgba(0, 0, 0, 0)' ? overlayColor : sheetColor || heroColor || normal;
-    // El fondo real es necesario incluso si iOS ignora la etiqueta theme-color.
-    root.toggleAttribute('data-native-chrome',mobile);
-    root.toggleAttribute('data-home-chrome',!!heroColor);
-    root.toggleAttribute('data-home-top',!!heroColor && bounds.top>=-2);
-    root.toggleAttribute('data-drawer-chrome',!!sheetColor);
-    root.toggleAttribute('data-radar-chrome',!!fullscreen && fullscreen.matches('dialog.radar-modal'));
-    if(mobile)root.style.setProperty('--native-color',color);
-    else root.style.removeProperty('--native-color');
+  const calmChrome = matchMedia('(prefers-reduced-motion:reduce)');
+  const clampChrome = n=>Math.max(0,Math.min(1,n));
+  const easeChrome = n=>{n=clampChrome(n);return n*n*(3-2*n);};
+  function chromeRGB(value,fallback=[0,0,0]){
+    const s=String(value||'').trim();
+    let m=/^#([0-9a-f]{6})$/i.exec(s);
+    if(m)return [0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16));
+    m=/^#([0-9a-f]{3})$/i.exec(s);if(m)return [...m[1]].map(c=>parseInt(c+c,16));
+    m=/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/i.exec(s);
+    if(m&&!(m[4]!=null&&+m[4]===0))return m.slice(1,4).map(v=>Math.max(0,Math.min(255,+v)));
+    // WebKit/Chromium pueden serializar una transición de color como oklab() o color(srgb ...).
+    m=/^color\(srgb\s+([\d.e+-]+)\s+([\d.e+-]+)\s+([\d.e+-]+)(?:\s*\/[^)]+)?\)$/i.exec(s);
+    if(m)return m.slice(1,4).map(v=>Math.max(0,Math.min(255,+v*255)));
+    m=/^oklab\(\s*([\d.e+-]+)(%?)\s+([\d.e+-]+)\s+([\d.e+-]+)(?:\s*\/[^)]+)?\)$/i.exec(s);
+    if(m){
+      const L=+m[1]/(m[2]?100:1),a=+m[3],b=+m[4],l=(L+.3963377774*a+.2158037573*b)**3,mm=(L-.1055613458*a-.0638541728*b)**3,ss=(L-.0894841775*a-1.291485548*b)**3;
+      return [4.0767416621*l-3.3077115913*mm+.2309699292*ss,-1.2684380046*l+2.6097574011*mm-.3413193965*ss,-.0041960863*l-.7034186147*mm+1.707614701*ss].map(v=>Math.max(0,Math.min(255,255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055))));
+    }
+    return fallback.slice();
+  }
+  const mixChrome=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*clampChrome(t));
+  const hexChrome=a=>'#'+a.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
+  const deltaChrome=(a,b)=>Math.max(...a.map((v,i)=>Math.abs(v-b[i])));
+  // Cálculo a partir de la geometría, no de la dirección del scroll ni de una altura que cambia.
+  function sampleChrome(rect,tint,base,tail,safe,edge=0,seam=rect.bottom){
+    const height=Math.max(1,rect.bottom-rect.top);
+    const progress=easeChrome((edge-rect.top-height*.18)/(height*.82));
+    const fill=mixChrome(tint,tail,progress);
+    const band=Math.max(78,safe+68);
+    return mixChrome(fill,base,easeChrome((band-(seam-edge))/band));
+  }
+  let chromeFrame=0, colorFrame=0, trackingUntil=0, displayColors=null, goalColors=null, lastTick=0, lastMeta=0, writtenTop='',writtenEdge='';
+  function writeChrome(now,exact=false){
+    if(!displayColors)return;
+    const root=document.documentElement,top=hexChrome(displayColors[0]),edge=hexChrome(displayColors[1]);
+    if(top!==writtenTop){root.style.setProperty('--native-color',top);writtenTop=top;}
+    if(edge!==writtenEdge){root.style.setProperty('--native-edge',edge);writtenEdge=edge;}
     const meta=document.querySelector('meta[name=theme-color]');
-    if(meta && meta.content!==color)meta.content=color;
+    // El lienzo se pinta cada frame; el color nativo se limita para evitar relayouts de Safari.
+    if(meta&&meta.content!==top&&(exact||now-lastMeta>=85)){meta.content=top;lastMeta=now;}
+  }
+  function animateChrome(now){
+    colorFrame=0;if(!goalColors||!mobileChrome.matches)return;
+    const dt=lastTick?Math.min(64,Math.max(1,now-lastTick)):16;lastTick=now;
+    const gap=Math.max(deltaChrome(displayColors[0],goalColors[0]),deltaChrome(displayColors[1],goalColors[1]));
+    const done=gap<1.1||calmChrome.matches;
+    displayColors=done?goalColors.map(c=>c.slice()):displayColors.map((c,i)=>mixChrome(c,goalColors[i],1-Math.exp(-dt/46)));
+    writeChrome(now,done);
+    if(!done)colorFrame=requestAnimationFrame(animateChrome);else lastTick=0;
+  }
+  function setChromeGoal(top,edge,immediate=false){
+    const next=[top,edge],now=performance.now();
+    if(immediate||!displayColors||calmChrome.matches){
+      if(colorFrame)cancelAnimationFrame(colorFrame);colorFrame=0;lastTick=0;
+      goalColors=next;displayColors=next.map(c=>c.slice());writeChrome(now,true);return;
+    }
+    if(goalColors&&deltaChrome(goalColors[0],top)<.4&&deltaChrome(goalColors[1],edge)<.4)return;
+    goalColors=next;
+    if(!colorFrame)colorFrame=requestAnimationFrame(animateChrome);
+  }
+  const paintBar = M.paintBar = (immediate=false) => {
+    const root=document.documentElement,mobile=mobileChrome.matches,dark=root.dataset.theme==='dark';
+    const gate=document.getElementById('gate'), style=getComputedStyle(root);
+    const bg=chromeRGB(style.getPropertyValue('--bg'),dark?[0,0,0]:[245,245,245]);
+    const surface=dark?bg:chromeRGB(style.getPropertyValue('--surface'),bg);
+    const fullscreen=mobile&&!gate?document.querySelector('dialog.radar-modal[open],dialog.finder[open],dialog.viewer[open]'):null;
+    const sheet=mobile&&!gate&&!fullscreen?document.querySelector('#drawer .drawer'):null;
+    const stage=mobile&&!gate&&!fullscreen&&!sheet?document.querySelector('#main>.page.nf .bb-stage'):null;
+    const safe=Math.max(0,parseFloat(style.getPropertyValue('--native-safe'))||0);
+    const head=sheet?.querySelector(':scope > header'), element=head||stage, rect=element?.getBoundingClientRect();
+    const under=sheet?surface:bg;
+    let top=gate?surface:under,edge=top,active=false;
+    if(fullscreen){
+      top=chromeRGB(getComputedStyle(fullscreen).backgroundColor,bg);edge=top;
+    }else if(rect){
+      const tint=chromeRGB(sheet?(getComputedStyle(sheet).getPropertyValue('--drawer-fill')||getComputedStyle(sheet).getPropertyValue('--top')):getComputedStyle(stage).getPropertyValue('--hero-top'),[63,45,32]);
+      const tail=sheet?mixChrome([13,11,9],tint,.62):[28,24,19];
+      // La hoja de datos se solapa sobre la cabecera: usar su borde real al fundir el color.
+      const seam=sheet&&head.nextElementSibling?Math.min(rect.bottom,head.nextElementSibling.getBoundingClientRect().top+12):rect.bottom;
+      top=sampleChrome(rect,tint,under,tail,safe,0,seam);
+      edge=sampleChrome(rect,tint,under,tail,safe,safe,seam);
+      active=seam>0;
+    }
+    root.toggleAttribute('data-native-chrome',mobile);
+    root.toggleAttribute('data-home-chrome',!!stage&&active);
+    root.toggleAttribute('data-home-top',!!stage&&rect?.top>=-2);
+    // Mantener la capa por encima de toda la ficha, incluso después de pasar su cabecera.
+    root.toggleAttribute('data-drawer-chrome',!!sheet);
+    root.toggleAttribute('data-radar-chrome',!!fullscreen&&fullscreen.matches('dialog.radar-modal'));
+    if(mobile)setChromeGoal(top,edge,immediate===true);
+    else{
+      if(colorFrame)cancelAnimationFrame(colorFrame);colorFrame=0;displayColors=goalColors=null;lastTick=0;writtenTop=writtenEdge='';
+      root.style.removeProperty('--native-color');root.style.removeProperty('--native-edge');
+      const meta=document.querySelector('meta[name=theme-color]');if(meta)meta.content=hexChrome(bg);
+    }
   };
-  let chromeFrame=0;
   const queueChrome=()=>{
     if(chromeFrame)return;
-    chromeFrame=requestAnimationFrame(()=>{chromeFrame=0;paintBar();});
+    chromeFrame=requestAnimationFrame(now=>{chromeFrame=0;paintBar();if(now<trackingUntil)queueChrome();});
   };
-  mobileChrome.addEventListener('change',paintBar);
-  standaloneChrome.addEventListener('change',paintBar);
-  // Capturar también el scroll interno de las fichas y del área de navegación.
+  // Las portadas, cambios de recomendación y animaciones de entrada cambian la geometría.
+  const trackChrome=()=>{if(!mobileChrome.matches){paintBar();return;}trackingUntil=performance.now()+360;queueChrome();};
+  mobileChrome.addEventListener('change',()=>{paintBar(true);trackChrome();});
+  standaloneChrome.addEventListener('change',()=>{paintBar(true);trackChrome();});
+  calmChrome.addEventListener('change',()=>paintBar(true));
   addEventListener('scroll',()=>{if(mobileChrome.matches)queueChrome();},{passive:true,capture:true});
-  addEventListener('resize',queueChrome,{passive:true});
-  addEventListener('pageshow',()=>{paintBar();queueChrome();});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){paintBar();queueChrome();}});
-  window.visualViewport?.addEventListener('resize',queueChrome,{passive:true});
+  addEventListener('resize',trackChrome,{passive:true});
+  addEventListener('pageshow',()=>{paintBar(true);trackChrome();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){paintBar(true);trackChrome();}});
+  window.visualViewport?.addEventListener('resize',trackChrome,{passive:true});
+  window.visualViewport?.addEventListener('scroll',queueChrome,{passive:true});
+  document.addEventListener('transitionrun',e=>{if(e.propertyName==='--hero-top'||e.propertyName==='--drawer-fill')trackChrome();},true);
+  document.addEventListener('transitionend',e=>{if(e.propertyName==='--hero-top'||e.propertyName==='--drawer-fill')queueChrome();},true);
+  document.addEventListener('animationend',e=>{if(e.target.matches?.('.drawer,.page,.bb-stage'))queueChrome();},true);
   new MutationObserver(records=>{
-    if(records.some(r=>r.type==='attributes' ? r.target.matches?.('dialog') : [...r.addedNodes,...r.removedNodes].some(n=>n.id==='gate'||n.matches?.('dialog,.viewer'))))queueChrome();
+    if(records.some(r=>r.type==='attributes'?r.target.matches?.('dialog'):[...r.addedNodes,...r.removedNodes].some(n=>n.id==='gate'||n.matches?.('dialog,.viewer,.drawer,.page,.bb-stage'))))trackChrome();
   }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
   function setTheme(theme) {
     applyTheme(theme);
@@ -7453,14 +7542,14 @@ window.M = window.M || {};
     if (opening) M.motion.fly(id, el);
     if (el) { const web = M.portada?.(store.record(id)); if (web) M.lightDrawer(el, web); }
     paintBar();
-    queueChrome();
+    trackChrome();
   }
 
   function render() {
     const { path, id } = route();
     const main = document.getElementById('main');
     const scrolls = path === lastPath ? [...main.querySelectorAll('.page-body,.table-wrap,.page')].map(e => e.scrollTop) : [];
-    const moved = path !== lastPath;
+    const moved = path !== lastPath, sameWindowY = !moved && mobileChrome.matches ? scrollY : null;
     if (moved && lastPath !== null) places[lastPath] = [scrollY, main.querySelector('.page')?.scrollTop || 0];
     const spec = ROUTES[path];
     const view = KINDS[spec.view] ? M.views.listPage(spec.view) : M.views[spec.view]();
@@ -7469,6 +7558,7 @@ window.M = window.M || {};
     main.replaceChildren(store.db.demo ? h('span.demo-flag', 'Datos de prueba') : '', view);
     [...main.querySelectorAll('.page-body,.table-wrap,.page')].forEach((e, i) => { if (scrolls[i]) e.scrollTop = scrolls[i]; });
     if (moved) { const [y, inner] = closing && places[path] || [0, 0]; scrollTo(0, y); view.scrollTop = inner; }
+    else if(sameWindowY!=null&&Math.abs(scrollY-sameWindowY)>1)scrollTo(0,sameWindowY);
     if (moved) resetDock();
     lastPath = path;
     document.title = (path ? spec.label + ' · ' : '') + 'mentis';
