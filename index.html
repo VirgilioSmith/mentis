@@ -2043,13 +2043,22 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .session-fold>summary{cursor:pointer;font-weight:600;list-style:revert;padding:2px 0}
 .session-fold[open]>summary{margin-bottom:12px}
 .session-fold>.block{margin:0;padding:0;border:0;background:transparent}
-/* Desktop home: the viewport owns the vertical scroll track; the content keeps its approved width. */
+/* Inicio en PC: desplazamiento nativo sin barra visible, manteniendo el ancho del contenido. */
 @media (min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine) {
-  #main:has(>.page.nf){left:0;right:0}
+  #main:has(>.page.nf){left:0;right:0;scrollbar-width:none!important}
   #main>.page.nf{
     padding-inline:max(14px,calc((100vw - 1560px)/2));
     overflow-x:hidden;
     overflow-y:auto;
+    scrollbar-width:none!important;
+    scrollbar-color:transparent transparent!important;
+    -ms-overflow-style:none;
+  }
+  #main:has(>.page.nf)::-webkit-scrollbar,
+  #main>.page.nf::-webkit-scrollbar{
+    display:none!important;
+    width:0!important;
+    height:0!important;
   }
 }
 </style>
