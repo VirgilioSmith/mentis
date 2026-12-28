@@ -3922,10 +3922,10 @@ window.M = window.M || {};
         const qualifying=d.subject==='persona'&&d.outcome==='exito';
         if(!qualifying&&rec?.id&&store.all('case_videos').some(v=>v.case_id===rec.id))throw new M.StoreError('Conserva la clasificación Persona de éxito mientras tenga un itinerario de YouTube','subject');
         if(!qualifying){delete d.youtube_url;return;}
-        if(!d.youtube_url&&rec?.youtube_channel_id)throw new M.StoreError('El canal importado conserva su enlace y su historial','youtube_url');
+        if(!d.youtube_url&&(rec?.youtube_channel_id||rec?.youtube_synced_on))throw new M.StoreError('El canal importado conserva su enlace y su historial','youtube_url');
         if(d.youtube_url){
           d.youtube_url=M.caseStudy.channelURL(d.youtube_url).url;
-          if(rec?.youtube_channel_id&&rec.youtube_url&&d.youtube_url!==rec.youtube_url)throw new M.StoreError('El canal ya está vinculado. Para otro canal registra una nueva persona','youtube_url');
+          if((rec?.youtube_channel_id||rec?.youtube_synced_on)&&rec.youtube_url&&d.youtube_url.toLowerCase()!==rec.youtube_url.toLowerCase())throw new M.StoreError('El canal ya está vinculado. Para otro canal registra una nueva persona','youtube_url');
           if(!rec?.id||rec.plan_minutes==null)d.plan_minutes=rec?.plan_minutes||180;
         }
       },
@@ -4644,74 +4644,63 @@ window.M = window.M || {};
     if(p[0]==='user'&&/^[\w.-]+$/.test(p[1]||''))return {url:'https://www.youtube.com/user/'+p[1],query:{forUsername:p[1]}};
     throw new M.StoreError('Usa el enlace del canal con @nombre o /channel/UC… (no el de un video)','youtube_url');
   }
-  // La clave se conserva únicamente en memoria durante la sesión de Mentis; nunca en la cuenta ni en GitHub.
-  let apiKey='';
-  const keyForUser=()=>apiKey;
-  async function api(resource,params,key,fetcher=fetch){
-    const url=new URL('https://www.googleapis.com/youtube/v3/'+resource);
-    for(const [k,v] of Object.entries(params))if(v!==null&&v!==undefined&&v!=='')url.searchParams.set(k,v);
-    url.searchParams.set('key',key);
-    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),30000);
-    try{
-      const response=await fetcher(url.toString(),{signal:controller.signal,referrerPolicy:'strict-origin-when-cross-origin'});
-      let json;try{json=await response.json();}catch(e){throw new Error('YouTube devolvió una respuesta que no se pudo leer.');}
-      if(!response.ok||json.error){
-        const reason=json.error?.errors?.[0]?.reason||'', code=json.error?.code||response.status;
-        if(reason==='quotaExceeded'||reason==='dailyLimitExceeded'||code===429)throw new Error('YouTube alcanzó el límite de consultas. Intenta más tarde; no se modificó el itinerario.');
-        if(code===400||code===401||code===403)throw new Error('No se pudo autorizar la consulta. Verifica la clave, YouTube Data API v3 y sus restricciones de sitio.');
-        throw new Error('YouTube no pudo completar la consulta ('+code+'). Intenta de nuevo.');
-      }
-      if(!Array.isArray(json.items))throw new Error('YouTube no devolvió una lista válida.');
-      return json;
-    }catch(e){if(e.name==='AbortError')throw new Error('YouTube tardó demasiado. Intenta nuevamente.');if(e instanceof TypeError)throw new Error('No se pudo conectar a la API de YouTube. Revisa tu conexión.');throw e;}
-    finally{clearTimeout(timer);}
+  // Registro local de metadatos sin peticiones a YouTube.
+  const VIDEO_ID=/^[A-Za-z0-9_-]{11}$/, CHANNEL_ID=/^UC[A-Za-z0-9_-]{22}$/;
+  function videoId(raw){
+    if(VIDEO_ID.test(String(raw||'')))return String(raw);
+    let u;try{u=new URL(String(raw||'').trim());}catch(e){return null;}
+    if(u.protocol!=='https:'||u.username||u.password||u.port)return null;
+    const p=u.pathname.split('/').filter(Boolean);
+    const id=u.hostname==='youtu.be'?p[0]:['youtube.com','www.youtube.com','m.youtube.com'].includes(u.hostname)?(p[0]==='watch'?u.searchParams.get('v'):['shorts','live','embed'].includes(p[0])?p[1]:null):null;
+    return VIDEO_ID.test(id||'')?id:null;
   }
-  async function fetchChannel(raw,key,report=()=>{},fetcher=fetch){
-    if(!String(key||'').trim())throw new M.StoreError('Necesitas una clave de YouTube Data API v3','api_key');
-    const channel=channelURL(raw);
-    report('Identificando canal…');
-    const channels=await api('channels',{part:'contentDetails,snippet',...channel.query,maxResults:1,fields:'items(id,snippet(title),contentDetails/relatedPlaylists/uploads)'},key,fetcher);
-    const c=channels.items[0], uploads=c?.contentDetails?.relatedPlaylists?.uploads;
-    if(!c?.id||!uploads)throw new Error('No se encontró un canal público con ese enlace.');
-    // No usar search.list: tiene un límite de resultados. Recorremos la playlist completa de subidas.
-    const ids=new Set(), pages=new Set();let token=null;
-    do{
-      if(token&&pages.has(token))throw new Error('YouTube repitió una página; no se guardó una importación incompleta.');
-      if(token)pages.add(token);
-      const page=await api('playlistItems',{part:'contentDetails',playlistId:uploads,maxResults:50,pageToken:token,fields:'nextPageToken,items/contentDetails/videoId'},key,fetcher);
-      for(const x of page.items)if(/^[A-Za-z0-9_-]{11}$/.test(x?.contentDetails?.videoId||''))ids.add(x.contentDetails.videoId);
-      token=page.nextPageToken||null;report('Localizados '+ids.size+' videos…');
-    }while(token);
-    const list=[], all=[...ids];
-    for(let i=0;i<all.length;i+=50){
-      const detail=await api('videos',{part:'snippet,contentDetails,status',id:all.slice(i,i+50).join(','),fields:'items(id,snippet(title,publishedAt,channelId,liveBroadcastContent,thumbnails),contentDetails/duration,status/privacyStatus)'},key,fetcher);
-      for(const v of detail.items){
-        if(v.status?.privacyStatus!=='public'||v.snippet?.channelId!==c.id||v.snippet.liveBroadcastContent==='upcoming')continue;
-        const title=String(v.snippet.title||'').trim(), published=String(v.snippet.publishedAt||'');
-        if(!title||!/^\d{4}-\d{2}-\d{2}T/.test(published)||!Number.isFinite(Date.parse(published)))throw new Error('Un video público no tiene metadatos válidos; vuelve a importar.');
-        const t=v.snippet.thumbnails||{};
-        const thumb=[t.medium?.url,t.high?.url,t.default?.url].find(x=>typeof x==='string'&&/^https:\/\/(?:i\.ytimg\.com|img\.youtube\.com)\//.test(x))||null;
-        list.push({video_id:v.id,title,published_at:published,published_on:published.slice(0,10),duration_seconds:duration(v.contentDetails?.duration),thumbnail:thumb,url:'https://www.youtube.com/watch?v='+v.id,available:true});
-      }
-      report('Verificando videos '+Math.min(i+50,all.length)+' de '+all.length+'…');
-    }
-    return {url:channel.url,channelId:c.id,channelTitle:c.snippet?.title||'',list:list.sort(byDate)};
+  function readDuration(raw,minutes=false){
+    if(raw==null||String(raw).trim()==='')return null;
+    const s=String(raw).trim();let n;
+    if(/^\d+(?:[.,]\d+)?$/.test(s))n=Number(s.replace(',','.'))*(minutes?60:1);
+    else if(/^\d+(?::[0-5]?\d){1,2}$/.test(s))n=s.split(':').reduce((a,b)=>a*60+Number(b),0);
+    else if(/^P/i.test(s))n=duration(s.toUpperCase());
+    else {const m=/^(?:(\d+)\s*h(?:oras?)?\s*)?(?:(\d+)\s*m(?:in(?:utos?)?)?\s*)?(?:(\d+)\s*s(?:eg(?:undos?)?)?\s*)?$/i.exec(s);if(m&&m.slice(1).some(Boolean))n=Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0);}
+    if(n===0||n===null)return null;
+    if(!Number.isFinite(n)||n<0||n>6000000)throw new Error('Duración inválida; usa hh:mm:ss, mm:ss o segundos.');
+    return Math.max(1,Math.round(n));
+  }
+  function readDate(raw){
+    if(raw==null||String(raw).trim()==='')return null;
+    let s=String(raw).trim();
+    if(/^\d{8}$/.test(s))s=s.replace(/^(\d{4})(\d\d)(\d\d)$/,'$1-$2-$3');
+    if(/^\d{10}$/.test(s)||/^\d{13}$/.test(s))return new Date(Number(s)*(s.length===10?1000:1)).toISOString();
+    if(!/^\d{4}-\d\d-\d\d(?:T.*)?$/.test(s)||!Number.isFinite(Date.parse(s)))throw new Error('Fecha inválida; usa AAAA-MM-DD.');
+    const day=s.slice(0,10);if(new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)throw new Error('Fecha inválida; usa AAAA-MM-DD.');
+    return s.length===10?day:new Date(s).toISOString();
+  }
+  // Catálogo inicial verificado con el canal público de Felipe Vergara; no representa todas sus publicaciones.
+  const FELIPE_ID='UC3zV8DkzAUzpJjJ8Dm7Qo2A';
+  const FELIPE_VIDEOS=[{"video_id":"q2i0lAt0rSs","title":"3 errores que cometí al empezar a vender en Facebook e Instagram","published_at":"2020-07-27","published_on":"2020-07-27","duration_seconds":513,"thumbnail":"https://i.ytimg.com/vi/q2i0lAt0rSs/mqdefault.jpg","url":"https://www.youtube.com/watch?v=q2i0lAt0rSs","available":true},{"video_id":"MWQ4x2b2Vu0","title":"3 libros para aprender marketing digital","published_at":"2020-08-31","published_on":"2020-08-31","duration_seconds":571,"thumbnail":"https://i.ytimg.com/vi/MWQ4x2b2Vu0/mqdefault.jpg","url":"https://www.youtube.com/watch?v=MWQ4x2b2Vu0","available":true},{"video_id":"1N3Bj_jG-Zo","title":"Cómo funciona la publicidad en Facebook e Instagram","published_at":"2020-09-28","published_on":"2020-09-28","duration_seconds":1194,"thumbnail":"https://i.ytimg.com/vi/1N3Bj_jG-Zo/mqdefault.jpg","url":"https://www.youtube.com/watch?v=1N3Bj_jG-Zo","available":true},{"video_id":"BCJ4VlqboI4","title":"Facebook Ads vs. Google Ads: ¿cuál elegir para vender por Internet?","published_at":"2021-01-04","published_on":"2021-01-04","duration_seconds":948,"thumbnail":"https://i.ytimg.com/vi/BCJ4VlqboI4/mqdefault.jpg","url":"https://www.youtube.com/watch?v=BCJ4VlqboI4","available":true},{"video_id":"DtP-COxvHKk","title":"Marketing digital para principiantes: 4 estrategias exitosas","published_at":"2021-03-01","published_on":"2021-03-01","duration_seconds":2372,"thumbnail":"https://i.ytimg.com/vi/DtP-COxvHKk/mqdefault.jpg","url":"https://www.youtube.com/watch?v=DtP-COxvHKk","available":true},{"video_id":"m7do2fEh0UQ","title":"El diferencial olvidado en marketing digital: servicio al cliente","published_at":"2021-04-05","published_on":"2021-04-05","duration_seconds":1450,"thumbnail":"https://i.ytimg.com/vi/m7do2fEh0UQ/mqdefault.jpg","url":"https://www.youtube.com/watch?v=m7do2fEh0UQ","available":true},{"video_id":"GTc6RF5eMws","title":"4 secretos sobre vender por Internet","published_at":"2021-09-20","published_on":"2021-09-20","duration_seconds":706,"thumbnail":"https://i.ytimg.com/vi/GTc6RF5eMws/mqdefault.jpg","url":"https://www.youtube.com/watch?v=GTc6RF5eMws","available":true},{"video_id":"fc9scRweu3I","title":"Cómo usar Canva para diseñar anuncios y publicaciones en Facebook e Instagram","published_at":"2021-12-20","published_on":"2021-12-20","duration_seconds":1986,"thumbnail":"https://i.ytimg.com/vi/fc9scRweu3I/mqdefault.jpg","url":"https://www.youtube.com/watch?v=fc9scRweu3I","available":true},{"video_id":"l1CVWMJJF_g","title":"Tendencias de marketing digital: 4 cambios para vender más","published_at":"2022-01-04","published_on":"2022-01-04","duration_seconds":1026,"thumbnail":"https://i.ytimg.com/vi/l1CVWMJJF_g/mqdefault.jpg","url":"https://www.youtube.com/watch?v=l1CVWMJJF_g","available":true},{"video_id":"AXtB0Ct0pfw","title":"Las 5 métricas más importantes en marketing","published_at":"2022-01-11","published_on":"2022-01-11","duration_seconds":1174,"thumbnail":"https://i.ytimg.com/vi/AXtB0Ct0pfw/mqdefault.jpg","url":"https://www.youtube.com/watch?v=AXtB0Ct0pfw","available":true},{"video_id":"5-eBcCDvQMg","title":"5 estrategias de marketing de Nike para aplicar a tu negocio","published_at":"2022-04-18","published_on":"2022-04-18","duration_seconds":1042,"thumbnail":"https://i.ytimg.com/vi/5-eBcCDvQMg/mqdefault.jpg","url":"https://www.youtube.com/watch?v=5-eBcCDvQMg","available":true},{"video_id":"5LjEN52Edo8","title":"Cómo vender en redes sociales: curso gratis de marketing digital","published_at":"2022-11-28","published_on":"2022-11-28","duration_seconds":2715,"thumbnail":"https://i.ytimg.com/vi/5LjEN52Edo8/mqdefault.jpg","url":"https://www.youtube.com/watch?v=5LjEN52Edo8","available":true},{"video_id":"I8DqaI-MZpw","title":"5 tendencias clave de marketing digital: ¿TikTok será prohibido?","published_at":"2023-01-02","published_on":"2023-01-02","duration_seconds":764,"thumbnail":"https://i.ytimg.com/vi/I8DqaI-MZpw/mqdefault.jpg","url":"https://www.youtube.com/watch?v=I8DqaI-MZpw","available":true},{"video_id":"GKgsy6gC-T8","title":"Análisis de Shakira: la maestra del marketing de boca en boca","published_at":"2023-01-18","published_on":"2023-01-18","duration_seconds":869,"thumbnail":"https://i.ytimg.com/vi/GKgsy6gC-T8/mqdefault.jpg","url":"https://www.youtube.com/watch?v=GKgsy6gC-T8","available":true},{"video_id":"dwERFwc3ATw","title":"Curso de marketing en 14 minutos: qué es y cómo vender más","published_at":"2023-07-18","published_on":"2023-07-18","duration_seconds":859,"thumbnail":"https://i.ytimg.com/vi/dwERFwc3ATw/mqdefault.jpg","url":"https://www.youtube.com/watch?v=dwERFwc3ATw","available":true},{"video_id":"_fWIAMEBcRc","title":"4 técnicas del marketing de Apple para vender más","published_at":"2023-09-28","published_on":"2023-09-28","duration_seconds":60,"thumbnail":"https://i.ytimg.com/vi/_fWIAMEBcRc/mqdefault.jpg","url":"https://www.youtube.com/watch?v=_fWIAMEBcRc","available":true},{"video_id":"BwKZLmpQkjM","title":"Cómo vender a fin de año: Black Friday, Navidad y Año Nuevo","published_at":"2023-11-06","published_on":"2023-11-06","duration_seconds":1697,"thumbnail":"https://i.ytimg.com/vi/BwKZLmpQkjM/mqdefault.jpg","url":"https://www.youtube.com/watch?v=BwKZLmpQkjM","available":true},{"video_id":"s6o-92Emc8k","title":"Cómo contratar una agencia de marketing digital: señales que debes evitar","published_at":"2024-02-13","published_on":"2024-02-13","duration_seconds":1308,"thumbnail":"https://i.ytimg.com/vi/s6o-92Emc8k/mqdefault.jpg","url":"https://www.youtube.com/watch?v=s6o-92Emc8k","available":true},{"video_id":"LI-LEwivYeE","title":"Qué es un buyer persona y por qué no funciona","published_at":"2024-09-24","published_on":"2024-09-24","duration_seconds":1056,"thumbnail":"https://i.ytimg.com/vi/LI-LEwivYeE/mqdefault.jpg","url":"https://www.youtube.com/watch?v=LI-LEwivYeE","available":true},{"video_id":"Z90eyDMv6kY","title":"Vilma Núñez: crecer en redes sociales, aprovechar la IA y empezar desde cero","published_at":"2024-11-05","published_on":"2024-11-05","duration_seconds":2926,"thumbnail":"https://i.ytimg.com/vi/Z90eyDMv6kY/mqdefault.jpg","url":"https://www.youtube.com/watch?v=Z90eyDMv6kY","available":true},{"video_id":"WEfTKFeMdhs","title":"11 años de experiencia en marketing en 20 minutos","published_at":"2025-03-03","published_on":"2025-03-03","duration_seconds":1252,"thumbnail":"https://i.ytimg.com/vi/WEfTKFeMdhs/mqdefault.jpg","url":"https://www.youtube.com/watch?v=WEfTKFeMdhs","available":true},{"video_id":"cAjYEO6Tpp0","title":"Cómo hacer campañas de Meta Ads en 2026: tutorial completo para principiantes","published_at":"2026-03-27","published_on":"2026-03-27","duration_seconds":6247,"thumbnail":"https://i.ytimg.com/vi/cAjYEO6Tpp0/mqdefault.jpg","url":"https://www.youtube.com/watch?v=cAjYEO6Tpp0","available":true}];
+  const matchesFelipe=r=>eligible(r)&&((r.youtube_channel_id===FELIPE_ID)||[DEMO.youtube_url,'https://www.youtube.com/channel/'+FELIPE_ID].some(u=>u.toLowerCase()===String(r.youtube_url||'').toLowerCase()));
+  function preset(rec){
+    if(!matchesFelipe(rec))return false;
+    const have=new Set(allVideos(rec.id).map(v=>v.video_id)),list=FELIPE_VIDEOS.filter(v=>!have.has(v.video_id));
+    if(!list.length)return true;
+    return attempt(()=>store.apply(merge(rec,{url:rec.youtube_url||DEMO.youtube_url,channelId:FELIPE_ID,list})));
   }
   function merge(rec,result,db=store.db,day=today()){
     if(!eligible(rec))throw new Error('Este canal solo corresponde a una Persona de éxito.');
-    if(rec.youtube_channel_id&&rec.youtube_channel_id!==result.channelId)throw new Error('El enlace corresponde a otro canal. Registra una nueva persona sin reemplazar el historial.');
+    if(rec.youtube_channel_id&&result.channelId&&rec.youtube_channel_id!==result.channelId)throw new Error('El archivo corresponde a otro canal. Registra una nueva persona sin reemplazar el historial.');
     const existing=new Map(allVideos(rec.id,db).map(v=>[v.video_id,v])), seen=new Set(), ops=[];
+    if(existing.size&&rec.youtube_url&&result.url.toLowerCase()!==rec.youtube_url.toLowerCase()&&!(rec.youtube_channel_id&&result.channelId===rec.youtube_channel_id))throw new Error('El catálogo ya está vinculado a otro enlace de canal. Conserva el mismo enlace.');
     for(const v of result.list){
       if(seen.has(v.video_id))continue;seen.add(v.video_id);
       const prior=existing.get(v.video_id), row={case_id:rec.id,...v,refreshed_on:day};
+      for(const key of ['published_at','published_on','duration_seconds','thumbnail'])if(row[key]==null&&prior?.[key]!=null)row[key]=prior[key];
       ops.push(prior?upd('case_videos',{id:prior.id,...row}):add('case_videos',{...row,done_on:null}));
     }
-    // Los que dejaron de estar disponibles no cuentan en el catálogo. Sus marcas y enseñanzas se conservan.
-    for(const v of existing.values())if(!seen.has(v.video_id)&&v.available!==false)ops.push(upd('case_videos',{id:v.id,available:false,refreshed_on:day}));
-    const activePending=result.list.some(v=>!existing.get(v.video_id)?.done_on);
-    const row={id:rec.id,youtube_url:result.url,youtube_channel_id:result.channelId,youtube_synced_on:day};
+    // Un lote parcial jamás elimina ni archiva videos anteriores.
+    const activePending=result.list.some(v=>!existing.get(v.video_id)?.done_on)||[...existing.values()].some(v=>v.available!==false&&!v.done_on);
+    const row={id:rec.id,youtube_url:result.url,youtube_synced_on:day};
+    if(result.channelId)row.youtube_channel_id=result.channelId;
     if(!rec.url)row.url=result.url;
-    if(result.list.length&& !activePending)row.study_status='aprendido';
+    if(result.list.length&&!activePending)row.study_status='aprendido';
     else if(activePending&&rec.study_status==='aprendido')row.study_status='aprendiendo';
     if(rec.plan_minutes==null)row.plan_minutes=180;
     ops.push(upd('cases',row));
@@ -4726,21 +4715,24 @@ window.M = window.M || {};
     if(!allDone&&fresh.study_status!=='aprendiendo')ops.push(upd('cases',{id:fresh.id,study_status:'aprendiendo'}));
     return attempt(()=>store.apply(ops));
   }
-  function importDialog(rec){
-    const progress=h('p.yt-import-status',{role:'status','aria-live':'polite'},'');
-    formModal(rec.youtube_synced_on?'Actualizar canal de YouTube':'Importar canal de YouTube',[
+  function videoDialog(rec){
+    formModal('Añadir contenido de YouTube',[
       {k:'youtube_url',label:'URL del canal',type:'url',req:true,wide:true,placeholder:'https://www.youtube.com/@persona'},
-      {k:'api_key',label:'Clave de YouTube Data API v3',type:'password',req:true,wide:true,hint:'Usa una clave restringida a YouTube Data API v3 y al dominio de Mentis. No se guardará en la cuenta.'}
-    ],{youtube_url:rec.youtube_url||(/^https:\/\/(?:www\.)?youtube\.com\//.test(rec.url||'')?rec.url:null),api_key:keyForUser()},async v=>{
+      {k:'url',label:'Enlace del video',type:'url',req:true,wide:true,placeholder:'https://www.youtube.com/watch?v=…'},
+      {k:'title',label:'Título',req:true,wide:true},
+      {k:'duration',label:'Duración',placeholder:'HH:MM:SS o MM:SS',req:true,half:true},
+      {k:'published_on',label:'Fecha de publicación',type:'date',half:true}
+    ],{youtube_url:rec.youtube_url||''},v=>{
       const current=store.record(rec.id);if(!eligible(current))throw new Error('La ficha ya no existe.');
-      const identity=M.cloud?.signedIn?.();
-      const result=await fetchChannel(v.youtube_url,v.api_key,msg=>{progress.textContent=msg;});
-      const latest=store.record(rec.id);if(!eligible(latest)||M.cloud?.signedIn?.()!==identity)throw new Error('La cuenta cambió durante la importación.');
-      store.apply(merge(latest,result));apiKey=v.api_key.trim();
-      toast(result.list.length+' videos públicos verificados','ok');
-    },{done:'Canal actualizado',save:'Importar videos'});
-    const dialog=[...document.querySelectorAll('dialog')].at(-1);
-    if(dialog){const key=dialog.querySelector('#f-api_key');if(key){key.autocomplete='off';key.spellcheck=false;}dialog.querySelector('form')?.append(progress,h('a.yt-help',{href:'https://console.cloud.google.com/apis/library/youtube.googleapis.com',target:'_blank',rel:'noopener noreferrer'},'Activar la API y obtener una clave ↗'));}
+      const ch=channelURL(v.youtube_url),id=videoId(v.url);
+      if(!id)throw new M.StoreError('Indica un enlace válido de un video de YouTube','url');
+      const title=String(v.title||'').trim();
+      if(!title||title.length>400)throw new M.StoreError('Indica un título válido','title');
+      let sec;try{sec=readDuration(v.duration);}catch(e){throw new M.StoreError(e.message,'duration');}
+      if(!sec)throw new M.StoreError('Indica la duración del video','duration');
+      let date;try{date=readDate(v.published_on);}catch(e){throw new M.StoreError(e.message,'published_on');}
+      store.apply(merge(current,{url:ch.url,channelId:ch.query.id||null,list:[{video_id:id,title,published_at:date,published_on:date, duration_seconds:sec, thumbnail:'https://i.ytimg.com/vi/'+id+'/mqdefault.jpg',url:'https://www.youtube.com/watch?v='+id,available:true}]}));
+    },{done:'Contenido guardado',save:'Añadir video'});
   }
   function scheduleDialog(rec){
     formModal('Programar estudio diario',[
@@ -4784,7 +4776,7 @@ window.M = window.M || {};
   function agenda(rec,date,minutes,real,done){
     if(!linked(rec)||done||date<today())return null;
     const upcoming=nextVideos(rec,date,real,minutes);
-    if(!upcoming.length)return !rec.youtube_synced_on?h('span.plan-where','Importa el canal para ver los videos'):null;
+    if(!upcoming.length)return !rec.youtube_synced_on?h('span.plan-where','Añade los videos para comenzar'):null;
     return h('div.yt-plan-videos',upcoming.slice(0,4).map(({v,seconds:part})=>h('a.plan-where',{href:v.url,target:'_blank',rel:'noopener noreferrer',title:v.title},
       v.title+' · '+(part==null?'duración por confirmar':time(part)+(part<seconds(v)?' en este bloque':''))+' ↗')),
       upcoming.length>4?h('a.plan-where',{href:'#/casos/'+rec.id},'Ver '+(upcoming.length-4)+' videos más'):null);
@@ -4794,10 +4786,10 @@ window.M = window.M || {};
     if(!eligible(rec))return null;
     const m=stats(rec), state=filters.get(rec.id)||{status:'pending',q:'',page:0};filters.set(rec.id,state);
     const has=!!rec.youtube_url, allNotes=notes(rec.id), videoById=new Map(allVideos(rec.id).map(v=>[v.id,v])), eta=estimate(rec,m);
-    if(!has)return h('section.block.yt-study',h('header',h('h3','Estudio del canal'),btn('Importar YouTube',()=>importDialog(rec),{icon:'plus'})));
+    if(!has)return h('section.block.yt-study',h('header',h('h3','Estudio del canal'),btn('Añadir video',()=>videoDialog(rec),{icon:'plus'})));
     const statsCell=(label,value)=>h('div.yt-stat',h('small',label),h('b',value));
     const durationLabel=(s,unknown)=> (unknown?'≥ ':'')+time(s);
-    const status=rec.youtube_synced_on? 'Actualizado '+fdate(rec.youtube_synced_on)+(daysBetween(rec.youtube_synced_on,today())>=25?' · Actualiza los datos del canal':''):'Aún no importado';
+    const status=matchesFelipe(rec)?'Marketing digital · selección de contenidos del canal':rec.youtube_synced_on?'Catálogo registrado':'Aún sin contenidos';
     const render=()=>{
       let rows=m.list.filter(v=>(state.status==='all'||(state.status==='done'?!!v.done_on:!v.done_on))&&(!state.q||norm(v.title).includes(norm(state.q))));
       if(state.status==='archive')rows=allVideos(rec.id).filter(v=>v.available===false&&(!state.q||norm(v.title).includes(norm(state.q)))).sort(byDate);
@@ -4806,12 +4798,12 @@ window.M = window.M || {};
       const row=v=>{
         const completed=!!v.done_on, available=v.available!==false;
         const image=v.thumbnail?h('img.yt-thumb',{src:v.thumbnail,loading:'lazy',alt:'',referrerpolicy:'no-referrer'}):h('span.yt-thumb.empty',M.ui.icon('book',24));
-        const link=h('a.yt-video-link',{href:v.url,target:'_blank',rel:'noopener noreferrer'},image,h('span',h('b',v.title||'Video de YouTube'),h('small.muted',[v.published_on&&fdate(v.published_on),seconds(v)?time(seconds(v)):'Duración no disponible'].filter(Boolean).join(' · '))));
+        const link=h('a.yt-video-link',{href:v.url,target:'_blank',rel:'noopener noreferrer'},image,h('span',h('b',v.title||'Video de YouTube'),h('small.muted',[v.published_on?fdate(v.published_on):'Fecha no disponible',seconds(v)?time(seconds(v)):'Duración no disponible'].filter(Boolean).join(' · '))));
         return h('li.yt-video',available?h('input',{type:'checkbox',checked:completed,'aria-label':'Completar '+v.title,onchange:e=>{if(!mark(rec,v,e.target.checked))e.target.checked=completed;}}):null,
           h('div.yt-video-main',link,h('small.yt-state'+(completed?'.done':''),completed?'Completado':'Pendiente',!available?' · Ya no disponible':'')),
           h('button.btn.yt-note-button',{type:'button',title:'Registrar enseñanza',onclick:()=>editNote(rec,v)},M.ui.icon('plus',16),teachingCounts.get(v.id)||'Enseñanza'));
       };
-      list.replaceChildren(rows.length?h('ul.yt-videos',rows.slice(state.page*pageSize,(state.page+1)*pageSize).map(row)):h('p.muted.yt-empty',rec.youtube_synced_on?'No hay videos en esta selección.':'Importa el canal para comenzar.'),
+      list.replaceChildren(rows.length?h('ul.yt-videos',rows.slice(state.page*pageSize,(state.page+1)*pageSize).map(row)):h('p.muted.yt-empty',rec.youtube_synced_on?'No hay videos en esta selección.':'Añade los videos para comenzar.'),
         totalPages>1?h('div.yt-pagination',h('button.btn',{type:'button',disabled:state.page===0,onclick:()=>{state.page--;render();}},'Anterior'),h('small',String(state.page+1)+' / '+totalPages),h('button.btn',{type:'button',disabled:state.page===totalPages-1,onclick:()=>{state.page++;render();}},'Siguiente')):null);
     };
     const list=h('div.yt-video-list');render();
@@ -4826,24 +4818,25 @@ window.M = window.M || {};
         iconBtn('edit','Editar enseñanza',()=>editNote(rec,v,n)),iconBtn('trash','Eliminar enseñanza',()=>M.ui.confirmBox('Eliminar enseñanza','Se eliminará únicamente esta anotación.','Eliminar',()=>attempt(()=>store.apply([del('case_teachings',n.id)])))));
     }))):null;
     const clearSchedule=()=>M.ui.confirmBox('Quitar horario','El itinerario y las marcas de los videos se conservan.','Quitar',()=>attempt(()=>store.apply([upd('cases',{id:rec.id,plan_from:null,plan_time:null})])));
-    return [h('section.block.yt-study',h('header',h('h3','Estudio del canal'),btn(rec.youtube_synced_on?'Actualizar':'Importar',()=>importDialog(rec),{icon:'plus'})),
+    return [h('section.block.yt-study',h('header',h('h3','Estudio del canal'),btn('Añadir video',()=>videoDialog(rec),{icon:'plus'})),
       has?h('a.yt-channel',{href:rec.youtube_url,target:'_blank',rel:'noopener noreferrer'},rec.youtube_url.replace(/^https:\/\/www\.youtube\.com\//,''),' ↗'):null,
-      has?h('p.muted.yt-status',status):h('p.muted','Importa el contenido público de un canal para estudiar sus videos en orden cronológico.'),
+      has?h('p.muted.yt-status',status):null,
+      matchesFelipe(rec)&&FELIPE_VIDEOS.some(v=>!allVideos(rec.id).some(x=>x.video_id===v.video_id))?btn('Añadir ruta de marketing',()=>preset(rec),{icon:'plus'}):null,
       h('div.yt-metrics',statsCell('Videos totales',rec.youtube_synced_on?m.total:'—'),statsCell('Completados',rec.youtube_synced_on?m.completed:'—'),statsCell('Pendientes',rec.youtube_synced_on?m.remaining:'—'),statsCell('Horas totales',rec.youtube_synced_on?durationLabel(m.totalSeconds,m.unknown):'—'),statsCell('Horas completadas',rec.youtube_synced_on?durationLabel(m.doneSeconds,m.unknownDone):'—'),statsCell('Horas pendientes',rec.youtube_synced_on?durationLabel(m.pendingSeconds,m.unknownPending):'—'),statsCell('Cumplimiento (videos)',m.ratio==null?'—':Math.round(m.ratio*100)+'%'),statsCell('Finalización estimada',eta?fdate(eta):'—')),
       m.ratio!=null?M.ui.progress(m.ratio):null,
       m.unknown?h('p.muted.yt-status',m.unknown+' video(s) sin duración confirmada. Las horas son un mínimo; la fecha se calcula cuando se conozca la duración pendiente.'):null,
       h('div.yt-schedule',h('div',h('b',time((rec.plan_minutes||180)*60)+' diarias'),h('small.muted',rec.plan_time&&rec.plan_from?rec.plan_time+' · desde '+fdate(rec.plan_from):'Sin hora programada')),has?btn(rec.plan_time?'Editar horario':'Programar',()=>scheduleDialog(rec),{icon:'calendar'}):null,rec.plan_time?iconBtn('x','Quitar horario',clearSchedule):null),
       has&&rec.plan_time?h('a.yt-go-plan',{href:'#/cronograma'},'Ver horario y Pomodoro ↗'):null,
       h('div.yt-tools',filter,search),list,
-      h('p.muted.yt-status','Los videos se completan manualmente. Las horas corresponden a la duración de los videos, no al tiempo del Pomodoro.')),
+      h('p.muted.yt-status','Marca los videos al completarlos. Los indicadores corresponden a los contenidos registrados.')),
       teachingBlock];
   }
   function addInitial(){
     const existing=store.records('case').find(c=>eligible(c)&&norm(c.title)===norm(DEMO.title));
     if(existing){location.hash='#/casos/'+existing.id;return;}
-    M.editRecord('case',null,DEMO,id=>{location.hash='#/casos/'+id;});
+    M.editRecord('case',null,DEMO,id=>{preset(store.record(id));location.hash='#/casos/'+id;});
   }
-  M.caseStudy={eligible,linked,finished,stats,plan,estimate,channelURL,fetchChannel,merge,mark,section,agenda,nextVideos,addInitial,initial:DEMO};
+  M.caseStudy={eligible,linked,finished,stats,plan,estimate,channelURL,videoId,readDuration,readDate,preset,matchesFelipe,merge,mark,section,agenda,nextVideos,addInitial,initial:DEMO};
 })(window.M);
 
 </script>
