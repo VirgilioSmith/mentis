@@ -2043,6 +2043,15 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .session-fold>summary{cursor:pointer;font-weight:600;list-style:revert;padding:2px 0}
 .session-fold[open]>summary{margin-bottom:12px}
 .session-fold>.block{margin:0;padding:0;border:0;background:transparent}
+/* Desktop home: the viewport owns the vertical scroll track; the content keeps its approved width. */
+@media (min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine) {
+  #main:has(>.page.nf){left:0;right:0}
+  #main>.page.nf{
+    padding-inline:max(14px,calc((100vw - 1560px)/2));
+    overflow-x:hidden;
+    overflow-y:auto;
+  }
+}
 </style>
 </head>
 <body>
