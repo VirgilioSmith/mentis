@@ -1959,6 +1959,7 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 }
 
 /* Itinerarios: enlace, docente y estado en una misma fila, sin desbordar en móvil. */
+.itinerary>header{flex-wrap:wrap;gap:8px}.itinerary>header>h3{min-width:0;overflow-wrap:anywhere}.itinerary>header>.btn{flex:none}.itinerary-empty{padding:4px 0 12px;margin:0}
 .itinerary-overview{display:grid;gap:6px;padding:6px 0 12px}.itinerary-overview>b{font-size:14px}
 .itinerary .rows>.itinerary-item{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:10px;padding:12px 0}
 .itinerary-item>input{flex:none;margin-top:4px;width:20px;height:20px}.itinerary-item>.icon-btn{flex:none}
@@ -3301,7 +3302,7 @@ window.M = window.M || {};
     const specFields = () => [...spec.fields(rec), ...(['document', 'research', 'case'].includes(kind)
       ? [{ k: 'cover', label: 'Imagen', type: 'file', accept: 'image/png,image/jpeg,image/webp', store: 'cover_path' }] : [])];
     const pathOf = tid => store.topicPath(tid).map(x => x.name).join(' › ');
-    const values = { ...rec, contents: kind === 'course' && id ? lessonsOf(id).map(l => l.title).join('\n') : '', is_path: kind === 'course' && !!id && lessonsOf(id).length > 0, authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
+    const values = { ...rec, contents: kind === 'course' ? (id ? lessonsOf(id).map(l => l.title).join('\n') : (preset.contents || '')) : '', authors: id ? authorNames(rec) : '', topic: rec.topic_id ? pathOf(rec.topic_id) : '' };
     if(kind === 'course') values.duration_text = metrics.durationClock(rec.duration_hours == null ? null : Math.round(rec.duration_hours * 3600));
     const fields = [
       ...spec.fields(rec).filter(f => f.first),
@@ -3602,21 +3603,44 @@ window.M = window.M || {};
     const day = M.planDates?.().get(r.id)?.from || r.plan_from || r.started_on;
     return day ? fdate(day) + (r.plan_time ? ' · ' + r.plan_time : '') : '—';
   };
-  /** Itinerario: duración declarada y finalización estrictamente manual. */
+  /** Importación opcional de títulos, sin duplicar ni borrar contenidos ya registrados. */
+  function itineraryOps(id,text){
+    const lines=String(text||'').split('\n').map(x=>[x.trim(),x.replace(/^\s*(?:[-•*]|\d+[.)])\s+/,'').trim()]).filter(([raw,clean])=>raw&&clean);
+    if(!lines.length)return [];
+    const existing=lessonsOf(id), remaining=existing.slice(), ordered=[], ops=[];
+    const key=x=>String(x||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('es');
+    const known=new Set(existing.map(l=>key(l.title))), inserted=new Set();
+    for(const [raw,clean] of lines){
+      // Coincidir por nombre conserva la identidad, incluido el estado y la duración.
+      let i=remaining.findIndex(l=>l.title===raw);
+      if(i<0)i=remaining.findIndex(l=>l.title===clean);
+      if(i<0)i=remaining.findIndex(l=>key(l.title)===key(raw)||key(l.title)===key(clean));
+      if(i>=0){ordered.push({old:remaining.splice(i,1)[0]});continue;}
+      const k=key(clean);if(known.has(k)||inserted.has(k))continue;
+      inserted.add(k);ordered.push({title:clean});
+    }
+    // Una lista vacía o incompleta nunca elimina lecciones. Para borrar se pide confirmación en la fila.
+    ordered.push(...remaining.map(old=>({old})));
+    ordered.forEach(({old,title},position)=>{
+      if(old){if(old.position!==position)ops.push(upd('lessons',{id:old.id,position}));}
+      else ops.push(add('lessons',{course_id:id,module:'',title,position,done_on:null}));
+    });
+    return ops;
+  }
+  /** Itinerario universal: duración declarada y finalización estrictamente manual. */
   function courseParts(rec) {
     const lessons=lessonsOf(rec.id);
-    if(!lessons.length)return null;
     const modules=[...new Set(lessons.map(l=>l.module||'Sin módulo'))], duration=metrics.lessonSeconds;
-    const edit=l=>formModal(l?'Editar curso del itinerario':'Añadir curso al itinerario',[
-      {k:'title',label:'Curso',req:true,wide:true},{k:'instructor',label:'Instructor',wide:true},
-      {k:'url',label:'Enlace del curso',type:'url',wide:true},
+    const edit=l=>formModal(l?'Editar contenido del itinerario':'Añadir contenido al itinerario',[
+      {k:'title',label:'Tema, lección o curso',req:true,wide:true},{k:'instructor',label:'Instructor',wide:true},
+      {k:'url',label:'Enlace del contenido',type:'url',wide:true},
       {k:'module',label:'Módulo',list:[...new Set(lessons.map(x=>x.module).filter(Boolean))]},
       {k:'duration',label:'Duración (h:mm:ss)',placeholder:'1:24:06',half:true}
     ],{...l,module:l?.module||lessons.at(-1)?.module,duration:l?metrics.durationClock(l.duration_seconds!=null||l.minutes!=null?duration(l):null):''},v=>{
       const total=metrics.parseDuration(v.duration,'duration');
-      const row={course_id:rec.id,module:v.module||'',title:v.title,instructor:v.instructor,url:v.url,minutes:total==null?null:total/60,duration_seconds:total,position:l?.position??(lessons.at(-1)?.position??-1)+1};
-      store.apply([l?upd('lessons',{id:l.id,...row}):add('lessons',row)]);
-    });
+      const row={course_id:rec.id,module:v.module||'',title:v.title,instructor:v.instructor,url:v.url,minutes:total==null?null:total/60,duration_seconds:total,position:l?.position??(Math.max(-1,...lessonsOf(rec.id).map(x=>Number(x.position)||0))+1)};
+      store.apply([l?upd('lessons',{id:l.id,...row}):add('lessons',{...row,done_on:null})]);
+    },l?{extra:close=>[btn('Eliminar',()=>confirmBox('Eliminar contenido','¿Eliminar «'+l.title+'» del itinerario? Se perderá su marca de finalización.','Eliminar',()=>{if(attempt(()=>store.apply([del('lessons',l.id)]),'Contenido eliminado'))close();}),{icon:'trash'})]}:{});
     const total=lessons.reduce((n,l)=>n+duration(l),0), done=lessons.filter(l=>l.done_on).length;
     const row=l=>{
       const full=duration(l), finished=!!l.done_on;
@@ -3627,9 +3651,9 @@ window.M = window.M || {};
           h('small.itinerary-state'+(finished?'.finished':''),finished?'Completado':'Pendiente')),
         iconBtn('edit','Editar '+l.title,()=>edit(l)));
     };
-    return h('section.block.itinerary',h('header',h('h3','Itinerario de aprendizaje'),btn('Curso',()=>edit(null),{icon:'plus'})),
-      h('div.itinerary-overview',h('b',done+' de '+lessons.length+' completados'),h('span.muted',total?metrics.lessonTime(total)+' de duración registrada':null)),
-      modules.map(m=>[modules.length>1||m!=='Sin módulo'?h('h4.group',m):null,recordRows(lessons.filter(l=>(l.module||'Sin módulo')===m),row)]));
+    return h('section.block.itinerary',h('header',h('h3','Itinerario de aprendizaje'),btn('Añadir',()=>edit(null),{icon:'plus'})),
+      lessons.length?[h('div.itinerary-overview',h('b',done+' de '+lessons.length+' completados'),h('span.muted',total?metrics.lessonTime(total)+' de duración registrada':null)),
+      modules.map(m=>[modules.length>1||m!=='Sin módulo'?h('h4.group',m):null,recordRows(lessons.filter(l=>(l.module||'Sin módulo')===m),row)])]:h('p.muted.itinerary-empty','Sin contenidos todavía.'));
   }
 
   const SPECS = {
@@ -3690,9 +3714,8 @@ window.M = window.M || {};
         { k: 'institution', label: 'Institución', half: true, list: [...new Set(store.records('course').map(c => c.institution).filter(Boolean))] },
         { k: 'platform', label: 'Plataforma', half: true, list: [...new Set(store.records('course').map(c => c.platform).filter(Boolean))] },
         { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true, half: true },
-        { k: 'is_path', label: 'Es una ruta', type: 'switch', half: true },
         { k: 'duration_text', label: 'Duración (h:mm:ss)', placeholder: '2:30:00', half: true },
-        { k: 'contents', label: 'Cursos de la ruta', type: 'textarea', rows: 6, when: v => v.is_path, placeholder: 'Escribe uno por línea, o pega la lista completa', hint: 'Cada curso conserva su enlace, duración y estado si mantienes su nombre. Quitar una línea elimina ese curso del itinerario.' },
+        { k: 'contents', label: 'Itinerario de aprendizaje (opcional)', type: 'textarea', rows: 4, wide: true, placeholder: 'Un tema, lección o curso por línea', hint: rec?.id ? 'Puedes añadir y ordenar los contenidos. Para renombrar o eliminar uno sin perder su historial por error, usa su ficha de edición en el itinerario.' : 'Escribe un tema, lección o curso por línea. Podrás añadir su duración y enlace después.' },
         { k: 'finished_on', label: 'Terminado el', type: 'date', wide: true, when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy' },
         { k: 'plan_from', label: 'Empiezo el', type: 'date', half: true },
         { k: 'plan_to', label: 'Pienso terminar el', type: 'date', half: true },
@@ -3715,20 +3738,9 @@ window.M = window.M || {};
         }
         else d.finished_on = null;
       },
-      // Una línea por curso: los que ya estaban conservan su check, por nombre
+      // El itinerario vive en sus propias filas. Editar el curso no borra su historial.
       after(ops, { id, detail }) {
-        const left = lessonsOf(id);
-        const lines = String((detail.is_path && detail.contents) || '').split('\n').map(x => [x.trim(), x.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').trim()]).filter(x => x[1]);
-        lines.forEach(([raw, clean], position) => {
-          // Primero tal como está escrito: un nombre que empiece por «1.» no pierde su check
-          let i = left.findIndex(l => l.title === raw);
-          const title = i < 0 ? clean : raw;
-          if (i < 0) i = left.findIndex(l => l.title === clean);
-          const old = i < 0 ? null : left.splice(i, 1)[0];
-          if (!old) ops.push(add('lessons', { course_id: id, module: '', title, position }));
-          else if (old.position !== position) ops.push(upd('lessons', { id: old.id, position }));
-        });
-        for (const l of left) ops.push(del('lessons', l.id));
+        if(Object.prototype.hasOwnProperty.call(detail,'contents'))ops.push(...itineraryOps(id,detail.contents));
       },
       filter: ['status', E.courseStatus],
       columns: () => [
