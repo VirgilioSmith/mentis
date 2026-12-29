@@ -2154,6 +2154,11 @@ dialog.viewer>img{padding-inline:max(10px,var(--safe-left)) max(10px,var(--safe-
   }
 }
 
+
+/* Horario: los casos no muestran metadatos ni listados de videos dentro de la agenda. */
+.case-plan-class{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.yt-next-session{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--line)}
+.yt-next-session>b{font-size:13px}
 </style>
 </head>
 <body>
@@ -5041,7 +5046,14 @@ window.M = window.M || {};
     }
     return result;
   }
-  function agenda(rec,date,minutes,real,done){
+  function classification(rec){
+    if(rec?.subject==='persona')return rec.outcome==='exito'?'Persona de éxito':rec.outcome==='fracaso'?'Persona de fracaso':'Persona';
+    if(rec?.subject==='empresa')return rec.outcome==='exito'?'Empresa exitosa':rec.outcome==='fracaso'?'Empresa fracasada':'Empresa';
+    return 'Caso de estudio';
+  }
+  function agenda(rec){return h('span.plan-where.case-plan-class',classification(rec));}
+  // The next scheduled video list belongs to the detail, not the calendar.
+  function upcomingPanel(rec,date,minutes,real,done){
     if(!linked(rec)||done||date<today())return null;
     const upcoming=nextVideos(rec,date,real,minutes);
     if(!upcoming.length)return !rec.youtube_synced_on?h('span.plan-where','Esperando la importación automática de YouTube'):null;
@@ -5094,11 +5106,14 @@ window.M = window.M || {};
       m.unknown?h('p.muted.yt-status',m.unknown+' video(s) sin duración confirmada. Las horas son un mínimo; la fecha se calcula cuando se conozca la duración pendiente.'):null,
       h('div.yt-schedule',h('div',h('b',time((rec.plan_minutes||180)*60)+' diarias'),h('small.muted',rec.plan_time&&rec.plan_from?rec.plan_time+' · desde '+fdate(rec.plan_from):'Sin hora programada')),has?btn(rec.plan_time?'Editar horario':'Programar',()=>scheduleDialog(rec),{icon:'calendar'}):null,rec.plan_time?iconBtn('x','Quitar horario',clearSchedule):null),
       has&&rec.plan_time?h('a.yt-go-plan',{href:'#/cronograma'},'Ver horario y Pomodoro ↗'):null,
+      (()=>{const real=M.planDates?.().get(rec.id);if(!real?.next)return null;
+        const upcoming=upcomingPanel(rec,real.next,rec.plan_minutes,real,false);
+        return upcoming?h('div.yt-next-session',h('b','Próxima sesión · '+fdate(real.next)),upcoming):null;})(),
       h('div.yt-tools',filter,search),list,
       h('p.muted.yt-status','Marca los videos al completarlos. El catálogo y las métricas se actualizan automáticamente.')),
       teachingBlock];
   }
-  M.caseStudy={eligible,linked,finished,stats,plan,estimate,channelURL,videoId,readDuration,readDate,merge,mark,section,agenda,nextVideos,settingsCard,refreshAll};
+  M.caseStudy={eligible,linked,finished,stats,plan,estimate,channelURL,videoId,readDuration,readDate,merge,mark,section,agenda,classification,nextVideos,settingsCard,refreshAll};
 })(window.M);
 
 </script>
@@ -6683,11 +6698,12 @@ window.M = window.M || {};
 
   /** Una tarjeta de la semana: bloque fijo o actividad. */
   function weekCard(x, fixed) {
+    const rec=fixed&&x.node_id?store.record(x.node_id):null, isCase=rec?.kind==='case';
     const state = fixed ? '.fixed' : x.status === 'hecha' ? '.ok' : isLate(x) ? '.late' : '.act';
     return h('li.wk-card.' + toneOf(x.node_id) + state,
       h('button.wk-open', { type: 'button', onclick: () => fixed ? editSlot(x) : editActivity(x) },
-        h('small', range(x)), h('b', x.title),
-        h('em', fixed ? 'Cada semana' : x.status === 'hecha' ? 'Hecha' : isLate(x) ? 'Vencida' : 'Actividad')),
+        h('small', range(x)), h('b', isCase?rec.title:x.title),
+        h('em', isCase?M.caseStudy.classification(rec):fixed ? 'Cada semana' : x.status === 'hecha' ? 'Hecha' : isLate(x) ? 'Vencida' : 'Actividad')),
       fixed ? remove('timetable', x, 'horario') : [x.status === 'pendiente' && iconBtn('check', 'Completar ' + x.title, () => completeActivity(x)), remove('activities', x, 'actividad')]);
   }
 
@@ -6790,10 +6806,10 @@ window.M = window.M || {};
     const done = studiedOn(c.id, date).length > 0, share = Math.max(1, Math.round(x.minutes / x.courses.length));
     return h('div.plan-row' + (done ? '.done' : '') + (justMarked === c.id + '|' + date ? '.pop' : ''),
       h('input', { type: 'checkbox', checked: done, disabled: date !== today() || (over(c)&&c.kind!=='case'), title: date > today() ? 'Se marca cuando llegue el día' : date < today() ? 'Sesión registrada en el historial' : 'Ya lo hice', 'aria-label': 'Ya lo hice: ' + c.title, onchange: () => toggleStudied(c, date, share) }),
-      h('div', h('a.plan-course', { href: '#/' + KINDS[c.kind].route + '/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit(KINDS[c.kind].route, { kind: c.kind, id: c.id }); } }, M.siteIcon(c), c.title),
-        c.url ? h('a.plan-where', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, (c.platform || c.institution || c.issuer || (c.kind === 'course' ? 'Abrir curso' : 'Abrir lectura')) + ' ↗')
-          : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null,
-        c.kind==='case'?M.caseStudy.agenda(c,date,share,planDates().get(c.id),done):nextPart(c.id)));
+      h('div', h('a.plan-course', { href: '#/' + KINDS[c.kind].route + '/' + c.id, title: c.title, onclick: e => { e.preventDefault(); M.openEdit(KINDS[c.kind].route, { kind: c.kind, id: c.id }); } }, c.kind==='case'?null:M.siteIcon(c), c.title),
+        c.kind==='case'?M.caseStudy.agenda(c):(c.url ? h('a.plan-where', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, (c.platform || c.institution || c.issuer || (c.kind === 'course' ? 'Abrir curso' : 'Abrir lectura')) + ' ↗')
+          : c.platform || c.institution ? h('span.plan-where', c.platform || c.institution) : null),
+        c.kind==='case'?null:nextPart(c.id)));
   });
   // En el teléfono se marca tocando la tarjeta entera
   const tapMark = e => {
