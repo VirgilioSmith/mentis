@@ -1160,7 +1160,6 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   .page-head:has(.sections) .tools:not(.lib)>.btn:not(.primary){display:none}
   .page-head:has(.sections) .tools:not(.lib){height:0;margin-top:-8px}
   .page-head:has(.sections) .tools>.btn.primary,.plan-head .tools>.btn{transition:translate .25s ease,opacity .2s}
-  body.scrolled-down .page-head .tools>.btn.primary,body.scrolled-down .plan-head .tools>.btn{translate:0 24px;opacity:0;pointer-events:none}
   /* En la biblioteca el filtro aparece al tocar buscar y se queda mientras tenga texto */
   .page-head:has(.sections) .tools input.filter{display:none}
   dialog.finder{position:fixed;inset:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:env(safe-area-inset-top) 0 0;border:0;background:var(--bg);color:var(--ink);flex-direction:column}
@@ -1502,10 +1501,20 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   #main .shelf:not(.covers) .shelf-text>small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #main .shelf:not(.covers)>.shelf-item>.badge{align-self:flex-start;margin:auto 14px 12px}
 }
-/* El menú se aparta mientras se baja y vuelve al subir */
 @media (max-width:700px){
-  :root #bar .bar-nav,:root #bar .bar-find{transition:translate .3s cubic-bezier(.3,.7,.3,1),transform .15s}
-  :root body.scrolled-down:not(:has(dialog[open])) #bar :is(.bar-nav,.bar-find):not(:focus-within){translate:0 calc(100% + 40px + env(safe-area-inset-bottom))}
+  .modal>footer>.btn{flex:1;justify-content:center;height:46px;font-size:15px}
+  .subject-check{width:24px;height:24px}
+  .aprobada .subject-check::after{left:7px;top:3.5px}
+  .read-list li input{font-size:16px;padding-block:9px}
+  .read-list .read-out{width:40px;height:40px}
+}
+/* El menú se queda abajo siempre: al bajar, al cambiar de sección y con una ficha abierta */
+@media (max-width:700px){
+  :root #bar .bar-nav,:root #bar .bar-find{transition:transform .15s}
+  body:has(#drawer .drawer) #bar{z-index:32;background:none;pointer-events:none}
+  body:has(#drawer .drawer) #bar>:is(.brand,.bar-tools){visibility:hidden}
+  #bar>:is(.bar-nav,.bar-find){pointer-events:auto}
+  :root:root #drawer .drawer>.drawer-body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 }
 @media (min-width:701px){
   #bar.over::before{content:'';position:absolute;inset:-10px -14px -8px;z-index:-1;background:var(--bg)}
@@ -1706,11 +1715,19 @@ input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55
 .read-area p{margin:0;font-size:13px}
 .read-warn{color:var(--warn)}
 .read-box{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px}
-.read-list{max-height:220px;overflow:auto;overscroll-behavior:contain}
+.read-fix{justify-self:start;border:0;padding:0;background:none;font:600 13px/1.4 'Open Sans',system-ui,sans-serif;color:var(--warn);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.read-list h4.off{color:var(--warn)}
+.read-list h4 small{font-weight:400;margin-left:8px}
+.read-list li input{border:0;background:none;color:inherit;font:inherit;padding:6px 4px;height:auto;min-width:0;border-radius:6px}
+.read-list li input:focus{background:var(--surface-3);outline:none}
+.read-list .read-name{flex:1;text-overflow:ellipsis}
+.read-list .read-cr{flex:none;width:34px;text-align:right}
+.read-list .read-out{flex:none;display:grid;place-items:center;width:32px;height:32px;margin-right:-8px;border:0;background:none;color:var(--mute);cursor:pointer}
+.read-list{max-height:min(320px,42vh);overflow:auto;overscroll-behavior:contain}
 .read-list h4{margin:10px 0 2px;font-size:12px;color:var(--mute)}
 .read-list h4:first-child{margin-top:0}
 .read-list ul{list-style:none;margin:0;padding:0}
-.read-list li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:13px;border-bottom:1px solid var(--line)}
+.read-list li{display:flex;align-items:center;gap:4px;padding:0;font-size:13px;border-bottom:1px solid var(--line)}
 .read-list li:last-child{border-bottom:0}
 .read-list small{color:var(--mute);white-space:nowrap}
 .read-help{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--mute)}
@@ -2424,6 +2441,27 @@ window.M = window.M || {};
     catch (e) { if (!(e instanceof M.StoreError)) console.error(e); toast(e.message, 'neg'); return false; }
   }
 
+  /** Borra y deja «Deshacer» unos segundos; lo que dependía de ello vuelve también. gone: cuando ya no hay vuelta atrás. */
+  function erase(ops, text, gone) {
+    const before = M.store.db;
+    if (!attempt(() => M.store.apply(ops))) return false;
+    const now = M.store.db, back = [];
+    for (const t of Object.keys(M.TABLES)) {
+      if (t === 'history' || !Array.isArray(before[t])) continue;
+      const left = new Map((now[t] || []).map(x => [x.id, x]));
+      for (const x of before[t]) {
+        const y = left.get(x.id);
+        if (!y) back.push(M.ops.add(t, x));
+        else if (JSON.stringify(x) !== JSON.stringify(y)) back.push(M.ops.upd(t, x));
+      }
+    }
+    let undone = false;
+    const end = () => { if (!undone && gone) { const f = gone; gone = null; f(); } removeEventListener('pagehide', end); };
+    if (gone) { setTimeout(end, 6500); addEventListener('pagehide', end); }
+    toast(text, 'ok', () => { if (attempt(() => M.store.apply(back), 'Como estaba')) undone = true; });
+    return true;
+  }
+
   /* Movimiento: lo que se cierra se va, lo elegido se desliza y la portada crece hasta su ficha.
      Todo es adorno: la acción ya ocurrió y nada espera por la animación. */
   const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -2694,7 +2732,7 @@ window.M = window.M || {};
     const i = M.store.all('taxonomy').filter(t => t.level === 1).findIndex(t => t.id === d.id);
     return 't' + (i % 6);
   }
-  Object.assign(M, { ui: { mark, tone, icon, svg, btn, iconBtn, badge, bar, progress, stars, emptyState, tabs, toast, attempt, modal, confirmBox, form, formModal, table } });
+  Object.assign(M, { ui: { mark, tone, icon, svg, btn, iconBtn, badge, bar, progress, stars, emptyState, tabs, toast, attempt, erase, modal, confirmBox, form, formModal, table } });
 })(window.M);
 </script>
 <script>
@@ -2886,7 +2924,7 @@ window.M = window.M || {};
   const tone = { terminado: 'pos', completado: 'pos', leyendo: 'info', en_curso: 'info', pendiente: 'mute' };
   const lessonsOf = id => store.all('lessons').filter(l => l.course_id === id).sort((a, b) => a.position - b.position);
   const recordRows = (rows, render) => rows.length ? h('ul.rows', rows.map(render)) : null;
-  const removeRow = (t, row, what) => iconBtn('trash', 'Eliminar', () => confirmBox('Eliminar ' + what, 'Esta acción no se puede deshacer.', 'Eliminar', () => attempt(() => store.apply([del(t, row.id)]), 'Eliminado')));
+  const removeRow = (t, row, what) => iconBtn('trash', 'Eliminar', () => confirmBox('Eliminar ' + what, '¿Lo quitas de tu lista?', 'Eliminar', () => M.ui.erase([del(t, row.id)], 'Eliminado')));
 
   /** Operaciones para dejar los autores de un registro tal como se escribieron. */
   function authorOps(targetId, text) {
@@ -3088,12 +3126,11 @@ window.M = window.M || {};
   function deleteRecord(rec, done) {
     const spec = KINDS[rec.kind];
     const cert = rec.kind === 'certification';
-    confirmBox(cert ? 'Borrar certificado' : 'Eliminar ' + spec.one.toLowerCase(), cert ? '«' + rec.title + '» y su archivo se borran de tu cuenta. ' + (M.originOf(rec)?.kind === 'course' ? 'El curso se queda. ' : '') + 'No se puede deshacer.'
-      : '«' + rec.title + '» se eliminará junto con sus sesiones, notas y conexiones. No se puede deshacer.', cert ? 'Borrar' : 'Eliminar', async () => {
+    confirmBox(cert ? 'Borrar certificado' : 'Eliminar ' + spec.one.toLowerCase(), cert ? '«' + rec.title + '» y su archivo se borran de tu cuenta. ' + (M.originOf(rec)?.kind === 'course' ? 'El curso se queda.' : '')
+      : '«' + rec.title + '» se eliminará junto con sus sesiones, notas y conexiones.', cert ? 'Borrar' : 'Eliminar', async () => {
       const paths = [rec.cover_path, rec.document_path].filter(Boolean);
       const orphanAuthors = store.authorsOf(rec.id).filter(a => store.linksOf(a.id).every(x => x.other.id === rec.id) && !a.tags.length);
-      if (!attempt(() => store.apply([del('nodes', rec.id), ...orphanAuthors.map(a => del('nodes', a.id))]), cert ? 'Certificado borrado' : 'Eliminado')) return;
-      for (const p of paths) await M.files.remove(p);
+      if (!M.ui.erase([del('nodes', rec.id), ...orphanAuthors.map(a => del('nodes', a.id))], cert ? 'Certificado borrado' : 'Eliminado', () => paths.forEach(p => M.files.remove(p)))) return;
       done?.();
     });
   }
@@ -4009,18 +4046,18 @@ window.M = window.M || {};
     const add = l => l.reduce((n, s) => n + (s.credits || 0), 0), main = list.filter(s => s.term !== 'Optativas');
     if (main.length < list.length && main.length > 5) list = main;
     // Cada período se compara con el total que trae escrito
-    let checked = 0, wrong = 0;
+    let checked = 0, wrong = 0; const doubts = [];
     for (const b of new Set(list.map(s => s.block))) {
       const own = list.filter(s => s.block === b);
       if (b.total == null) continue;
       if (add(own) === b.total || b.sums.includes(add(own))) checked++;
-      else { wrong++; const none = own.filter(s => s.credits == null); if (none.length === 1 && b.total > add(own) && b.total - add(own) <= 12) { none[0].credits = b.total - add(own); wrong--; checked++; } }
+      else { wrong++; const none = own.filter(s => s.credits == null); if (none.length === 1 && b.total > add(own) && b.total - add(own) <= 12) { none[0].credits = b.total - add(own); wrong--; checked++; } else doubts.push({ term: b.name, total: b.total }); }
     }
     if (out.total_credits < add(list) * .6) out.total_credits = null; // no era el total de la carrera
     const total = add(list), blank = list.filter(s => s.credits == null);
     if (blank.length === 1 && out.total_credits > total && out.total_credits - total <= 12) blank[0].credits = out.total_credits - total;
     const order = [...new Set(raw.map(s => s.block.name))];
-    out.stated = out.total_credits; out.checked = checked; out.wrong = wrong;
+    out.stated = out.total_credits; out.checked = checked; out.wrong = wrong; out.doubts = doubts;
     out.subjects = list.sort((a, b) => order.indexOf(a.term) - order.indexOf(b.term)).map(({ block, twice, ...s }) => s);
     // Si las materias cuadran período por período, manda su suma: el total escrito estaba mal
     const open = list.some(s => !s.credits); // electivas o pasantías sin créditos escritos: ahí el total del PDF sabe más
@@ -4112,13 +4149,40 @@ window.M = window.M || {};
     return ops;
   }
 
-  /** Resumen de lo leído, para revisarlo antes de guardar. */
+  /** Lo leído, para corregirlo ahí mismo antes de guardar: nombre, créditos o quitar la materia. */
   function preview(read) {
-    const terms = [...new Set(read.subjects.map(s => s.term))], credits = sum(read.subjects), ok = read.subjects.filter(s => s.status === 'aprobada').length;
-    const short = credits && read.total_credits > credits;
-    return h('div.read-box', h('p', h('b', M.plural(read.subjects.length, 'materia', 'materias')), credits ? ' · ' + M.num(credits, 1) + ' créditos' : '', ok ? ' · ' + M.plural(ok, 'aprobada', 'aprobadas') : ''),
-      short ? h('p', 'La carrera suma ' + read.total_credits + ' créditos: el resto son electivas o prácticas que el PDF no detalla.') : null,
-      h('div.read-list', terms.map(t => [h('h4', t || 'Sin período'), h('ul', read.subjects.filter(s => s.term === t).map(s => h('li', h('span', s.title), h('small', [s.code, s.credits != null ? s.credits + ' cr' : null, s.grade].filter(Boolean).join(' · ')))))])));
+    const box = h('div.read-box'), count = h('p'), note = h('p'), warn = h('button.read-fix', { type: 'button', onclick: () => box.querySelector('h4.off')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) });
+    const list = h('div.read-list'), heads = [];
+    const tell = () => {
+      const all = read.subjects, credits = sum(all), ok = all.filter(s => s.status === 'aprobada').length;
+      count.replaceChildren(h('b', M.plural(all.length, 'materia', 'materias')), credits ? ' · ' + M.num(credits, 1) + ' créditos' : '', ok ? ' · ' + M.plural(ok, 'aprobada', 'aprobadas') : '');
+      note.textContent = credits && read.total_credits > credits ? 'La carrera suma ' + read.total_credits + ' créditos: el resto son electivas o prácticas que el PDF no detalla.' : '';
+      let off = 0;
+      for (const { t, el } of heads) {
+        const d = (read.doubts || []).find(x => x.term === t), mine = sum(all.filter(s => s.term === t)), bad = !!d && mine !== d.total;
+        off += bad;
+        el.className = bad ? 'off' : '';
+        el.replaceChildren(t || 'Sin período', bad ? h('small', 'Suma ' + M.num(mine, 1) + ' · el PDF dice ' + M.num(d.total, 1)) : '');
+      }
+      warn.textContent = 'Revisa ' + M.plural(off, 'período', 'períodos') + ': los créditos no cuadran con el PDF';
+      warn.hidden = !off; note.hidden = !note.textContent;
+    };
+    const enter = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
+    const line = s => {
+      const li = h('li', h('input.read-name', { type: 'text', value: s.title, 'aria-label': 'Materia ' + s.title, maxLength: 200, onkeydown: enter, onchange: e => { const v = e.target.value.trim(); if (v) s.title = v; e.target.value = s.title; } }),
+        s.grade ? h('small', s.grade) : null,
+        h('input.read-cr', { type: 'text', inputMode: 'decimal', value: s.credits ?? '', placeholder: '–', 'aria-label': 'Créditos de ' + s.title, onkeydown: enter, onchange: e => {
+          const v = e.target.value.trim().replace(',', '.'), n = Number(v);
+          if (v === '') s.credits = null; else if (n >= 0 && n <= 100) s.credits = n;
+          e.target.value = s.credits ?? ''; tell();
+        } }), h('small', 'cr'),
+        h('button.read-out', { type: 'button', 'aria-label': 'Quitar ' + s.title, onclick: () => { read.subjects.splice(read.subjects.indexOf(s), 1); li.remove(); tell(); } }, M.ui.icon('x', 14)));
+      return li;
+    };
+    for (const t of new Set(read.subjects.map(s => s.term))) { const el = h('h4'); heads.push({ t, el }); list.append(el, h('ul', read.subjects.filter(s => s.term === t).map(line))); }
+    box.append(count, warn, note, list);
+    tell();
+    return box;
   }
 
   const READER = 'https://claude.ai/artifact/CUerVM33FTURWJu4pmiJxL';
@@ -4191,7 +4255,7 @@ window.M = window.M || {};
       { k: 'title', label: 'Materia', req: true, wide: true }, { k: 'term', label: 'Período', list: terms.filter(Boolean) }, { k: 'code', label: 'Código' },
       { k: 'credits', label: 'Créditos', type: 'number', min: 0, max: 100 }, { k: 'grade', label: 'Nota' }, { k: 'status', label: 'Estado', type: 'select', options: M.E.subjectStatus, req: true }
     ], s || { term: list.at(-1)?.term, status: 'pendiente' }, v => store.apply([s ? upd('subjects', { id: s.id, ...v }) : add('subjects', { ...v, degree_id: rec.id, position: (list.at(-1)?.position ?? -1) + 1 })]),
-    s ? { extra: close => [btn('Borrar', () => { close(); attempt(() => store.apply([del('subjects', s.id)]), 'Materia borrada'); }, { icon: 'trash' })] } : {});
+    s ? { extra: close => [btn('Borrar', () => { close(); M.ui.erase([del('subjects', s.id)], 'Materia borrada'); }, { icon: 'trash' })] } : {});
     // Al lado de cada materia, la habilidad que suma en el radar; al tocarla se cambia
     const model = M.classifier(), skillOf = s => {
       const x = { name: s.title, ...model.of(null, s.title) }, label = x.skills.map(k => k.name).join(', ') || (x.generic ? 'Sin peso' : 'Sin clasificar');
@@ -5089,7 +5153,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       links.length ? [...groups].map(([kind, list]) => [h('h4.group', KINDS[kind].many), h('ul.rows', list.map(x => h('li', icon(KINDS[kind].icon, 16),
         h('a.grow', { href: '#/' + KINDS[kind].route + '/' + x.other.id }, x.other.title, x.link.note && h('small', x.link.note)),
         badge(x.link.relation === 'desarrolla' && !x.outgoing ? 'Contribuye' : E.relation[x.link.relation]),
-        iconBtn('x', 'Quitar conexión', () => attempt(() => store.apply([del('links', x.link.id)]), 'Conexión quitada')))))])
+        iconBtn('x', 'Quitar conexión', () => M.ui.erase([del('links', x.link.id)], 'Conexión quitada')))))])
         : emptyState('Sin conexiones. Relaciónalo con libros, cursos o investigaciones.'),
       secondDegree(rec, links));
   }
@@ -5582,7 +5646,7 @@ window.M = window.M || {};
   const DAYS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
   const weekday = s => (parse(s).getDay() + 6) % 7 + 1;
   const nodeOptions = () => store.all('nodes').filter(n => !['author'].includes(n.kind)).map(n => [n.id, KINDS[n.kind].one + ' · ' + n.title]);
-  const remove = (t, row, what) => iconBtn('trash', 'Eliminar', () => confirmBox('Eliminar ' + what, '«' + row.title + '» se eliminará.', 'Eliminar', () => attempt(() => store.apply([del(t, row.id)]), 'Eliminado')));
+  const remove = (t, row, what) => iconBtn('trash', 'Eliminar', () => confirmBox('Eliminar ' + what, '«' + row.title + '» se eliminará.', 'Eliminar', () => M.ui.erase([del(t, row.id)], 'Eliminado')));
 
   function editActivity(a, preset = {}) {
     formModal(a ? 'Editar actividad' : 'Nueva actividad', [
@@ -5981,13 +6045,14 @@ window.M = window.M || {};
   const newStage = (route, title, detail = {}) => { const id = M.uid(); store.apply([add('nodes', { id, kind: 'route', title, disambiguator: route }), add('routes', { id, ...detail })]); };
   function editPath(old) {
     formModal(old ? 'Cambiar nombre del programa' : 'Nuevo programa de aprendizaje', [{ k: 'name', label: 'Nombre', req: true, wide: true }], old ? { name: old } : {}, v => {
-      const name = v.name.trim();
+      const name = String(v.name || '').trim();
+      if (!name) throw new M.StoreError('Nombre: es obligatorio', 'name');
       if (name !== old && paths().includes(name)) throw new M.StoreError('Ya tienes un programa con ese nombre');
       if (!old) { path = name; inside = true; newStage(name, 'Etapa 1'); }
       else if (name !== old) { path = name; store.apply(stages().filter(x => pathOf(x) === old).map(x => upd('nodes', { id: x.id, disambiguator: name }))); }
     });
   }
-  const removePath = name => confirmBox('Eliminar programa', '«' + name + '» y sus etapas se eliminarán. Su contenido sigue en la biblioteca.', 'Eliminar', () => attempt(() => store.apply(stages().filter(x => pathOf(x) === name).map(x => del('nodes', x.id))), 'Programa eliminado'));
+  const removePath = name => confirmBox('Eliminar programa', '«' + name + '» y sus etapas se eliminarán. Su contenido sigue en la biblioteca.', 'Eliminar', () => M.ui.erase(stages().filter(x => pathOf(x) === name).map(x => del('nodes', x.id)), 'Programa eliminado'));
   const stepsOf = id => store.db.links.filter(l => l.relation === STEP && l.source_id === id).sort((a, b) => (a.position || 0) - (b.position || 0))
     .map(link => ({ link, rec: store.record(link.target_id) })).filter(x => x.rec && IN_ROUTE.includes(x.rec.kind));
 
@@ -6067,14 +6132,14 @@ window.M = window.M || {};
       const open = unfolded.has(stage.id) ? unfolded.get(stage.id) : !!now;
       return h('section.card.stage' + (now ? '.now' : '') + (open ? '.open' : ''),
         h('header', { onclick: e => { if (e.target.closest('button,a')) return; const el = e.currentTarget.parentElement; unfolded.set(stage.id, el.classList.toggle('open')); } }, h('div', h('h3', stage.title), h('small.muted', [stage.starts_on && M.fdate(stage.starts_on), stage.ends_on && M.fdate(stage.ends_on)].filter(Boolean).join(' – ') || 'Sin fechas', now ? ' · Ahora' : '')),
-          h('div.tools', iconBtn('edit', 'Editar etapa', () => editStage(stage)), iconBtn('trash', 'Eliminar etapa', () => confirmBox('Eliminar etapa', '«' + stage.title + '» se eliminará. Su contenido sigue en la biblioteca.', 'Eliminar', () => attempt(() => store.apply([del('nodes', stage.id)]), 'Eliminada'))))),
+          h('div.tools', iconBtn('edit', 'Editar etapa', () => editStage(stage)), iconBtn('trash', 'Eliminar etapa', () => confirmBox('Eliminar etapa', '«' + stage.title + '» se eliminará. Su contenido sigue en la biblioteca.', 'Eliminar', () => M.ui.erase([del('nodes', stage.id)], 'Eliminada'))))),
         stage.description ? h('p.muted', stage.description) : null,
         ends ? h('p.muted', 'Con los días sumados termina el ' + M.fdate(ends) + ' (+' + M.span(late) + ')') : null,
         counted.length ? h('div.stage-progress', M.ui.progress(done / counted.length), h('small.muted', done + ' de ' + counted.length)) : null,
         h('ul', steps.map(x => h('li', icon(KINDS[x.rec.kind].icon, 14),
           h('a' + (isDone(x.rec) ? '.done' : ''), { href: '#/' + KINDS[x.rec.kind].route + '/' + x.rec.id, onclick: e => { e.preventDefault(); M.openEdit(KINDS[x.rec.kind].route, { kind: x.rec.kind, id: x.rec.id }); } },
             h('span.stage-title', x.rec.title), h('small', M.siteLine(x.rec, x.rec.kind === 'course' ? x.rec.platform || x.rec.institution || '' : KINDS[x.rec.kind].one))),
-          iconBtn('x', 'Quitar de la etapa', () => M.ui.confirmBox('Quitar de la etapa', '«' + x.rec.title + '» sale de esta etapa. No se borra de tu biblioteca.', 'Quitar', () => attempt(() => store.apply([del('links', x.link.id)]), 'Quitado de la etapa')))))),
+          iconBtn('x', 'Quitar de la etapa', () => M.ui.confirmBox('Quitar de la etapa', '«' + x.rec.title + '» sale de esta etapa. No se borra de tu biblioteca.', 'Quitar', () => M.ui.erase([del('links', x.link.id)], 'Quitado de la etapa')))))),
         btn('Añadir', () => addStep(stage), { icon: 'plus' }));
     })));
   }
@@ -6340,14 +6405,17 @@ window.M = window.M || {};
     const tab = NAV.findIndex(g => g[1].some(p => p[0] === path)), from = lastTab;
     lastTab = tab;
     const tool = (ic, label, attrs) => h((attrs.href ? 'a' : 'button') + '.bar-tool' + (attrs.href === '#/' + path ? '.on' : ''), { type: attrs.href ? null : 'button', title: label, 'aria-label': label, ...attrs }, icon(ic, 18));
-    document.getElementById('bar').replaceChildren(
-      h('a.brand', { href: '#/', 'aria-label': 'mentis, inicio' }, h('span', 'mentis')),
-      h('div.bar-nav', NAV.map(([label, pages], i) => {
-        const on = pages.some(p => p[0] === path), moves = on && from >= 0 && from !== i;
-        const link = h('a' + (on ? '.on' : '') + (moves ? '.slide' : ''), { href: '#/' + pages[0][0], 'aria-current': on ? 'page' : null, 'aria-label': label },
-          icon(['house', 'book', 'calendar'][i], 21), h('span', label));
-        return link;
-      })),
+    // El menú se crea una vez y ya no se quita: solo cambia cuál está marcado
+    const host = document.getElementById('bar');
+    if (!host.querySelector('.bar-nav')) host.replaceChildren(h('a.brand', { href: '#/', 'aria-label': 'mentis, inicio' }, h('span', 'mentis')),
+      h('div.bar-nav', NAV.map(([label, pages], i) => h('a', { href: '#/' + pages[0][0], 'aria-label': label }, icon(['house', 'book', 'calendar'][i], 21), h('span', label)))));
+    host.querySelectorAll('.bar-nav a').forEach((a, i) => {
+      const on = i === tab;
+      a.className = (on ? 'on' : '') + (on && from >= 0 && from !== i ? ' slide' : '');
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    host.querySelectorAll(':scope>:is(.bar-find,.bar-tools)').forEach(e => e.remove());
+    host.append(
       h('button.bar-find', { type: 'button', 'aria-label': findLabel(path), onclick: () => find(route().path) }, icon('search', 22)),
       h('div.bar-tools', tool('search', 'Buscar (⌘K)', { onclick: () => M.palette() }),
         // En el teléfono los tres iconos y el «+» van arriba: no tapan ninguna tarjeta
@@ -6363,14 +6431,10 @@ window.M = window.M || {};
         (path === NAV[0][1][0][0] || path === 'ajustes') ? tool('settings', 'Ajustes', { href: '#/ajustes' }) : null));
   }
 
-  /* Teléfono: el «+» se aparta al bajar y vuelve al subir, para no tapar lo que se está leyendo */
-  let lastY = 0;
-  addEventListener('scroll', () => {
-    const y = scrollY;
-    if (Math.abs(y - lastY) < 8) return;
-    document.body.classList.toggle('scrolled-down', y > lastY && y > 80);
-    lastY = y;
-  }, { passive: true });
+  // Al cerrarse el teclado, el iPhone puede dejar lo fijo corrido hacia arriba: un toque de scroll lo recoloca
+  addEventListener('focusout', () => setTimeout(() => {
+    if (matchMedia('(max-width:700px)').matches && visualViewport?.offsetTop > 0 && !document.activeElement?.matches('input,textarea,select')) scrollTo(scrollX, scrollY);
+  }, 120));
 
   /* Deslizar de lado cambia de sección en la biblioteca */
   let touch = null;
