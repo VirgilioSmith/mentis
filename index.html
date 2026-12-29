@@ -3636,20 +3636,22 @@ window.M = window.M || {};
 
   const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const NTH = '(?:primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|sext[oa]|se[pt]+im[oa]|octav[oa]|noven[oa]|decim[oa] ?(?:primer|segund|tercer|cuart|quint|sext)?[oa]?|undecim[oa]|duodecim[oa]|\\d{1,2}(?:er|ro|do|to|mo|vo|no)?\\.?|[ivx]{1,5})';
-  const PERIOD = '(?:cuatrimestre|semestre|trimestre|bimestre|periodo(?: cuatrimestral| semestral| trimestral| academico)?|nivel|bloque|term)';
+  const PERIOD = '(?:cuatrimestre|semestre|tr?ime[a-z]{0,2}stre|bimestre|periodo(?: cuatrimestral| semestral| trimestral| academico)?|nivel|bloque|term)';
   const MONTH = '(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|jul(?:io)?|ago(?:sto)?|sep(?:tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)';
   const TERM = new RegExp('(?:^|[^a-z0-9])(' + NTH + ' ' + PERIOD + '(?![a-z])|' + PERIOD + '(?: numero)? ?:? ?(?:no?\\.? ?)?(?:\\d{4} ?- ?\\d{1,2}|\\d{1,2}|[ivx]{1,5})(?![a-z0-9])|' + MONTH + '\\.? ?[-–/a] ?' + MONTH + '\\.?(?: de)? ?\\d{4}|(?:19|20)\\d{2} ?- ?[1-4](?!\\d))(?: (?:19|20)\\d{2}(?: ?- ?\\d{1,2})?)?', 'i');
+  const PART = new RegExp('^(?:[ivx]{1,5} ciclo|modulo (?:no?\\.? ?)?(?:[ivx]{1,5}|\\d{1,2})|' + NTH + ' modulo)$', 'i'); // solo si es lo único que dice la casilla
+  const SEASON = new RegExp('^' + MONTH + ' ?[-–/a] ?' + MONTH + '$', 'i');
   const YEAR = new RegExp('^' + NTH + ' ano$', 'i');
   const CODE = /^(?:[A-ZÑ]{1,3}-)?[A-ZÑ]{2,6}-?[\dO][\dXO]{1,4}(?:-?[A-Z]{1,2}|-\d)?\.?$/;
-  const LOOSE = /^(?:(?=.*\d)(?=.*[A-ZÑ])[A-ZÑ\d-]{4,9}\|?|OPT[A-Z]*)$/; // solo vale dentro de la columna de códigos
+  const LOOSE = /^(?:(?=.*\d)(?=.*[A-ZÑ])[A-ZÑ\d-]{4,10}[|*]?|OPT[A-Z]*)$/; // solo vale dentro de la columna de códigos
   const DEGREE = /\b(licenciatura|licenciad[oa]|ingenieria|maestria|master|magister|mba|doctorado|especialidad|especializacion|tecnico (?:superior|universitario|en)|tecnicatura|tecnologo|diplomado|arquitectura|medicina|enfermeria|doctor en)\b/i;
   const LEVEL = t => /^\W*(?:tecnic|tecnolog)|tecnico superior|tecnicatura/i.test(t) ? 'tecnico' : /maestr|master|magister|mba/i.test(t) ? 'maestria' : /doctorado/i.test(t) ? 'doctorado' : /especiali/i.test(t) ? 'especialidad' : /tecnic|tecnolog/i.test(t) && !/licenc|ingenier/i.test(t) ? 'tecnico' : /diplomado/i.test(t) ? 'diplomado' : t ? 'licenciatura' : null;
   const SCHOOL = /\b(universidad|instituto tecn(?:olog)?ico|instituto superior|instituto especializado|politecnic[oa]|university|escuela superior)\b/i;
   // Hay pensum que no dicen de quién son: se reconocen por su web, sus siglas o por la forma de sus códigos
   const SCHOOLS = [[/itla\.edu|\bITLA\b|OAI-001/, 'Instituto Tecnológico de Las Américas (ITLA)'], [/intec\.edu|\bINTEC\b|\bAHO10[12]\b/, 'Instituto Tecnológico de Santo Domingo (INTEC)'], [/unapec\.edu|\bUNAPEC\b|\bUnapec\b/, 'Universidad APEC (UNAPEC)'],
     [/isfodosu|\bCGO-100\b/i, 'Instituto Superior de Formación Docente Salomé Ureña (ISFODOSU)'], [/uapa\.edu|\bUAPA\b|mediante el decreto 230 del 12 de octubre/, 'Universidad Abierta para Adultos (UAPA)'], [/unicaribe|UNICARIBE/, 'Universidad del Caribe (UNICARIBE)'],
-    [/uafam|\bUAFAM\b|\bCBA-100\b/, 'Universidad Agroforestal Fernando Arturo de Meriño (UAFAM)'], [/ucsd|\bUCSD\b/, 'Universidad Católica Santo Domingo (UCSD)'], [/ufhec|UFHEC/, 'Universidad Federico Henríquez y Carvajal (UFHEC)'], [/\bESP-1100\b[^]*\bIDI-?11\d\d\b/, 'Universidad Federico Henríquez y Carvajal (UFHEC)'], [/C[oó]digo de la Carrera \d{7}/, 'Universidad Católica Santo Domingo (UCSD)'], [/unnatec/i, 'Universidad Nacional Tecnológica (UNNATEC)'],
-    [/unphu/i, 'Universidad Nacional Pedro Henríquez Ureña (UNPHU)'], [/uteco/i, 'Universidad Tecnológica del Cibao Oriental (UTECO)'], [/pucmm/i, 'Pontificia Universidad Católica Madre y Maestra (PUCMM)'], [/unibe\.edu|\bUNIBE\b/, 'Universidad Iberoamericana (UNIBE)'], [/utesa/i, 'Universidad Tecnológica de Santiago (UTESA)'],
+    [/uafam|\bUAFAM\b|\bCBA-100\b/, 'Universidad Agroforestal Fernando Arturo de Meriño (UAFAM)'], [/ucsd|\bUCSD\b/, 'Universidad Católica Santo Domingo (UCSD)'], [/ufhec|UFHEC/, 'Universidad Federico Henríquez y Carvajal (UFHEC)'], [/\bPSI-1100\b[^]*\b(?:TEO|MAT|ESP)-\d{4}\b|\bESP-1100\b[^]*\bIDI-?11\d\d\b/, 'Universidad Federico Henríquez y Carvajal (UFHEC)'], [/C[oó]digo de la Carrera:? \d{7}/, 'Universidad Católica Santo Domingo (UCSD)'], [/unnatec/i, 'Universidad Nacional Tecnológica (UNNATEC)'],
+    [/unphu|VCAC-200-FMT|\bMin\. ?CR\b/i, 'Universidad Nacional Pedro Henríquez Ureña (UNPHU)'], [/uteco/i, 'Universidad Tecnológica del Cibao Oriental (UTECO)'], [/pucmm|Leyenda T Horas Te[oó]ricas P Horas Pr[aá]cticas C Cr[eé]ditos/i, 'Pontificia Universidad Católica Madre y Maestra (PUCMM)'], [/unibe\.edu|\bUNIBE\b/, 'Universidad Iberoamericana (UNIBE)'], [/utesa/i, 'Universidad Tecnológica de Santiago (UTESA)'],
     [/\bUASD\b|uasd\.edu/, 'Universidad Autónoma de Santo Domingo (UASD)'], [/ucateci/i, 'Universidad Católica del Cibao (UCATECI)'], [/\bUCNE\b|ucne\.edu/, 'Universidad Católica Nordestana (UCNE)'], [/unicda/i, 'Universidad Domínico Americano (UNICDA)'], [/\bUCE\b|uce\.edu/, 'Universidad Central del Este (UCE)'], [/udoym|\bO ?& ?M\b/i, 'Universidad Dominicana O&M']];
   // En los nombres gritados en mayúsculas se bajan, dejando romanos y siglas cortas
   const SMALL = /^(de|del|la|las|los|el|y|e|en|a|para|al|con|por|o|u|su|sus)$/i;
@@ -3666,15 +3668,19 @@ window.M = window.M || {};
   /** Las palabras de una hoja, puestas en renglones y con los códigos partidos ya unidos. */
   function linesOf(page) {
     const words = [];
+    const printed = new Map(); // hay PDF que imprimen dos veces lo mismo, para que se vea más negro
     for (const it of page.items) {
       if (!it.str.trim()) continue;
+      const same = plain(it.str).toUpperCase().trim(), twins = printed.get(same) || [];
+      if (twins.some(z => Math.abs(z.x - it.x) < 1.5 && Math.abs(z.y - it.y) < 1.5)) continue;
+      printed.set(same, [...twins, it]);
       const unit = it.w / Math.max(1, it.str.length); // cada palabra toma su parte del ancho del trozo
-      for (const m of it.str.replace(/[‐‑‒−]/g, '-').matchAll(/\S+/g)) words.push({ t: m[0], x: it.x + m.index * unit, x2: it.x + (m.index + m[0].length) * unit, y: it.y, s: it.s || 8 });
+      for (const m of it.str.replace(/[‐‑‒−]/g, '-').matchAll(/\S+/g)) words.push({ t: m[0].replace(/^(\d{1,2})\(\d.*$/, '$1'), x: it.x + m.index * unit, x2: it.x + (m.index + m[0].length) * unit, y: it.y, s: it.s || 8 }); // «3(2-0-1)» son 3 créditos
     }
     words.sort((a, b) => a.y - b.y || a.x - b.x);
     const lines = [];
     for (const w of words) {
-      const l = lines.findLast(l => w.y - l.y < 12 && Math.abs(l.y - w.y) <= Math.min(2.4, w.s * .3));
+      const l = lines.findLast(l => w.y - l.y < 12 && Math.abs(l.y - w.y) <= Math.min(3.2, w.s * .3));
       if (l) l.words.push(w); else lines.push({ y: w.y, words: [w] });
     }
     for (const l of lines) {
@@ -3682,7 +3688,10 @@ window.M = window.M || {};
       for (let i = 0; i < l.words.length - 1; i++) {
         const a = l.words[i], b = l.words[i + 1], gap = b.x - a.x2;
         // Trozos pegados de una misma palabra, y «MAT 101» o «MAT -101», que es un solo código
-        const glue = gap < Math.max(.6, a.s * .13), code = gap < (/^-/.test(b.t) ? 14 : 9) && (/^[A-ZÑ]{2,6}-?$/.test(a.t) && /^-?\d[\dX]{2,3}[A-Z]?\.?$/.test(b.t) && (/-$/.test(a.t) || /^-/.test(b.t) || a.t.length > 2 && /^\d{3,4}[A-Z]?$/.test(b.t) && i === 0));
+        const glue = gap < Math.max(.6, a.s * .13), code = gap < (/^-/.test(b.t) ? 14 : 9) && (/^[A-ZÑ]{2,6}-?$/.test(a.t) && /^-?\d[\dX]{2,3}[A-Z]?(?:-[A-Z])?\.?$/.test(b.t) && (/-$/.test(a.t) || /^-/.test(b.t) || a.t.length > 2 && /^\d{3,4}[A-Z]?$/.test(b.t) && i === 0));
+        // «MLL - 511»: la raya va suelta
+        if (b.t === '-' && /^[A-ZÑ]{2,6}$/.test(a.t) && gap < 16 && (l.words[i + 2] ? /^\d{1,4}$/.test(l.words[i + 2].t) && l.words[i + 2].x - b.x2 < 14 || l.words[i + 2].x - b.x2 > 8 : true)) { l.words.splice(i, 2, { ...a, t: a.t + '-', x2: b.x2 }); i = Math.max(-1, i - 2); continue; }
+        if (/^[A-ZÑ]{2,4}$/.test(a.t) && /^-E\d\d-[TP]\*?$/.test(b.t) && gap < 9) { l.words.splice(i, 2, { ...a, t: a.t + b.t, x2: b.x2 }); continue; }
         if (glue && !(CODE.test(a.t) && isWord(b.t) && b.t.length > 2)) { l.words.splice(i, 2, { ...a, t: a.t + b.t, x2: b.x2 }); i = Math.max(-1, i - 2); }
         else if (/^[A-ZÑ]{2,6}-\d{1,2}$/.test(a.t) && /^\d{2}$/.test(b.t) && gap < 6) { l.words.splice(i, 2, { ...a, t: a.t + b.t, x2: b.x2 }); i = Math.max(-1, i - 2); }
         else if (code) { l.words.splice(i, 2, { ...a, t: a.t.replace(/-$/, '') + '-' + b.t.replace(/^-/, ''), x2: b.x2 }); i = Math.max(-1, i - 2); }
@@ -3692,10 +3701,11 @@ window.M = window.M || {};
     lines.forEach((l, i) => l.words.forEach(w => {
       if (!/^[A-ZÑ]{2,6}-$/.test(w.t)) return;
       for (const n of lines.slice(i + 1, i + 4)) {
-        const d = n.y - l.y < w.s * 1.9 && n.words.find(z => /^\d{2,4}[A-Z]?$/.test(z.t) && Math.abs(z.x - w.x) < 16);
+        const d = n.y - l.y < w.s * 2.1 && n.words.find(z => /^\d{2,4}[A-Z]?$/.test(z.t) && Math.abs(z.x - w.x) < 16);
         if (d) { w.t += d.t; n.words.splice(n.words.indexOf(d), 1); return; }
       }
     }));
+    for (const l of lines) for (const w of l.words) if (/^\d{1,2}\(\d/.test(w.t)) w.t = w.t.replace(/\(.*/, '');
     return lines.filter(l => l.words.length).map(l => ({ ...l, text: l.words.map(w => w.t).join(' ') }));
   }
   /** Agrupa posiciones cercanas en columnas. */
@@ -3712,26 +3722,52 @@ window.M = window.M || {};
     return out;
   }
 
+  /** Tablas sin códigos: columnas de nombres seguidos de sus créditos. Al nombre se le pone delante un código vacío. */
+  function uncoded(lines) {
+    const found = [];
+    for (const l of lines) {
+      let seg = null; const all = [];
+      l.words.forEach((w, i) => {
+        const p = l.words[i - 1], gap = p ? w.x - p.x2 : 99;
+        if (isNumber(w.t) && seg && (gap > 7 || seg.nums.length)) return seg.nums.push(w);
+        if (!seg || seg.nums.length || gap > 45) all.push(seg = { name: [], nums: [] });
+        seg.name.push(w);
+      });
+      for (const g of all) {
+        const f = plain(g.name.map(w => w.t).join(' ')).trim();
+        if (!g.nums.length || f.replace(/[^a-z]/gi, '').length < 4 || !isWord(g.name[0].t) || /\btotal|credito|^horas|\bhoras$|^ano\b|^periodo|^trimestre|^cuatrimestre|^semestre|pagina|version|telefono|^tel\b|duracion/i.test(f) || value(g.nums.at(-1).t) > 300) continue;
+        found.push({ w: { t: '', x: g.name[0].x - .2, x2: g.name[0].x - .2, y: l.y, s: g.name[0].s, none: true, end: g.name.at(-1).x2 }, l, first: g.name[0], nums: g.nums });
+      }
+    }
+    const cols = columnsOf(found, c => c.w.x, 5).filter(c => c.all.length >= 3 && columnsOf(c.all.flatMap(a => a.nums), mid, 4.5).some(n => n.all.length >= c.all.length * .7));
+    for (const c of cols) { c.bare = true; for (const a of c.all) a.l.words.splice(a.l.words.indexOf(a.first), 0, a.w); }
+    return cols;
+  }
+
   /** De las hojas del PDF a la carrera y sus materias. Devuelve null si no reconoce materias. */
   function readDegree(pages) {
     const out = { title: '', institution: '', level: null, total_credits: null }, raw = [], blocks = [];
-    let now = { year: '', term: '' }, creditX = null, gradeX = [], serial = 0, block = null, after = false; const ends = [];
+    let now = { year: '', term: '' }, creditX = null, gradeX = [], serial = 0, block = null, after = false, many = false, footX = 0, typed = false, sideX = null, sideFirst = false, firm = false, season = '', seasons = 0; const ends = [];
     const everything = [];
-    for (const page of pages) {
-      const lines = linesOf(page);
+    const sheets = pages.map(linesOf), dated = sheets.flat().filter(l => cellsOf(l.words, 14).some(c => { const f = plain(c.text).trim(); return f.length < 45 && TERM.test(f) || PART.test(f); })).length;
+    choices(sheets);
+    for (const [n, page] of pages.entries()) {
+      const lines = sheets[n];
       everything.push(lines);
       for (const l of lines) {
-        const t = plain(l.text).match(/total(?: general)?(?: de)? cred(?:itos|\.)?(?: del? (?:la )?(?:carrera|programa|plan|pensum))?[^0-9]{0,8}(\d{2,3})\b|\btotal(?: general)?:? (\d{3}) creditos/i);
-        if (t && Number(t[1] || t[2]) >= 20 && !after) { out.total_credits = Math.max(out.total_credits || 0, Number(t[1] || t[2])); l.end = Number(t[1] || t[2]); }
+        const t = plain(l.text).match(/total(?: general)?(?: de)? (?:unidades|cred(?:itos|\.)?)(?: del? (?:la )?(?:carrera|programa|plan|pensum))?[^0-9]{0,8}(\d{2,3})\b|\btotal(?: general)?:? (\d{3}) creditos|^\W*creditos (?:totales |del |de la )(?:programa|plan|pensum|carrera)?\W{0,4}(\d{2,3})\b/i);
+        if (t && Number(t[1] || t[2] || t[3]) >= (/unidades/i.test(t[0]) ? 90 : 20) && !after) { out.total_credits = Math.max(out.total_credits || 0, Number(t[1] || t[2] || t[3])); if (t[3]) firm = true; else l.end = Number(t[1] || t[2]); }
       }
       // 1. Dónde empieza cada tabla: columnas de códigos seguidos de un nombre
       const codes = lines.flatMap(l => l.words.map((w, i) => ({ w, l, next: l.words[i + 1] })).filter(c => CODE.test(c.w.t)));
       const tables = columnsOf(codes, c => c.w.x, 5).filter(c => {
-        const named = c.all.filter(a => a.next && isWord(a.next.t) && !CODE.test(a.next.t) && a.next.t.length > 1 && a.next.x - a.w.x2 < 90).length;
+        const named = c.all.filter(a => a.next && (isWord(a.next.t) && !CODE.test(a.next.t) && a.next.t.length > 1 && a.next.x - a.w.x2 < 90
+          || isNumber(a.next.t) && a.next.x - a.w.x2 > 60 && lines.some(l => l !== a.l && Math.abs(l.y - a.l.y) < a.w.s * 1.3 && l.words.some(w => isWord(w.t) && !CODE.test(w.t) && w.x > a.w.x2 && w.x < a.next.x - 20 && w.x - a.w.x2 < 90)))).length; // el nombre, en dos renglones a los lados
         return named >= 1 && named >= c.all.length * .4;
       }).reduce((list, c) => { const p = list.at(-1); if (p && c.from - p.from < 40) { p.to = c.to; p.all.push(...c.all); } else list.push(c); return list; }, []);
       const biggest = Math.max(0, ...tables.map(t => t.all.length));
-      const cols = tables.filter(t => t.all.length >= Math.min(3, biggest));
+      let cols = tables.filter(t => t.all.length >= Math.min(3, biggest));
+      if (!cols.length && dated > 1) cols = uncoded(lines);
       if (!cols.length) { for (const l of lines) heading(l.words, l); continue; }
       cols.forEach((col, n) => {
         // Dos tablas van una al lado de la otra solo si comparten altura; si no, van una debajo de otra
@@ -3739,18 +3775,24 @@ window.M = window.M || {};
         const under = Math.min(Infinity, ...cols.filter(c => c !== col && !beside(c) && span(c)[0] >= y1 - 4).map(c => Math.max(y1 + 6, span(c)[0] - 26))), over = Math.max(-1, ...cols.filter(c => c !== col && !beside(c) && span(c)[0] < y1 - 4).map(c => Math.max(span(c)[1] + 6, y0 - 26)));
         const covers = (c, y) => beside(c) && y > span(c)[0] - 26 && y < span(c)[1] + 40;
         const left = y => cols.slice(0, n).some(c => covers(c, y)) ? col.from - 4 : -1, right = y => { const c = cols.slice(n + 1).find(c => covers(c, y)); return c ? c.from - 4 : Infinity; };
-        const codeEnd = Math.min(...col.all.map(a => a.w.x)) + 8;
+        const codeEnd = col.bare ? col.from - .5 : Math.min(...col.all.map(a => a.w.x)) + 8;
         const rows = lines.filter(l => l.y >= over && l.y < under).map(l => ({ y: l.y, end: l.end, words: l.words.filter(w => mid(w) >= left(l.y) && w.x < right(l.y)) })).filter(l => l.words.length);
-        const isStart = w => col.all.some(a => a.w === w) || w.x >= col.from - 4 && w.x <= col.to + 4 && LOOSE.test(w.t);
+        const isStart = w => col.all.some(a => a.w === w) || !col.bare && w.x >= col.from - 4 && w.x <= col.to + 4 && LOOSE.test(w.t);
+        // Los números de una materia pueden ir impresos un poco más arriba o más abajo que su código
+        for (const r of [...rows]) {
+          if (r.words.some(isStart) || !r.words.every(w => isNumber(w.t) || /^[-–.*]+$/.test(w.t))) continue;
+          const to = rows.filter(z => z !== r && Math.abs(z.y - r.y) <= Math.min(8, r.words[0].s) && z.words.some(isStart) && !z.words.some(w => w.x > codeEnd && isNumber(w.t))).sort((a, b) => Math.abs(a.y - r.y) - Math.abs(b.y - r.y))[0];
+          if (to) { to.words = [...to.words, ...r.words].sort((a, b) => a.x - b.x); rows.splice(rows.indexOf(r), 1); }
+        }
         // 2. Qué es cada renglón
         for (const r of rows) {
-          r.text = r.words.map(w => w.t).join(' '); r.flat = plain(r.text);
+          r.text = r.words.map(w => w.t).filter(Boolean).join(' '); r.flat = plain(r.text);
           r.code = r.words.find(isStart) || null;
           if (r.code) continue;
-          const head = r.words.filter(w => /^(asignaturas?|materias?|clave|codigo|cr|crs|creditos?|cred|ht|hp|hi|th|calificacion|nota|letra)$/.test(plain(w.t).toLowerCase().replace(/[^a-z]/g, '')));
-          r.kind = head.length >= 2 || head.length && head.length === r.words.length ? 'head' : '';
+          const head = r.words.filter(w => /^(asignaturas?|materias?|claves?|codigo|cr|crs|creditos?|cred|creds|crdts|ht|hp|hi|th|teors|pract|inv|calificacion|nota|letra)$/.test(plain(w.t).toLowerCase().replace(/[^a-z]/g, '')));
+          r.kind = head.length >= 2 || head.length && head.length === r.words.length || /^asignaturas? t p [cu]\b/i.test(r.flat) ? 'head' : '';
           if (/\b(?:sub-?\s?)?total(?:es)?\b|\basig\./i.test(r.flat) && r.text.length < 90) r.kind = 'total';
-          if (!r.kind && r.words.length > 2 && r.words.every(w => isNumber(w.t)) && !lines.some(l => l.y === r.y && l.words.some(isStart))) r.kind = 'total';
+          if (!r.kind && (r.words.length > 2 || r.words.length === 2 && value(r.words[0].t) < 12 && value(r.words[1].t) > 7) && r.words.every(w => isNumber(w.t)) && !lines.some(l => l.y === r.y && l.words.some(isStart))) r.kind = 'total';
           const h = heading(r.words, r, true);
           if (h) { r.kind = r.kind || 'term'; r.set = h; }
           else if (!r.kind && /^(?:asignaturas |materias |listado |lista |cursos |oferta |bloques? )?(?:de )?(?:asignaturas |materias )?(?:electivas|optativas)\b/i.test(r.flat) && !r.words.some(w => isNumber(w.t)) && r.words.length < 10) { r.kind = 'term'; r.set = { term: 'Optativas' }; }
@@ -3758,18 +3800,18 @@ window.M = window.M || {};
         // Las columnas pueden moverse de una tabla a otra de la misma hoja: cada tabla se mide por su cuenta
         const pieces = [];
         for (const r of rows) { const p = pieces.at(-1); if (!p || r.kind && p.some(z => z.code)) pieces.push([r]); else p.push(r); }
-        for (const piece of pieces) if (piece.some(r => r.code)) table(piece, col, cols[0], codeEnd); else for (const r of piece) if (r.kind === 'head') headOf(r, col);
+        for (const piece of pieces) if (piece.some(r => r.code)) table(piece, col, cols[0], codeEnd); else for (const r of piece) if (r.kind === 'head') headOf(r, col, rows);
         // 7. Se recorre de arriba abajo
         const close = () => { block = null; };
         for (const r of rows) {
           if (r.end) ends.push({ n: raw.length, sum: raw.reduce((a, x) => a + (x.credits || 0), 0), of: r.end });
-          if (r.set) { now = r.set.year != null ? { year: r.set.year, term: '' } : { ...now, term: r.set.term }; close(); }
+          if (r.set) { const to = turn(r.set); if (!(block && !block.done && to.term === now.term && to.year === now.year)) close(); now = to; }
           if (r.kind === 'total' && block) { r.words.forEach(w => { if (isNumber(w.t)) block.sums.push(value(w.t)); }); const c = r.credit || creditX && r.words.find(w => isNumber(w.t) && Math.abs(mid(w) - creditX.x - col.from) <= 11); if (c && block.total == null && value(c.t) >= 5 && value(c.t) <= 45) { block.total = value(c.t); if (!r.set) block.done = true; } }
           if (!r.code) continue;
           if (!block || block.done) { block = { id: ++serial, year: now.year, term: now.term, total: null, sums: [] }; blocks.push(block); }
           const mine = rows.filter(z => z.of === r), name = mine.flatMap(z => z.name).map(w => w.t).join(' ').replace(/^[\s.…_–-]+|[\s…_–-]+$/g, '').replace(/\s+/g, ' ');
           const c = mine.map(z => z.credit).find(Boolean);
-          const s = { page, y: r.y, x: col.from, code: r.code.t.replace(/\.$/, ''), title: calmCase(name), credits: c && value(c.t) <= 20 ? value(c.t) : null, grade: null, block };
+          const s = { page, y: r.y, x: col.from, code: r.code.t.replace(/\.$/, ''), title: calmCase(name).replace(/\b[A-Z][a-z]{1,3}-\d{3}\b/g, t => t.toUpperCase()), credits: c && value(c.t) <= 20 ? value(c.t) : null, grade: null, block };
           for (const w of r.words) if (gradeX.length && w.x > codeEnd && (GRADE.test(w.t) || isNumber(w.t)) && w !== c && gradeX.some(x => Math.abs(x - mid(w)) <= 40) && (!s.grade || GRADE.test(w.t)) && w.x >= r.limit - 2) s.grade = w.t;
           if (s.grade === '--') s.grade = null;
           if (s.title.replace(/[^a-záéíóúñ]/gi, '').length > 1 && !(s.credits == null && /^ciclo\b/i.test(s.title))) raw.push(s);
@@ -3777,24 +3819,34 @@ window.M = window.M || {};
       });
     }
     /** Lo que dice el encabezado: dónde van los créditos y las notas. */
-    function headOf(r, col) {
+    function headOf(r, col, rows = []) {
       const word = w => plain(w.t).toLowerCase().replace(/[^a-z]/g, ''), before = w => word(r.words[r.words.indexOf(w) - 1] || { t: '' });
-      const cr = r.words.find(w => /^(cr|crs|cred|creds)$/.test(word(w)) && !/^(min|req)$/.test(before(w))) || (!r.words.some(w => word(w) === 'ct' || word(w) === 'horas') && r.words.find(w => /^(creditos?|uc)$/.test(word(w)) && !/^(min|req|co)$/.test(before(w))));
+      const under = w => rows.some(z => z.y < r.y && r.y - z.y < 13 && z.words.some(q => /^(req|requisitos?)$/.test(word(q)) && Math.abs(mid(q) - mid(w)) < 22)); // «Requisito» encima: son los créditos que pide, no los que da
+      if (r.words.filter(w => /^(cr|crs|creds?|crds?|crdts?|creditos?)$/.test(word(w))).length > 1) many = true;
+      const comp = r.words.find(w => word(w) === 'componente'); if (comp) sideX = comp.x - col.from;
+      const subject = r.words.find(w => /^asignaturas?$/.test(word(w))), side = comp || sideX != null && { x: sideX + col.from }; if (subject && side) sideFirst = side.x < subject.x;
+      const cr = r.words.find(w => /^(cr|crs|cred|creds)$/.test(word(w)) && !/^(min|req)$/.test(before(w)) && !under(w)) || r.words.find((w, i) => /^[cu]$/.test(word(w)) && (word(r.words[i - 1] || { t: '' }) === 'p' && word(r.words[i - 2] || { t: '' }) === 't' || word(r.words[i + 1] || { t: '' }) === 'ht')) || (!r.words.some((w, i) => word(w) === 'ct' || word(w) === 'horas' && !/^creditos?$/.test(word(r.words.at(-1)))) && r.words.find(w => /^(creditos?|uc)$/.test(word(w)) && !/^(min|req|co)$/.test(before(w)) && !under(w)));
       const ct = r.words.find(w => word(w) === 'ct'), cp = r.words.find(w => word(w) === 'cp');
       if (!cr && ct && cp && !r.words.some(w => /^cr/.test(word(w)))) creditX = { x: mid(ct) - col.from, plus: mid(cp) - col.from, exact: true }; // teóricos y prácticos por separado
-      else if (cr && !(creditX?.exact && !/^cr/.test(word(cr)))) creditX = { x: mid(cr) - col.from, exact: /^(cr|crs)$/.test(word(cr)) };
+      else if (cr && !(creditX?.exact && !/^cr/.test(word(cr)))) creditX = { x: mid(cr) - col.from, exact: /^(cr|crs|c|u)$/.test(word(cr)) };
       const g = r.words.filter(w => /^(nota|notas|calificacion|calif|letra|literal|final)$/.test(word(w)));
       if (g.length) gradeX = g.map(mid);
     }
     /** Una tabla: a cada materia, su nombre entero y sus créditos. */
     function table(rows, col, first, codeEnd) {
         // 3. Las columnas de números y cuál es la de créditos
-      const anchors = rows.filter(r => r.code), body = rows.filter(r => !r.kind);
-      const digits = body.flatMap(r => r.words.filter(w => isNumber(w.t) && w.x > codeEnd));
-      const numeric = columnsOf(digits, mid, 4.5).filter(c => c.all.length >= Math.max(1, anchors.length * (anchors.length > 6 ? .3 : .45))).map(c => ({ x: c.all.reduce((a, w) => a + mid(w), 0) / c.all.length, left: Math.min(...c.all.map(w => w.x)) }));
-      for (const r of rows) if (r.kind === 'head' || r.kind === 'term' && r.words.length > 3) headOf(r, col);
+      const anchors = rows.filter(r => r.code), top = rows.findLastIndex((r, i) => r.kind && i < rows.indexOf(anchors[0])), body = rows.filter((r, i) => !r.kind && (top >= 0 ? i > top : r.y > anchors[0].y - 26));
+      const digits = body.flatMap(r => r.words.filter(w => isNumber(w.t) && w.x > codeEnd && !(col.bare && w.x < r.code?.end)));
+      const numeric = columnsOf(digits, mid, 4.5).filter(c => c.all.filter(w => anchors.some(a => Math.abs(a.y - w.y) < 14)).length >= Math.max(1, anchors.length * (anchors.length > 6 ? .3 : .45))).map(c => ({ x: c.all.reduce((a, w) => a + mid(w), 0) / c.all.length, left: Math.min(...c.all.map(w => w.x)) }));
+      for (const r of rows) if (r.kind === 'head' || r.kind === 'term' && r.words.length > 3) headOf(r, col, rows);
       const near = (list, x, d) => [...list].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)).filter(c => Math.abs(c.x - x) <= d)[0];
-      const credit = creditX && near(numeric, creditX.x + col.from, 22) || creditX && creditX.exact != null && !numeric.length && { x: creditX.x + col.from, left: creditX.x + col.from - 5 } || numeric[0] || null;
+      // Con teóricos, prácticos y totales por separado, los créditos son la columna que suma las de antes
+      const sums = (many || !creditX) && numeric.length > 2 && numeric.findLast((c, i) => i > 1 && [2, 3].some(k => { if (i < k) return false; const v = anchors.map(r => [c, ...numeric.slice(i - k, i)].map(z => { const all = [r, ...rows.filter(q => !q.kind && !q.code && Math.abs(q.y - r.y) < 12)].flatMap(q => q.words).find(w => isNumber(w.t) && Math.abs(mid(w) - z.x) < 5); return all ? value(all.t) : null; })).filter(v => v[0] != null && v[0] <= 20); return v.length >= Math.max(2, anchors.length * .6) && v.filter(v => v[0] === v.slice(1).reduce((a, x) => a + (x || 0), 0) && v[0] > 0).length >= v.length * .8; }));
+      // Sin cabecera, la columna de créditos es la que lleva debajo el total del período
+      const foot = !creditX && numeric.length > 1 && rows.map(r => /^\W*total(?: de)? (?:unidades|creditos)/i.test(plain(r.words.map(w => w.t).join(' '))) && r.words.filter(w => isNumber(w.t))).filter(l => l && l.length === 1).map(l => near(numeric, mid(l[0]), 8))
+        .find(Boolean) || footX && near(numeric, footX, 5);
+      if (foot) footX = foot.x;
+      const credit = sums || foot || creditX && near(numeric, creditX.x + col.from, 22) || creditX && creditX.exact != null && !numeric.length && { x: creditX.x + col.from, left: creditX.x + col.from - 5 } || numeric[0] || null;
       // 4. Hasta dónde llega el nombre: antes de los números y de cualquier columna de texto que se repite
       let limit = Math.min(Infinity, ...numeric.map(c => c.left - 1.5));
       const second = anchors.flatMap(r => cellsOf(r.words.filter(w => w.x > r.code.x2 - 1), 7).slice(1).filter(c => isWord(c.text) && !CODE.test(c.words[0].t) && c.x < limit));
@@ -3802,7 +3854,17 @@ window.M = window.M || {};
       for (const c of second) times[plain(c.text).toLowerCase()] = (times[plain(c.text).toLowerCase()] || 0) + 1;
       const same = second.filter(c => times[plain(c.text).toLowerCase()] >= 3 && c.text.length > 1);
       if (same.length >= anchors.length * .25) limit = Math.min(limit, Math.min(...same.map(c => c.x)) - 1.5);
-      const nameWord = (r, w) => w.x < limit && (!r.code || w !== r.code) && w.x > codeEnd && !CODE.test(w.t.replace(/[,/].*$/, ''));
+      // «Componente de formación» va entre el nombre y los créditos, y no es parte del nombre
+      const firstOf = r => r.words.find(w => w !== r.code && w.x > codeEnd && isWord(w.t))?.x, starts = anchors.map(firstOf).filter(x => x != null).sort((a, b) => a - b), start = starts[starts.length >> 1];
+      let from = codeEnd;
+      if (sideX != null && sideX > 0) {
+        const inner = body.flatMap(r => cellsOf(r.words, 7)).filter(c => c.x > codeEnd && c.x < limit && isWord(c.text));
+        if (sideFirst) { const xs = inner.map(c => c.x).filter(x => x > col.from + sideX + 40).sort((a, b) => a - b); if (xs.length >= anchors.length * .6) from = xs[xs.length >> 1] - 6; }
+        else { const xs = inner.filter(c => c.x >= col.from + sideX - 14 && c.x > start + 50).map(c => c.x); if (xs.length >= anchors.length * .4) limit = Math.min(limit, Math.min(...xs) - 1.5); }
+      }
+      const KIND = /^(?:psicopedagogic[ao]?|disciplinari[ao]|disciplinar)$/i, kinds = body.flatMap(r => r.words.filter(w => KIND.test(plain(w.t)) && w.x > starts[0] + 50 && w.x < limit));
+      if (kinds.length >= Math.max(2, anchors.length * .3) || kinds.length && typed) { typed = true; const x0 = Math.min(...kinds.map(w => w.x)), x1 = Math.max(...kinds.map(w => w.x2)); for (const r of body) for (const w of r.words) if (w.x >= x0 - 6 && w.x2 <= x1 + 4 && /^(?:general|optativ[ao]|practica|[ao])$/i.test(plain(w.t)) || kinds.includes(w)) w.kind = true; }
+      const nameWord = (r, w) => !w.kind && w.x < limit && (!r.code || w !== r.code) && w.x > from && (!CODE.test(w.t.replace(/[,/].*$/, '')) || /^lab(?:oratorio)?\.?$|^de$/i.test(r.words[r.words.indexOf(w) - 1]?.t || ''));
       const named = r => r.words.filter(w => nameWord(r, w)), at = (r, x, d) => r.words.find((w, i) => isNumber(w.t) && Math.abs(mid(w) - x) <= d && !/^horas?$/i.test(r.words[i + 1]?.t || ''));
       const creditOf = r => {
         const a = credit && at(r, credit.x, 7), b = creditX?.plus && at(r, creditX.plus + col.from, 9);
@@ -3850,17 +3912,23 @@ window.M = window.M || {};
       });
       for (const r of rows) { r.credit = creditOf(r); r.name = named(r); r.limit = limit; }
     }
+    function turn(f) { return f.both ? { year: f.year, term: f.term } : f.year != null ? { year: f.year, term: '' } : { ...now, term: f.term }; }
     /** ¿Este renglón anuncia un período? */
     function heading(words, line, quiet) {
       let found = null;
-      for (const c of cellsOf(words, 14)) {
+      const all = words.map(w => w.t).filter(Boolean).join(' ');
+      for (const c of /^\W*(?:ano:? ?\d periodo:? ?\d|(?:cuatrimestre|semestre|trimestre|periodo):? \d{1,2})$/i.test(plain(all)) ? [{ text: all }] : cellsOf(words, 14)) {
         const f = plain(c.text).replace(/\s+/g, ' ').trim();
         if (YEAR.test(f)) { found = { year: tidyTerm(c.text) }; continue; }
+        const ay = f.match(/^\W*(?:.{2,14} )?ano:? ?(\d) periodo:? ?(\d)$/i);
+        if (ay) { found = { year: 'Año ' + ay[1], term: 'Período ' + ay[2], both: true }; continue; }
+        if (PART.test(f)) { found = { ...(found || {}), term: tidyTerm(c.text) }; continue; }
+        if (SEASON.test(f)) { if (f !== season) { season = f; seasons++; } found = { term: 'Cuatrimestre ' + seasons }; continue; }
         const m = f.length < 90 && f.match(TERM);
         if (m && f.length <= m[0].length + 28 && !/total|credit|aprob|hasta|despues|\bdel?\b.{0,12}$/i.test(f.replace(m[0], ''))) found = { ...(found || {}), term: tidyTerm(c.text.replace(/\s+/g, ' ').slice(m.index + m[0].indexOf(m[1]), m.index + m[0].length)) };
       }
-      if (found && found.term && found.year != null) delete found.year;
-      if (found && !quiet) now = found.year != null ? { year: found.year, term: '' } : { ...now, term: found.term };
+      if (found && !found.both && found.term && found.year != null) delete found.year;
+      if (found && !quiet) now = turn(found);
       return found;
     }
     if (raw.length < 3) return null;
@@ -3868,7 +3936,24 @@ window.M = window.M || {};
     const stop = ends.find((e, i) => e.n > 5 && e.of >= 40 && e.sum >= e.of * .85 && !ends.slice(i + 1).some(z => z.of >= e.of) && !raw.slice(e.n).some(s => s.block.term && s.block.term !== 'Optativas' && !raw.slice(0, e.n).some(z => z.block.term === s.block.term)));
     if (stop && raw.length > stop.n) raw.length = stop.n;
     if (raw.filter(s => /\d|[a-z] /i.test(s.block.term) && s.block.term !== 'Optativas').length < raw.length * .5) sideLabels(raw);
+    out.firm = firm;
     return finish(out, raw, blocks, everything);
+  }
+
+  /** «Electiva de Arte. Cursos mínimos: 1, unidades mínimas requeridas: 2» y sus opciones debajo son una sola materia. */
+  function choices(sheets) {
+    let pick = null;
+    for (const lines of sheets) for (let i = 0; i < lines.length; i++) {
+      const l = lines[i], f = plain(l.text), m = l.text.match(/^\W*(electiv[ao].{0,90}?)\. cursos m[ií]nimos:? ?\d+, unidades m[ií]nimas requeridas:? ?(\d+)/i);
+      if (m) { pick = { name: m[1], credits: m[2], y: l.y }; lines.splice(i--, 1); continue; }
+      if (!pick || TERM.test(f)) continue;
+      if (/^\W*(?:total|cursos obligatorios)/i.test(f)) { pick = null; continue; }
+      const at = l.words.findIndex((w, k) => k < 3 && LOOSE.test(w.t) && isWord(l.words[k + 1]?.t || '')), nums = l.words.filter((w, k) => k > at && isNumber(w.t));
+      if (pick.credits && at >= 0 && nums.length) {
+        const first = l.words[at + 1], last = nums.find((w, k) => !nums[k + 1] || nums[k + 1].x - w.x > 60) || nums.at(-1);
+        l.words = [{ ...first, t: pick.name, x2: last.x - 30 }, { ...last, t: pick.credits }]; l.text = pick.name + ' ' + pick.credits; pick.credits = null;
+      } else lines.splice(i--, 1);
+    }
   }
 
   /** Hay pensum con el número del período escrito al lado de la tabla, centrado en sus materias. */
@@ -3905,11 +3990,17 @@ window.M = window.M || {};
     let list = raw.map(s => ({ code: s.code, title: s.title, credits: s.credits, grade: s.grade, term: s.block.name, block: s.block }));
     // Las descripciones del final repiten códigos sin créditos ni período
     if (list.some(s => s.credits != null)) list = list.filter(s => s.credits != null || s.term || !some);
+    // Sin código, sin créditos o fuera de todo período: era el índice u otro texto
+    if (some) list = list.filter(s => s.code || s.credits != null && s.term);
+    // Una nota que empieza por el código de una materia no es otra materia
+    if (list.filter(s => s.credits != null).length > 8) list = list.filter(s => !(s.code && s.credits == null && !s.grade && /^(?:s[oó]lo |y\b|en el |en la |puede |debe )/i.test(s.title)));
+    const paid = new Set(list.filter(s => s.code && s.credits != null).map(s => s.code)); if (paid.size > 5) list = list.filter(s => !s.code || s.credits != null || !paid.has(s.code) || s.grade);
+    for (const s of list) { const m = s.credits == null && s.title.match(/^(.{4,90}?) ?\((\d{1,2}) cr[ée]?d?\w*\.?\)/i); if (m) { s.title = calmCase(m[1]); s.credits = Number(m[2]); } }
     const graded = list.some(s => s.grade), last = list.at(-1).term;
     const best = new Map();
     list.forEach((s, i) => {
       s.status = s.grade ? (passed(s.grade) ? 'aprobada' : 'pendiente') : graded && s.term === last && list.some(x => x.term !== last) ? 'cursando' : 'pendiente';
-      const key = s.code ? s.code + (graded ? '' : '|' + norm(s.title) + '|' + s.term) : (/electiv|optativ/i.test(s.title) ? s.term + i : '') + '|' + norm(s.title), old = best.get(key);
+      const key = s.code ? s.code + (graded ? '' : '|' + norm(s.title) + '|' + s.term) : (/electiv|optativ/i.test(s.title) ? s.term + i : '') + '|' + (graded ? '' : s.term) + norm(s.title), old = best.get(key);
       if (!old || graded && old.status !== 'aprobada') best.set(key, old ? { ...s, term: s.term || old.term } : s);
       else s.twice = true;
     });
@@ -3933,33 +4024,51 @@ window.M = window.M || {};
     out.subjects = list.sort((a, b) => order.indexOf(a.term) - order.indexOf(b.term)).map(({ block, twice, ...s }) => s);
     // Si las materias cuadran período por período, manda su suma: el total escrito estaba mal
     const open = list.some(s => !s.credits); // electivas o pasantías sin créditos escritos: ahí el total del PDF sabe más
-    if (add(list) && (!out.total_credits || add(list) > out.total_credits || checked && !wrong && !open)) out.total_credits = add(list);
+    if (add(list) && !(out.firm && out.total_credits && add(list) > out.total_credits) && (!out.total_credits || add(list) > out.total_credits || checked && !wrong && !open)) out.total_credits = add(list);
     Object.assign(out, nameOf(pages));
+    delete out.firm;
     out.level = LEVEL(plain(out.title));
     return out;
   }
 
   /** La carrera y la universidad: lo más grande que lo parezca, antes de la primera materia. */
   function nameOf(pages) {
-    let title = '', institution = '', size = 0, school = 0, done = false;
+    let title = '', institution = '', size = 0, school = 0, done = false, spare = '';
     const whole = pages.map(ls => ls.map(l => l.text).join('\n')).join('\n');
+    const STOP = /pensum|pénsum|código|indice|índice|modalidad|versi|vigente|aprobad|mediante|facultad|escuela|resoluci|whatsapp|@|www\.|tel\.|:/i;
+    const BARE = /^(?:maestria|master'?s degree|master|especialidad|especializacion|doctorado|licenciatura|ingenieria|arquitectura|tecnico(?: superior)?|tecnologo)(?: (?:en|in|de))?$/i;
+    const tidy = t => { t = t.replace(/\s+/g, ' ').replace(/^\W*(?:p[eé]nsum|plan de estudios?) (?:de la |del |de )/i, ''); const k = plain(t).search(DEGREE); return t.slice(Math.max(0, k)).replace(/\s*P[áa]gina:? \d.*$/i, '').replace(/\s*\(?\bversi[oó]n\b.*$/i, '').replace(/\s*\(?[A-Za-z]{0,9}\.?\s*\d+ ?- ?\d*\)?$/, '').replace(/\s+normativa\b.*$/i, '').replace(/^\d+[.\d]*\s+/, '').replace(/\s*\([A-Za-z]{2,5}-?\)?$/, '').replace(/[\s.,:|-]+$/, '').trim(); };
     pages.slice(0, 6).some(lines => {
       const end = lines.findIndex(l => CODE.test(l.words[0].t) && l.words.length > 1), top = end < 0 ? lines : lines.filter((l, i) => i < end || Math.max(...l.words.map(w => w.s)) >= 15);
-      top.forEach((l, i) => {
-        const flat = plain(l.text), s = Math.max(...l.words.map(w => w.s));
-        if (SCHOOL.test(flat) && s > school && l.text.length < 90) { institution = calmCase(l.text.replace(/\s*[|·].*$/, '').trim()); school = s; }
-        else if (DEGREE.test(flat) && l.text.length < 110 && !/[•▪]/.test(l.text) && !/facultad|escuela de|[.;]$|egresad|profesional en|programa de estudios|\besta\b|carrera (?:de|prepara)/i.test(flat)) {
-          let t = l.text;
+      // Los folletos llevan varias columnas: cada casilla se mira por su cuenta
+      const cells = top.map(l => cellsOf(l.words.filter(w => w.t), Math.max(12, Math.max(...l.words.map(w => w.s)) * 1.6)).map(c => ({ ...c, y: l.y, s: Math.max(...c.words.map(w => w.s)) })));
+      cells.forEach((row, i) => row.forEach(c => {
+        const flat = plain(c.text), s = c.s;
+        if (SCHOOL.test(flat) && /^\W*(?:la |el )?(?:pontificia |universidad|instituto|politecnic|university|escuela superior|[a-z]+ university)/i.test(flat) && s > school && c.text.length < 90 && !/[.,;]$|\b(?:dedica|ofrece|cuenta|forma|es|que)\b/.test(c.text)) {
+          let t = c.text; const n = /(?: de| del|arturo de)$/i.test(t) && cells[i + 1]?.find(z => z.x < c.x2 && z.x2 > c.x && Math.abs(z.s - s) < 1.5 && z.words.length < 4); if (n) t += ' ' + n.text;
+          institution = calmCase(t.replace(/\s*[|·].*$/, '').replace(/ \([A-Z]{4,9}\)$|, [A-Z]{4,9}$/, '').trim()); school = s;
+        } else if (DEGREE.test(flat) && c.text.length < 110 && !/[•▪]/.test(c.text) && !/facultad|escuela de|tiene como|campo de accion|[.;]$|egresad|profesional en|programa de estudios|\besta\b|\beste\b|\bdel?\b.*\b(?:la|esta|nuestra) (?:maestria|carrera)\b|carrera (?:de|prepara)|para mas/i.test(flat)) {
+          let t = c.text, box = c, size2 = s;
           // Un título largo sigue en los renglones de debajo, con la misma letra
-          for (let k = i + 1, y = l.y; k < top.length && k < i + 4; k++) { const n = top[k], z = Math.max(...n.words.map(w => w.s)); if (Math.abs(z - s) > .6 && !(/(?: (?:en|de|y)|superior)$/i.test(t) && z >= s * .8) || n.y - y > Math.max(z, s) * 1.9 || n.words.length > 9 || /pensum|pénsum|código|indice|índice|modalidad|versi|vigente|aprobad|mediante|:/i.test(n.text) || TERM.test(plain(n.text))) break; t += ' ' + n.text; y = n.y; }
-          t = t.replace(/\s+/g, ' '); t = t.slice(plain(t).search(DEGREE)).replace(/\s*\(?[A-Za-z]{0,9}\.?\s*\d+ ?- ?\d*\)?$/, '').replace(/\s+normativa\b.*$/i, '').replace(/^(?:carrera|programa|plan de estudios?|p[eé]nsum|t[ií]tulo)(?: (?:de estudios?|de|del|acad[eé]mico|obtenido))*\s*:?\s+/i, '').replace(/^\d+[.\d]*\s+/, '').replace(/\s*\([A-Za-z]{2,5}-?\)?$/, '').trim();
+          for (let k = i + 1, y = c.y; k < cells.length && k < i + 5; k++) {
+            const bare = BARE.test(tidy(plain(t))) || / (?:en|de|y|e|in|of|la|el|los|las|del|para)$/i.test(t), n = cells[k].filter(z => z.x < box.x2 + 30 && z.x2 > box.x - 30).sort((a, b) => b.s - a.s)[0];
+            if (!n) { if (cells[k][0].y - y > s * 3) break; continue; }
+            if (Math.abs(n.s - size2) > .6 && !(bare && n.s >= size2 * .55) || n.y - y > Math.max(n.s, s) * (bare ? 2.4 : 1.9) || n.words.length > 9 || STOP.test(n.text) || TERM.test(plain(n.text)) || SCHOOL.test(plain(n.text)) || !isWord(n.text)) break;
+            t += ' ' + n.text; y = n.y; size2 = n.s; box = { x: Math.min(box.x, n.x), x2: Math.max(box.x2, n.x2) };
+          }
+          t = tidy(t).replace(/^(maestr[ií]a|especialidad|doctorado|licenciatura|t[eé]cnico superior|ingenier[ií]a) (?!en\b|de\b|del\b|superior\b|y\b|con\b|mba\b|[A-Z]{2})(?=[A-ZÁÉÍÓÚ][a-záéíóú])/i, '$1 en ');
           if (done) return;
-          if ((s > size + .4 || Math.abs(s - size) <= .4 && !title.includes(' ')) && t.length > 5) { title = calmCase(t); size = s; }
+          const better = !BARE.test(plain(t)) && BARE.test(plain(title));
+          if ((s > size + .4 && !(BARE.test(plain(t)) && title && !BARE.test(plain(title))) || better || Math.abs(s - size) <= .4 && !title.includes(' ')) && t.length > 5) { title = calmCase(t); size = s; }
         }
-      });
-      done = title.split(' ').length > 2 && !/ (?:en|de|del|y)$/i.test(title);
+        // «Pénsum No. 2A de Arquitectura», «Carrera de Gastronomía»: no dice el nivel, pero sí el nombre
+        const m = c.text.match(/(?:^|\b)(?:p[eé]nsum(?: no\.? ?\w+)? de|carrera(?: de)?:?|programa:) (?!la\b|las\b|los\b|estudio)([A-ZÁÉÍÓÚÑ].{4,80})$/i);
+        if (m && !spare && !/[.;]$/.test(c.text)) spare = calmCase(tidy(m[1]));
+      }));
+      done = title.split(' ').length > 2 && !/ (?:en|de|del|y|in|of)$/i.test(title);
       return end >= 0 && title;
     });
+    if (spare && (!title || BARE.test(plain(title)))) title = spare;
     if (!institution || !/ /.test(institution)) institution = SCHOOLS.find(x => x[0].test(whole))?.[1] || institution;
     return { title, institution };
   }
@@ -4316,16 +4425,16 @@ window.M = window.M || {};
      (sin acentos; cada una vale como comienzo de palabra, y con $ tiene que ser la palabra entera). */
   const SKILLS = [
     ['blandas', 'Blandas', {
-      'Comunicación': 'comunica,communication,conversa,escucha,habilidades profesionales blandas,soft skill,ganar amigos',
+      'Comunicación': '(?<!informacion y )(?<!informacion y la )(?<!informacion y de la )(?<!informatica y la )comunica(?!cion inalam),communication,conversa,escucha,habilidades profesionales blandas,soft skill,ganar amigos',
       'Oratoria': 'hablar en publico,oratoria,public speaking,presentacion,discurso',
       'Liderazgo': 'lider,leader,dirigir equipos,jefe,coaching',
       'Trabajo en equipo': 'equipo,teamwork,colaboracion',
       'Negociación': 'negocia,negotiat,conflicto',
       'Persuasión': 'persua,influencia,influir,convencer,seduccion,leyes del poder',
-      'Relaciones': 'amor$,amores$,pareja,relacion,codependencia,amigos,limites',
+      'Relaciones': 'amor$,amores$,pareja,relacion(?!al),codependencia,amigos,limites',
       'Inteligencia emocional': 'emocion,emotional,empatia,enamorate,autoestima,ansiedad,estres,paz interior,poder del ahora,mindfulness,meditacion',
       'Disciplina y hábitos': 'disciplina,habito,habit$,habits$,constancia,minimalis',
-      'Gestión del tiempo': 'tiempo,time management,productiv,productivity,semana laboral,organizacion personal,enfoque',
+      'Gestión del tiempo': '(?<!series de )tiempo,time management,productiv,productivity,semana laboral,organizacion personal,(?<!con )enfoque(?!s| por| de)',
       'Mentalidad y propósito': 'mentalidad,mindset,proposito,sentido,crecimiento,exito,fracaso,motivacion,monje,mente millonaria',
       'Pensamiento crítico': 'critico,critical thinking,logica,decision,problem solving,resolucion de problemas,sesgo,pensar',
       'Creatividad': 'creativ,design thinking,ideas',
@@ -4449,8 +4558,8 @@ blandas/Pensamiento crítico|razonamiento|argumentacion|pensar rapido pensar des
 blandas/Creatividad|pensamiento lateral|lluvia de ideas|roba como un artista|imaginacion|originalidad|tecnicas creativas|pensamiento creativo
 blandas/Storytelling|contar una historia que conecta|arte de narrar|guion|escribir relatos|narrar|story
 blandas/Ética|etica profesional|etica empresarial|codigo de etica|codigo de conducta|deontologia|honradez|decir la verdad|actuar con rectitud|responsabilidad moral|principios y valores|valores morales|anticorrupcion|transparencia y rendicion|etica i|etica ii
-marketing/Estrategia de marketing|plan de mercadeo|investigacion de mercados|comportamiento del consumidor|comercializacion|segmentacion|fundamentos de la comercializacion|gerencia de mercadeo|marketing internacional|consumidor|producto precio plaza|neuromarketing|growth|trade marketing
-marketing/Ventas|cierre|tecnicas comerciales|vendedor|vendedor mas grande del mundo|prospeccion|ejecutivo comercial|negocios al por menor|retail|punto de venta|embudo comercial|closing|fuerza comercial
+marketing/Estrategia de marketing|plan de mercadeo|investigacion de mercados|comportamiento del consumidor|comercializacion|segmentacion|fundamentos de la comercializacion|gerencia de mercadeo|marketing internacional|consumidor|producto precio plaza|neuromarketing|growth|trade marketing|gestion de precios|canales de distribucion|direccion de canales de distribucion|mercadeo de servicios
+marketing/Ventas|cierre|tecnicas comerciales|vendedor|vendedor mas grande del mundo|prospeccion|ejecutivo comercial|negocios al por menor|retail|punto de venta|embudo comercial|closing|fuerza comercial|direccion comercial|gerencia de ventas
 marketing/Persuasión y copy|redaccion publicitaria|textos que venden|anuncios que convierten|titulares|escribir para vender|publicidad escrita
 marketing/Marca|identidad corporativa|marca personal|imagen corporativa|gestion de marcas|logotipo e identidad|imagen y reputacion
 marketing/Marketing digital|publicidad en internet|posicionamiento en buscadores|facebook ads|tienda online|campanas digitales|inbound|afiliados|publicidad digital|dropshipping|shopify|embudos|mailing
@@ -4458,39 +4567,39 @@ marketing/Redes y contenido|instagram|tiktok|youtube|creacion de contenidos|infl
 marketing/Analítica de marketing|google analytics|medicion de campanas|kpis de mercadeo|atribucion|conversion|metricas digitales
 marketing/Servicio al cliente|atencion al cliente|calidad en el servicio|call center|hospitalidad|satisfaccion del usuario|protocolo de servicio|soporte a clientes
 datos/Análisis de datos|estadistica inferencial|bioestadistica|muestreo|metodos cuantitativos|tablas dinamicas|hojas de calculo|spss|modelos estadisticos|exploracion de datos|econometria|r studio|probabilidades|analisis cuantitativo|variables y distribuciones|encuestas|series temporales|pronosticos
-datos/Inteligencia de negocio|indicadores de gestion|kpi|cubos olap|reporteria gerencial|cuadro de mando|looker|qlik|inteligencia comercial|informes gerenciales con datos|dax
+datos/Inteligencia de negocio|indicadores de gestion|kpi|cubos olap|reporteria gerencial|cuadro de mando|looker|qlik|inteligencia comercial|informes gerenciales con datos|dax|sistemas de informacion gerencial|sistema de informacion gerencial|introduccion a la inteligencia de negocios
 datos/Visualización|graficos y tablas|infografias|mapas y graficas|diseno de reportes visuales|d3|contar con graficos|representacion grafica de informacion|cartografia
 datos/Ingeniería de datos|almacen de datos|datawarehouse|modelado de datos|hadoop|spark|postgresql|mysql|mongodb|nosql|lagos de datos|oracle|procesamiento masivo|integracion de datos|modelo entidad relacion|administrador de base|consultas|snowflake|kafka|databricks|mysql|cassandra|redshift|migracion de datos
 datos/Gobierno de datos|privacidad de datos|proteccion de datos personales|datos maestros|catalogo de datos|politicas de informacion|dama|linaje|gobernabilidad de tecnologia de la informacion|etica de los datos
-datos/Ciencia de datos|modelos predictivos|clasificacion y regresion|mineria|clustering|scikit learn|modelos supervisados|estadistica bayesiana|kaggle|prediccion|patrones|pandas|modelado estadistico avanzado|regresion logistica|big data y prediccion|optimizacion de modelos
+datos/Ciencia de datos|modelos predictivos|clasificacion y regresion|mineria|clustering|scikit learn|modelos supervisados|estadistica bayesiana|kaggle|prediccion|patrones|pandas|modelado estadistico avanzado|regresion logistica|big data y prediccion|optimizacion de modelos|data mining|data mining con r|aprendizaje automatico
 datos/Programación|java|c sharp|php|react|html y css|backend|frontend|full stack|orientada a objetos|api rest|git y github|testing|pruebas unitarias|estructuras discretas|computacion|algoritmia|django|node|desarrollo movil|flutter|kotlin|ingenieria de requisitos|patrones|compiladores|teoria de la computacion|automatas|paradigmas|sistemas distribuidos|depuracion|scripting|java basico|tecnologias web|angular|typescript|logica computacional|desarrollo de videojuegos|unity|rust|golang|spring
 datos/Inteligencia artificial|prompt engineering|gpt|modelos de lenguaje|aprendizaje por refuerzo|deep learning|vision por computadora|agentes|redes neuronales|procesamiento de senales e imagenes|reconocimiento facial|reconocimiento de escenas|sistemas expertos|representacion del conocimiento|generativa|copilot|chatbots|tensorflow|razonamiento automatico|planificacion inteligente|heuristicas
 datos/Automatización|rpa|macros|vba|zapier|n8n|flujos de trabajo|bots|robotizacion de procesos|low code|make|airtable
-datos/Nube y seguridad|hardware|linux|windows server|docker|kubernetes|devops|virtualizacion|cisco ccna|comptia|infraestructura|telecomunicaciones|internet de las cosas|protocolos de red|firewall|malware|evidencia digital|soporte tecnico|mantenimiento de computadoras|google cloud|terraform|conectividad|administracion de sistemas|servidores|vulnerabilidades|pentesting|ensamblaje de computadoras|administracion de servicios de ti|administracion de redes|administracion de sistemas y servidores|servicios de tecnologia de la informacion|delitos informaticos|teleinformatica|telematica|dispositivos|respaldo y recuperacion
+datos/Nube y seguridad|hardware|linux|windows server|docker|kubernetes|devops|virtualizacion|cisco ccna|comptia|infraestructura|telecomunicaciones|internet de las cosas|protocolos de red|firewall|malware|evidencia digital|soporte tecnico|mantenimiento de computadoras|google cloud|terraform|conectividad|administracion de sistemas|servidores|vulnerabilidades|pentesting|ensamblaje de computadoras|administracion de servicios de ti|administracion de redes|administracion de sistemas y servidores|servicios de tecnologia de la informacion|delitos informaticos|teleinformatica|telematica|dispositivos|respaldo y recuperacion|redes de datos|comunicacion inalambrica|redes celulares|sistemas de conmutacion telefonica|proteccion y seguridad de informacion|ciberseguridad|plataformas tecnologicas
 negocios/Gestión de proyectos|pmbok|metodologias agiles|kanban|cronograma y alcance|formulacion y evaluacion|jira|oficina de proyectos|product owner|marco logico|planificacion de obras|capstone|gestion de alcance y riesgos
-negocios/Estrategia|planeacion estrategica|direccion de empresas|gerencia|gestion empresarial|balanced scorecard|ventaja competitiva|administracion|organizacion y direccion|alta gerencia|fundamentos de gerencia|politica empresarial|teoria administrativa|proceso administrativo|foda|analisis del entorno|globalizacion|gerencia informatica|okr|de bueno a excelente
+negocios/Estrategia|planeacion estrategica|direccion de empresas|gerencia|gestion empresarial|balanced scorecard|ventaja competitiva|administracion|organizacion y direccion|alta gerencia|fundamentos de gerencia|politica empresarial|teoria administrativa|proceso administrativo|foda|analisis del entorno|globalizacion|gerencia informatica|okr|de bueno a excelente|teorias gerenciales|control gerencial avanzado|arquitectura organizacional
 negocios/Emprendimiento|lean startup|crea tu empresa|canvas|de cero a uno|crear una empresa|innovacion empresarial y emprendedores|pymes|franquicias|autoempleo|freelance|formacion de empresa|empresario|negocio propio
 negocios/Finanzas personales|padre rico padre pobre|el hombre mas rico de babilonia|libertad financiera|salir de deudas|presupuesto familiar|ingresos pasivos|jubilacion|educacion financiera|mentalidad de abundancia|money
-negocios/Finanzas e inversión|bolsa de valores|macroeconomia|microeconomia|matematica financiera|trading|criptomonedas|bitcoin|bienes raices|banca|contable|estados financieros|cuentas nacionales|costos|credito y cobranza|tesoreria|seguros|mercado de capitales|sistema tributario|warren buffett|el inversor inteligente|acciones|fiscal|analisis financiero|teoria de juegos|sistemas monetarios|economia politica|cuentas publicas|presupuestos publicos|contabilidad de costos|juegos y decisiones economicas
-negocios/Operaciones y calidad|cadena de valor|iso 9001|produccion|inventarios|almacen|compras|aduanas|manufactura|mejora continua|kaizen|ingenieria de metodos|control estadistico|mantenimiento industrial|importacion y exportacion|comercio exterior|seguridad e higiene industrial|transporte|planta|factores humanos|ergonomia|compras internacionales|logistica internacional|politicas aduaneras|comercio internacional|gestion de seguros y transporte|proveedores|tiempos y movimientos|metodos de trabajo|distribucion fisica
-negocios/Personas|gestion humana|gestion del talento|nomina|reclutamiento|clima laboral|cultura organizacional|compensacion y beneficios|capacitacion de empleados|evaluacion del desempeno|comportamiento organizacional|people analytics|entrevista de trabajo|relaciones laborales
+negocios/Finanzas e inversión|bolsa de valores|macroeconomia|microeconomia|matematica financiera|trading|criptomonedas|bitcoin|bienes raices|banca|contable|estados financieros|cuentas nacionales|costos|credito y cobranza|tesoreria|seguros|mercado de capitales|sistema tributario|warren buffett|el inversor inteligente|acciones|fiscal|analisis financiero|teoria de juegos|sistemas monetarios|economia politica|cuentas publicas|presupuestos publicos|contabilidad de costos|juegos y decisiones economicas|gerencia financiera|administracion financiera|gerencia financiera internacional|planificacion financiera|direccion financiera|analisis de estados financieros|administracion de portafolios de inversion|gestion de portafolios|econometria|microeconometria|econometria de series de tiempo|regulacion financiera y lavado de activos|planificacion fiscal|gestion tributaria|planificacion y procedimientos tributarios|analisis impositivo|seminario de banca|gestion administrativa y financiera
+negocios/Operaciones y calidad|cadena de valor|iso 9001|produccion|inventarios|almacen|compras|aduanas|manufactura|mejora continua|kaizen|ingenieria de metodos|control estadistico|mantenimiento industrial|importacion y exportacion|comercio exterior|seguridad e higiene industrial|transporte|planta|factores humanos|ergonomia|compras internacionales|logistica internacional|politicas aduaneras|comercio internacional|gestion de seguros y transporte|proveedores|tiempos y movimientos|metodos de trabajo|distribucion fisica|manufactura esbelta|sistemas esbeltos|buenas practicas de manufactura|tecnologia de empaque|gestion integral de mantenimiento|analisis de fallas en la maquinaria industrial|optimizacion y teoria de colas|calidad y competitividad
+negocios/Personas|gestion humana|gestion del talento|nomina|reclutamiento|clima laboral|cultura organizacional|compensacion y beneficios|capacitacion de empleados|evaluacion del desempeno|comportamiento organizacional|people analytics|entrevista de trabajo|relaciones laborales|sistemas de compensacion|diseno y analisis de puestos y compensaciones|gestion basada en competencias|empowerment|gerencia de recursos humanos|desarrollo organizacional|gestion de cambio|conducta organizacional|direccion y gestion laboral
 diseno/Experiencia de usuario|investigacion con usuarios|prototipado|accesibilidad|arquitectura de informacion|interaccion humano computador|pruebas con usuarios|journey map|heuristicas de nielsen
 diseno/Interfaces|diseno de pantallas|sistemas de diseno|sketch|maquetacion|adobe xd|diseno de apps|componentes visuales|wireframes
 diseno/Diseño gráfico|illustrator|canva|indesign|composicion visual|dibujo|teoria del color|diagramacion|dibujo tecnico|autocad|animacion|arte digital|graficos vectoriales|modelado 3d|blender|carteles|dibujo asistido por computadora|solidworks|dibujo mecanico|corel draw
 diseno/Innovación|creacion de productos|disrupcion|design sprint|el dilema de los innovadores|gestion de la innovacion|patentes|transformacion digital|desarrollo de nuevos productos
 diseno/Video y foto|premiere|cine|camara|after effects|produccion audiovisual|iluminacion|montaje|lightroom|television|masterizacion de sonido|grabacion en estudio|microfonia|multimedia|edicion con premiere|dispositivos multimedia|davinci
-salud/Nutrición|alimentacion saludable|recetas|vitaminas|ayuno|vegetariano|macros y calorias|dietetica|bromatologia|azucar|keto|metabolismo
+salud/Nutrición|alimentacion saludable|recetas|vitaminas|ayuno|vegetariano|macros y calorias|dietetica|bromatologia|azucar|keto|metabolismo|dietoterapia|nutricion clinica|nosologia nutriologica|dietologia|antropologia nutricional
 salud/Ejercicio|gimnasio|yoga|correr|pesas|cardio|futbol|calistenia|maraton|rendimiento fisico|boxeo|natacion|fuerza y resistencia
 salud/Descanso|insomnio|por que dormimos|ritmo circadiano|siesta|higiene del sueno|dormir bien
-salud/Salud mental|depresion|psicoterapia|trauma|terapia cognitiva|bienestar emocional|duelo|adicciones|burnout|respiracion consciente|ataques de panico|psiquiatria
+salud/Salud mental|depresion|psicoterapia|trauma|terapia cognitiva|bienestar emocional|duelo|adicciones|burnout|respiracion consciente|ataques de panico|psiquiatria|teoria sistemica familiar|terapia familiar|terapia de crisis|consejeria
 salud/Salud general|primeros auxilios|anatomia|fisiologia|enfermeria|farmacologia|patologia|cardiologia|pediatria|microbiologia|cirugia|medicina interna|semiologia|epidemiologia|salud publica|hematologia|inmunologia|ginecologia|clinica|odontologia|cuidados del adulto|neurologia|endocrinologia|dermatologia|oncologia|embriologia|histologia|parasitologia|urologia|nefrologia|geriatria|obstetricia|radiologia|anestesiologia|bioquimica clinica
 cultura/Literatura|cien anos de soledad|clasicos|don quijote|1984|relatos|literaria|el principito|ensayos|ciencia ficcion|fantasia|romance|poemas|garcia marquez|harry potter|teatro
 cultura/Historia|segunda guerra mundial|imperio romano|sapiens|antiguedad|revolucion|vida de napoleon|memorias|geopolitica|independencia|trujillo|edad media|guerra fria
 cultura/Filosofía|meditaciones de marco aurelio|seneca|nietzsche|platon|existencialismo|sentido de la existencia|logica y metafisica|el arte de vivir|epicteto|socrates
-cultura/Psicología|mente humana|freud|personalidad|inconsciente|desarrollo humano|aprendizaje y memoria|neurociencia|psicometria|psicoanalisis|psicopatologia|motivacion humana|psicodiagnostico|adolescencia|infancia
+cultura/Psicología|mente humana|freud|personalidad|inconsciente|desarrollo humano|aprendizaje y memoria|neurociencia|psicometria|psicoanalisis|psicopatologia|motivacion humana|psicodiagnostico|adolescencia|infancia|neuroeducacion|neuropsicologia|trastornos del neurodesarrollo|evaluacion psicopedagogica|desarrollo biopsicosocial de ninos
 cultura/Ciencia|cosmos|universo|relatividad|genetica|evolucion|ecologia|breve historia del tiempo|agujeros negros|quantum|geologia|naturaleza
 cultura/Idiomas|aprender italiano|gramatica|vocabulario|toefl|ielts|aleman|chino mandarin|traduccion|creole|creol|pronunciacion|linguistica|fonetica|lenguas extranjeras|conversacion en otro idioma
-otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constitucional|derecho laboral|derecho internacional|derecho comercial|legislacion|notarial|criminologia|practica juridica|jurisprudencia|circuitos electricos|electronica digital|electronica analogica|electrotecnia|microcontroladores|electronica de potencia|instrumentacion|hidraulica|neumatica|estatica|dinamica|mecanica de fluidos|mecanica de solidos|termodinamica|resistencia de materiales|topografia|hormigon|estructuras|motores|didactica|pedagogia|practica docente|curriculum|evaluacion de los aprendizajes|gestion en el aula|planificacion educativa|educacion inicial|recursos didacticos|orientacion escolar|necesidades educativas|turismo|guia turistico|hoteleria|geografia turistica|agronomia|suelos|cultivos|veterinaria|zootecnia|teologia|biblia|musica|guitarra|coro|danza|ballet|internado|seminario|practica profesional|proyecto de vida universitaria|sociologia juridica|trabajo social|antropologia|materiales|procesos quimicos|farmacia industrial|senales y sistemas|gestion educativa|atencion a la diversidad educativa|demografia|morfosintaxis|gramatica castellana avanzada|baloncesto|voleibol|ajedrez|judo|deporte universitario|procedimientos civiles|contratos y garantias|arquitectura de edificios|instalaciones electricas|energia renovable|mecanica automotriz|soldadura|psicomotricidad|educacion especial|literatura infantil en el aula|folklore|artesania|resistencia de materiales|minerales|petroleo`;
+otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constitucional|derecho laboral|derecho internacional|derecho comercial|legislacion|notarial|criminologia|practica juridica|jurisprudencia|circuitos electricos|electronica digital|electronica analogica|electrotecnia|microcontroladores|electronica de potencia|instrumentacion|hidraulica|neumatica|estatica|dinamica|mecanica de fluidos|mecanica de solidos|termodinamica|resistencia de materiales|topografia|hormigon|estructuras|motores|didactica|pedagogia|practica docente|curriculum|evaluacion de los aprendizajes|gestion en el aula|planificacion educativa|educacion inicial|recursos didacticos|orientacion escolar|necesidades educativas|turismo|guia turistico|hoteleria|geografia turistica|agronomia|suelos|cultivos|veterinaria|zootecnia|teologia|biblia|musica|guitarra|coro|danza|ballet|internado|seminario|practica profesional|proyecto de vida universitaria|sociologia juridica|trabajo social|antropologia|materiales|procesos quimicos|farmacia industrial|senales y sistemas|gestion educativa|atencion a la diversidad educativa|demografia|morfosintaxis|gramatica castellana avanzada|baloncesto|voleibol|ajedrez|judo|deporte universitario|procedimientos civiles|contratos y garantias|arquitectura de edificios|instalaciones electricas|energia renovable|mecanica automotriz|soldadura|psicomotricidad|educacion especial|literatura infantil en el aula|folklore|artesania|resistencia de materiales|minerales|petroleo|topologia|analisis funcional|enfoque de genero|estudios de genero|planificacion de programas educativos|gestion curricular|curriculo|didactica especial|didactica de la educacion fisica|acompanamiento pedagogico|proyecto educativo de centro|tecnologia de la informacion y la comunicacion en educacion|integracion de las tic en las areas curriculares|recursos para el aprendizaje|seminario de tesis|taller de tesis|legislacion laboral|jurisdiccion inmobiliaria|derecho penitenciario|historia de la propiedad inmobiliaria|conflictos en la legislacion|estructuras de concreto|diseno plastico de estructuras|comportamiento y diseno de estructuras|ingenieria sismo resistente|elementos finitos|geotecnia y cimentaciones|administracion de obras|tecnologia de la construccion|manejo de materiales|sistemas de transmision para telecomunicaciones|metodologia de la investigacion|epistemologia`;
   /* El modelo: regresión logística sobre las palabras del título. Se entrena aquí mismo, en milésimas,
      con los ejemplos de abajo, el diccionario y lo que la persona ha corregido, que pesa más. */
   const PLAIN = /^(?:curso|completo|basic[oa]s?|avanzad[oa]s?|practic[oa]s?|esencial(?:es)?|principiantes|todos|desde|cero|como|general(?:es)?|aplicad[oa]s?|moderno|guia|manual|aprende|aprender|un|una|su|tu|se|que|es|mi|sin|sobre|for|in|with|your|how|a)$/;
