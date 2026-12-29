@@ -6763,7 +6763,7 @@ window.M = window.M || {};
   /** Las actividades «Empezar» y «Terminar» de un curso siguen sus fechas reales. */
   M.dueOf = (a, dates = planDates()) => {
     const d = a.node_id && dates.get(a.node_id);
-    return !d || a.status !== 'pendiente' ? a.due_on : a.title.startsWith('Empezar: ') ? d.from : a.title.startsWith('Terminar: ') ? d.to : a.due_on;
+    return !d || a.status !== 'pendiente' ? a.due_on : a.title.startsWith('Empezar: ') ? (d.from||a.due_on) : a.title.startsWith('Terminar: ') ? (d.to||a.due_on) : a.due_on;
   };
 
   function planOn(date) {
@@ -6813,24 +6813,29 @@ window.M = window.M || {};
   });
   // En el teléfono se marca tocando la tarjeta entera
   const tapMark = e => {
-    if (!matchMedia('(max-width:700px)').matches || e.target.closest('a,input')) return;
-    (e.target.closest('.plan-row') || e.currentTarget.querySelector('.plan-row'))?.querySelector('input').click();
+    if (!matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches || e.target.closest('a,button,input,select,textarea,.schedule-focus')) return;
+    const rows=e.currentTarget.querySelectorAll('.plan-row');
+    const row=e.target.closest('.plan-row')||(rows.length===1?rows[0]:null);
+    const check=row?.querySelector('input');if(check&&!check.disabled)check.click();
   };
 
   // Pomodoro local al horario: no modifica sesiones ni datos académicos.
   let focusTimer=null, focusAudio=null;
-  const focusKey=(x,date)=>date+'|'+x.start_time+'|'+x.minutes;
+  const focusKey=(x,date)=>JSON.stringify([date,x.start_time,x.minutes,[...new Set((x.courses||[]).map(c=>c.id))].sort()]);
   function focusBell(){
     try { if(!focusAudio)return; const o=focusAudio.createOscillator(),g=focusAudio.createGain(),t=focusAudio.currentTime; o.frequency.value=740;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.6);o.connect(g);g.connect(focusAudio.destination);o.start(t);o.stop(t+.65); } catch(e){}
   }
-  function focusTick(){
+  function focusTick(force=false){
     const f=focusTimer;
+    if(document.hidden||(!f&&force!==true))return;
     if(f&&!f.paused&&!f.done){
-      while(Date.now()>=f.end&&!f.done){
-        focusBell();
-        if(f.i+1===f.parts.length){f.done=true;M.ui.toast('Pomodoro finalizado');break;}
-        f.i++;f.end+=f.parts[f.i].ms;M.ui.toast(f.parts[f.i].label);
+      const now=Date.now();let changed=false;
+      while(now>=f.end&&!f.done){
+        changed=true;
+        if(f.i+1===f.parts.length){f.done=true;break;}
+        f.i++;f.end+=f.parts[f.i].ms;
       }
+      if(changed){focusBell();M.ui.toast(f.done?'Pomodoro finalizado':f.parts[f.i].label);}
     }
     document.querySelectorAll('.schedule-focus').forEach(el=>{
       const active=f&&el.dataset.key===f.key;
@@ -6844,6 +6849,8 @@ window.M = window.M || {};
     });
   }
   setInterval(focusTick,250);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)focusTick(true);});
+  window.addEventListener('focus',()=>focusTick(true));
   function focusControl(x,date){
     const key=focusKey(x,date);
     const button=(cls,label,title,fn)=>h('button.'+cls,{type:'button',title,'aria-label':title,onclick:e=>{e.stopPropagation();fn();}},label);
@@ -6854,7 +6861,7 @@ window.M = window.M || {};
       for(let i=0;i<count;i++){if(i)parts.push({label:'Descanso',ms:300000});parts.push({label:'Sesión '+(i+1)+'/'+count,ms:Math.min(30,minutes-i*30)*60000});}
       focusTimer={key,parts,i:0,end:Date.now()+parts[0].ms,paused:false,done:false};focusTick();
     });
-    const panel=h('span.focus-panel',h('span.focus-label'),h('strong.focus-time'),button('focus-pause','Ⅱ','Pausar',()=>{const f=focusTimer;if(!f||f.done)return;if(f.paused){f.end=Date.now()+f.left;f.paused=false;}else{f.left=Math.max(0,f.end-Date.now());f.paused=true;}focusTick();}),button('focus-stop','×','Cerrar Pomodoro',()=>{focusTimer=null;focusTick();}));
+    const panel=h('span.focus-panel',h('span.focus-label'),h('strong.focus-time'),button('focus-pause','Ⅱ','Pausar',()=>{const f=focusTimer;if(!f||f.done)return;if(f.paused){f.end=Date.now()+f.left;f.paused=false;}else{f.left=Math.max(0,f.end-Date.now());f.paused=true;}focusTick();}),button('focus-stop','×','Cerrar Pomodoro',()=>{focusTimer=null;focusTick(true);}));
     panel.hidden=true;
     const el=h('span.schedule-focus',{'data-key':key,onclick:e=>e.stopPropagation()},start,panel);
     requestAnimationFrame(focusTick);return el;
@@ -6881,18 +6888,7 @@ window.M = window.M || {};
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay();});
   window.addEventListener('focus',refreshDay);
 
-  const markedWeek = el => {
-    markNow(el);
-    // Con la semana en dos filas, hoy puede quedar abajo: se abre a la vista. Al marcar algo se queda donde estaba
-    const before = document.querySelector('#main .wk'), top = before?.scrollTop;
-    requestAnimationFrame(() => {
-      if (!el.isConnected || el.scrollHeight <= el.clientHeight + 4 || !matchMedia('(min-width:701px) and (max-width:1100px)').matches) return;
-      if (before) { el.scrollTop = top; return; }
-      const day = el.querySelector('.wk-day.today');
-      if (day) el.scrollTop += day.getBoundingClientRect().top - el.getBoundingClientRect().top;
-    });
-    return el;
-  };
+  const markedWeek = el => { markNow(el); return el; };
 
   function timetable() {
     const t = today();
@@ -6932,7 +6928,11 @@ window.M = window.M || {};
     // Deslizar el dedo pasa de un día a otro
     const swipe = el => {
       let x = null, y = null;
-      el.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+      el.addEventListener('touchstart', e => {
+        if(e.touches.length!==1||e.target.closest('a,button,input,select,textarea,.schedule-focus')){x=null;return;}
+        x=e.touches[0].clientX;y=e.touches[0].clientY;
+      }, { passive: true });
+      el.addEventListener('touchcancel',()=>{x=null;y=null;},{passive:true});
       el.addEventListener('touchend', e => {
         if (x === null) return;
         const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y, next = dates[dates.indexOf(picked) + (dx < 0 ? 1 : -1)];
@@ -7681,6 +7681,7 @@ window.M = window.M || {};
     const t = e.touches[0];
     touch = e.touches.length === 1 && e.target.closest('#main') && !e.target.closest('.sections,.stats,.tilebar,.shelf-row,.radar-areas,.tabs,.tools,input,select,textarea,button,dialog') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
   }, { passive: true });
+  addEventListener('touchcancel', () => { touch=null; }, {passive:true});
   addEventListener('touchend', e => {
     if (!touch) return;
     const t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y, quick = Date.now() - touch.at < 600;
