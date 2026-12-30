@@ -334,6 +334,8 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .palette li.head{font-size:11px;font-weight:700;color:var(--mute);cursor:default;background:none}
 .quick{display:flex;gap:6px;flex-wrap:wrap}
 .quick>button{padding:4px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:600}
+.field-echo:empty{display:none}
+@media (max-width:700px), (max-height:500px) and (pointer:coarse){.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}.quick>button{height:42px;padding:0;font-size:13.5px;border-radius:12px}}
 .quick>button:hover{background:var(--surface-3)}
 #toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:100;align-items:center}
 .toast{background:var(--obsidian);color:#F5F5F5;padding:8px 14px;border-radius:10px;font-weight:600;box-shadow:var(--shadow-lg)}
@@ -2909,7 +2911,13 @@ window.M = window.M || {};
   function parseDuration(v,k) {
     if(v==null||String(v).trim()==='') return null;
     const value=String(v).trim(), p=value.split(':');
-    if(!/^\d+(?::\d{1,2}){0,2}$/.test(value)||p.slice(1).some(n=>Number(n)>=60)) throw new M.StoreError('Usa horas:minutos:segundos o minutos',k);
+    // También como se dice: «24 horas», «1 h 30 min», «1,5 h», «45 min»
+    const said=value.toLowerCase().replace(/,/g,'.').replace(/\s+y\s+/g,' ').match(/^(?:(\d+(?:\.\d+)?)\s*h(?:oras?|rs?|\.)?)?\s*(?:(\d+)\s*(?:m(?:in(?:utos?|\.)?)?)?)?$/);
+    if(said&&/[hm]/i.test(value)&&(said[1]||said[2])&&!(said[1]&&Number(said[2])>=60)){
+      const seconds=Math.round((Number(said[1]||0)*60+Number(said[2]||0))*60);
+      if(Number.isSafeInteger(seconds)) return seconds;
+    }
+    if(!/^\d+(?::\d{1,2}){0,2}$/.test(value)||p.slice(1).some(n=>Number(n)>=60)) throw new M.StoreError('Escribe, por ejemplo, 24 h, 1 h 30 min o 2:30:00',k);
     const sec=p.length===1?Number(p[0])*60:p.reduce((n,x)=>n*60+Number(x),0);
     if(!Number.isSafeInteger(sec)) throw new M.StoreError('Duración no válida',k);
     return sec;
@@ -3050,6 +3058,7 @@ window.M = window.M || {};
       const box = el.getBoundingClientRect(), look = getComputedStyle(el), copy = h('div', { class: 'leaving ' + el.className.replace(/\benter\b/, ''), 'aria-hidden': 'true', inert: true });
       copy.append(...[...el.childNodes].map(n => n.cloneNode(true)));
       copy.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+      copy.querySelectorAll('button').forEach(x => { x.type = 'button'; }); // la copia no hace nada
       copy.style.cssText = el.style.cssText;
       const fix = { position: 'fixed', inset: 'auto', margin: '0', left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px', 'max-width': 'none', 'max-height': 'none', 'min-height': '0',
         display: look.display, 'flex-direction': look.flexDirection, 'border-radius': look.borderRadius, background: look.background, translate: 'none', animation: 'none', 'z-index': '60', 'pointer-events': 'none', overflow: 'hidden' };
@@ -3179,6 +3188,9 @@ window.M = window.M || {};
       input.id = 'f-' + f.k;
       input.name = f.k;
       if (f.req) input.required = true;
+      // Teclado del teléfono: números donde van números y sin sugerencias de contactos
+      if (f.type === 'number') input.inputMode = /minut|pages|credits|progress/.test(f.k) ? 'numeric' : 'decimal';
+      if (!f.type && !f.combo) input.autocomplete = 'off';
       readers[f.k] = () => {
         if (f.type === 'file') return input.files[0] || null;
         if (f.type === 'switch') return input.checked;
@@ -3217,6 +3229,11 @@ window.M = window.M || {};
         h('span', f.label, f.req && h('b', ' *')), picker || input, extra,
         f.list && h('datalist', { id: 'dl-' + f.k }, f.list.map(x => h('option', { value: x }))),
         f.hint && h('small', f.hint));
+      // Cómo se entendió lo escrito, antes de guardar
+      if (f.echo) {
+        const said = h('small.field-echo', { 'aria-live': 'polite' }), tell = () => { said.textContent = f.echo(input.value) || ''; };
+        input.addEventListener('input', tell); tell(); label.append(said);
+      }
       if (f.wide && (f.type === 'stars' || f.combo)) label.classList.add('wide');
       if (f.when) conditional.push([label, f.when]);
       if (f.half) label.classList.add('half');
@@ -3260,6 +3277,18 @@ window.M = window.M || {};
     };
     f.el.addEventListener('submit', e => { e.preventDefault(); submit(); });
     f.el.append(h('button', { type: 'submit', hidden: true }));
+    // En el teléfono, «siguiente» pasa al campo que sigue en vez de guardar a medias
+    if (matchMedia('(pointer:coarse)').matches) {
+      const line = () => [...f.el.querySelectorAll('input:not([type=hidden],[type=file],[type=checkbox],[type=date],[type=time])')].filter(x => x.checkVisibility());
+      f.el.addEventListener('focusin', e => { const all = line(), i = all.indexOf(e.target); if (i >= 0) e.target.enterKeyHint = i < all.length - 1 ? 'next' : 'done'; });
+      f.el.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        const all = line(), i = all.indexOf(e.target);
+        if (i < 0) return;
+        e.preventDefault();
+        if (all[i + 1]) all[i + 1].focus(); else e.target.blur();
+      });
+    }
     close = modal(title, f.el, c => [opts.extra ? h('span.modal-extra', opts.extra(() => close(), () => dirty)) : null,
       btn('Cancelar', c), (saveButton = btn(opts.save || 'Guardar', submit, { kind: 'primary' }))], { wide: fields.length > 6, guard: () => dirty, busy: () => busy, side: !!opts.extra });
     if (!matchMedia('(pointer:coarse)').matches) f.el.querySelector('input,select,textarea')?.focus();
@@ -3814,6 +3843,12 @@ window.M = window.M || {};
 
   const facts = pairs => h('dl.facts', pairs.filter(([, v]) => v !== null && v !== undefined && v !== false && v !== '' && v !== '—').map(([k, v]) => h('div', h('dt', k), h('dd', v))));
   const prose = (label, text) => text ? h('div.prose', h('h4', label), h('p', text)) : null;
+  /** Lo pegado como dirección completa, o null si no lo es. */
+  const asLink = M.asLink = text => {
+    let value = String(text || '').trim();
+    if (value && !/^[a-z]+:\/\//i.test(value)) value = 'https://' + value;
+    try { const u = new URL(value); return /^https?:$/.test(u.protocol) && /^[^\s<>]+\.[^\s<>.]{2,}$/.test(decodeURI(u.hostname)) ? value : null; } catch (e) { return null; }
+  };
   const extLink = (url, rec) => {
     if (!url) return null;
     const box = h('span.link-row', h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir enlace ↗'));
@@ -3821,8 +3856,8 @@ window.M = window.M || {};
       const input = h('input', { type: 'text', inputMode: 'url', value: url, 'aria-label': 'Dirección del enlace' });
       box.replaceChildren(h('form.link-inline', { onsubmit: e => {
         e.preventDefault();
-        let value = input.value.trim();
-        if (value && !/^[a-z]+:\/\//i.test(value)) value = 'https://' + value;
+        const value = asLink(input.value);
+        if (!value && input.value.trim()) return M.ui.toast('Ese enlace no parece válido', 'neg');
         input.blur();
         M.ui.attempt(() => store.apply([M.ops.upd(KINDS[rec.kind].table, { id: rec.id, [rec.verify_url === url ? 'verify_url' : 'url']: value || null })]), 'Enlace guardado');
       } }, input, h('button.btn', { type: 'submit' }, 'Guardar')));
@@ -3919,6 +3954,7 @@ window.M = window.M || {};
     });
     return ops;
   }
+  const sayDuration = v => { try { const s = metrics.parseDuration(v, 'duration'); return s ? 'Son ' + metrics.lessonTime(s) : ''; } catch (e) { return ''; } };
   /** Itinerario universal: duración declarada y finalización estrictamente manual. */
   function courseParts(rec) {
     const lessons=lessonsOf(rec.id);
@@ -3927,7 +3963,7 @@ window.M = window.M || {};
       {k:'title',label:'Tema, lección o curso',req:true,wide:true},{k:'instructor',label:'Instructor',wide:true},
       {k:'url',label:'Enlace del contenido',type:'url',wide:true},
       {k:'module',label:'Módulo',list:[...new Set(lessons.map(x=>x.module).filter(Boolean))]},
-      {k:'duration',label:'Duración (h:mm:ss)',placeholder:'1:24:06',half:true}
+      {k:'duration',label:'Duración',placeholder:'1 h 24 min',half:true,echo:sayDuration}
     ],{...l,module:l?.module||lessons.at(-1)?.module,duration:l?metrics.durationClock(l.duration_seconds!=null||l.minutes!=null?duration(l):null):''},v=>{
       const total=metrics.parseDuration(v.duration,'duration');
       const row={course_id:rec.id,module:v.module||'',title:v.title,instructor:v.instructor,url:v.url,minutes:total==null?null:total/60,duration_seconds:total,position:l?.position??(Math.max(-1,...lessonsOf(rec.id).map(x=>Number(x.position)||0))+1)};
@@ -4005,7 +4041,7 @@ window.M = window.M || {};
         { k: 'institution', label: 'Institución', half: true, list: [...new Set(store.records('course').map(c => c.institution).filter(Boolean))] },
         { k: 'platform', label: 'Plataforma', half: true, list: [...new Set(store.records('course').map(c => c.platform).filter(Boolean))] },
         { k: 'status', label: 'Estado', type: 'select', options: E.courseStatus, req: true, half: true },
-        { k: 'duration_text', label: 'Duración (h:mm:ss)', placeholder: '2:30:00', half: true },
+        { k: 'duration_text', label: 'Duración', placeholder: '24 h', half: true, echo: sayDuration },
         { k: 'contents', label: 'Itinerario de aprendizaje (opcional)', type: 'textarea', rows: 4, wide: true, placeholder: 'Un tema, lección o curso por línea', hint: rec?.id ? 'Puedes añadir y ordenar los contenidos. Para renombrar o eliminar uno sin perder su historial por error, usa su ficha de edición en el itinerario.' : 'Escribe un tema, lección o curso por línea. Podrás añadir su duración y enlace después.' },
         { k: 'finished_on', label: 'Terminado el', type: 'date', wide: true, when: v => v.status === 'completado', hint: 'Vacío cuenta como hoy' },
         { k: 'plan_from', label: 'Empiezo el', type: 'date', half: true },
@@ -4223,7 +4259,7 @@ window.M = window.M || {};
     case: {
       distinct: 'subject',
       fields: () => [
-        { k: 'subject', label: 'Es', type: 'select', options: E.caseSubject, req: true, def: 'persona', half: true },
+        { k: 'subject', label: 'Persona o empresa', type: 'select', options: E.caseSubject, req: true, def: 'persona', half: true },
         { k: 'outcome', label: 'Resultado', type: 'select', options: E.caseOutcome, req: true, def: 'exito', half: true },
         { k: 'study_status', label: 'Estado', type: 'select', options: E.studyStatus, def: 'aprendiendo', half: true },
         { k: 'industry', label: 'Sector o campo', half: true },
@@ -6540,8 +6576,8 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const input = h('input', { type: 'text', inputMode: 'url', autocomplete: 'off', placeholder: 'Pega un enlace para su portada', 'aria-label': 'Enlace de ' + rec.title, required: true });
     return h('form.link-add', { onsubmit: e => {
       e.preventDefault();
-      let url = input.value.trim();
-      if (url && !/^[a-z]+:\/\//i.test(url)) url = 'https://' + url;
+      const url = M.asLink(input.value);
+      if (!url) return M.ui.toast(input.value.trim() ? 'Ese enlace no parece válido' : 'Pega primero el enlace', 'neg');
       input.blur();
       M.ui.attempt(() => store.apply([M.ops.upd(KINDS[rec.kind].table, { id: rec.id, [key]: url })]), 'Enlace guardado');
     } }, h('div', input, h('button.btn.primary', { type: 'submit' }, 'Guardar')));
