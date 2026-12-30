@@ -798,6 +798,7 @@ html[data-theme=dark] :is(.switch input,input.switch):not(:checked)::after{backg
   .pal-thumb .tile.mark .site-ic{width:100%;height:100%;padding:5px;font-size:18px}
   .shelf.covers .tile.mark{width:100%;height:auto;aspect-ratio:2/3;border-radius:12px}
   .shelf.covers .cover-title{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font:400 13px/1.25 var(--serif);text-align:center;padding:0 8px}
+  .shelf.covers .shelf-text{align-content:start}
   .shelf.covers .shelf-text b{font-size:12px}
   .shelf.covers .shelf-text small{font-size:11px}
 @media (min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine){
@@ -831,6 +832,7 @@ html[data-theme=dark] :is(.switch input,input.switch):not(:checked)::after{backg
 .kind-pick .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--bg)}
 .kind-pick .seg button{height:38px;border:0;border-radius:11px;background:none;color:var(--ink-2);font-weight:700;font-size:12.5px;cursor:pointer}
 .kind-pick .seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+:root:not([data-theme=dark]) .kind-pick .seg button.on{background:#DED2BD;box-shadow:none}
 .two-col>*{min-width:0}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){.page>.two-col{display:flex;flex-direction:column;gap:12px}.two-col>.card>header{flex-wrap:wrap;gap:8px}.two-col>.card>header h3{flex:1 1 auto;font-size:16px}}
 .add-kinds{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -935,6 +937,10 @@ html[data-theme=dark] :is(.switch input,input.switch):not(:checked)::after{backg
   .pal-thumb .cover{width:36px;height:46px;border-radius:8px;overflow:hidden;display:grid;place-content:center;padding:0;aspect-ratio:auto}
   .pal-thumb .cover img{width:100%;height:100%;object-fit:cover}
   .pal-thumb .cover-title{display:none}
+  /* Portada de una página web: recortada al cuadrito, nunca a su tamaño real */
+  .pal-thumb{overflow:hidden;border-radius:8px}
+  .pal-thumb .tile.pic{position:relative;overflow:hidden;grid-template:minmax(0,1fr)/minmax(0,1fr);place-content:stretch;height:46px}
+  .pal-thumb .tile.pic>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .pal-thumb .cover svg{width:18px;height:18px}
   .pal-thumb .cover:is(.k0,.k1,.k2,.k3,.k4){color:#FBF6EC}
   .pal-thumb .cover.k0{background:linear-gradient(155deg,#A5825A,#6E5234)}
@@ -5840,7 +5846,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   function radarChart(axes,small,pick,chosen) {
     const NS='http://www.w3.org/2000/svg';
     const el=(tag,attrs,...kids)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);e.append(...kids);return e;};
-    const W=small?390:800,R=small?92:210,cx=W/2,lh=small?13:19;
+    const W=small?390:800,R=small?104:210,cx=W/2,lh=small?13:19;
     const wrap=(name,limit)=>{
       const lines=[];
       for(const token of String(name||'').split(/\s+/))for(const word of token.match(new RegExp('.{1,'+limit+'}','gu'))||[]){
@@ -5850,7 +5856,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     };
     const layout=axes.map((a,i)=>{
       const t=2*Math.PI*i/Math.max(1,axes.length)-Math.PI/2,c=Math.cos(t),sn=Math.sin(t),side=c>.05?1:c<-.05?-1:0;
-      const lines=wrap(a.name,side?(small?13:21):(small?24:34)),height=Math.max(28,lines.length*lh+8),width=side?(small?86:162):(small?174:300);
+      const lines=wrap(a.name,side?(small?14:21):(small?24:34)),height=Math.max(28,lines.length*lh+8),width=side?(small?82:162):(small?174:300);
       return {a,i,c,sn,side,lines,height,width};
     });
     const columns=[-1,1].map(side=>layout.filter(a=>a.side===side).sort((a,b)=>a.sn-b.sn));
@@ -7716,7 +7722,7 @@ window.M = window.M || {};
     const height=Math.max(1,rect.bottom-rect.top);
     const progress=easeChrome((edge-rect.top-height*.18)/(height*.82));
     const fill=mixChrome(tint,tail,progress);
-    const band=Math.max(78,safe+68);
+    const band=22; // el color cambia al pasar el borde real, no antes: si no, queda una mancha gris
     return mixChrome(fill,base,easeChrome((band-(seam-edge))/band));
   }
   let chromeFrame=0, colorFrame=0, trackingUntil=0, displayColors=null, goalColors=null, lastTick=0, lastMeta=0, writtenTop='',writtenEdge='';
