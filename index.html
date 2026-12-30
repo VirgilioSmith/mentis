@@ -141,6 +141,7 @@ textarea{height:auto;resize:vertical}
 .paths{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
 .path-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .path-bar .tools{margin-left:auto;display:flex;gap:6px}
+.program-title{font:400 19px/1.25 var(--serif);min-width:0;overflow-wrap:anywhere}
 .programs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
 .program{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px 22px;border:0;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
 .program h3{font:400 26px/1.15 var(--serif)}
@@ -161,7 +162,8 @@ textarea{height:auto;resize:vertical}
 .stage li a{overflow-wrap:anywhere;line-height:1.35}
 .stage li .stage-title{display:block;white-space:normal}
 @media (hover:hover){.stage li .icon-btn{opacity:0}.stage li:hover .icon-btn,.stage li .icon-btn:focus-visible{opacity:1}}
-.stage li a.done{text-decoration:line-through;opacity:.6}
+.stage li a.done{text-decoration:none;color:inherit;opacity:.78}
+.stage li a.done small::before{content:'✓ ';color:var(--pos);font-weight:700}
 .plan-slot{display:flex;flex-direction:column;gap:3px}
 li.plan-slot{padding:8px 10px;border-radius:12px;background:var(--bg)}
 li.plan-slot.current{box-shadow:inset 0 0 0 2px var(--ink)}
@@ -287,7 +289,7 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .block{border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .block>header{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;min-height:42px;border-bottom:1px solid var(--line)}
 .block>header h3{margin-right:auto;font-size:13px}
-:root .drawer .block>header h3{font:400 18px/1.25 var(--serif)}
+:root .drawer .block>header h3,:root .drawer .split h3{font:400 18px/1.25 var(--serif)}
 .group{padding:8px 12px 2px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 16px}
 .facts div{min-width:0}
@@ -458,6 +460,8 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .settings .facts{grid-template-columns:repeat(3,1fr);margin-bottom:12px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .settings p{margin-top:8px;font-size:12px}
+.settings>.card>.pad{padding:4px 18px 18px}
+.settings>.card>.pad>:first-child,.settings>.card>.pad>:first-child>:first-child{margin-top:0}
 
 
 /* ══ Identidad mentis ══
@@ -1979,6 +1983,8 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .course-proof .proof-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:6px 0}
 .course-proof .legacy-proof{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--line)}
 .course-proof header{flex-wrap:wrap;gap:8px}
+.drawer .course-proof>.muted{padding:12px 14px;margin:0}
+.block>header:last-child{border-bottom:0}
 .doc-art:disabled{cursor:default}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   :root:root .drawer>.drawer-body .course-proof .btn{white-space:normal}
@@ -2129,6 +2135,15 @@ dialog.viewer>img{padding-inline:max(10px,var(--safe-left)) max(10px,var(--safe-
   :root #bar{padding-inline:max(10px,var(--safe-left)) max(10px,var(--safe-right))}
   #main{padding-bottom:calc(68px + var(--dock-bottom))}
   #main:not(:has(>.page.nf)){padding-inline:max(10px,var(--safe-left)) max(10px,var(--safe-right))}
+  .okr{min-height:0;padding:16px 8px 16px 16px;gap:14px}
+  .okr .ring{width:80px;height:80px}
+  .okr .ring b{font-size:19px}
+  .okr .icon-btn{margin-top:-8px}
+  .goal-new{flex-direction:row;min-height:56px;border-radius:18px}
+  /* Programa: nombre y botones en una fila; el avance, debajo */
+  .path-bar:has(.program-title){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px}
+  .path-bar:has(.program-title)>:is(small,.stage-progress){grid-column:1/-1;grid-row:auto;padding-inline:4px;margin:0}
+  .path-bar:has(.program-title)>.tools{grid-area:1/3}
   :root #mobile-dock{
     left:calc(var(--safe-left) + 8px);right:calc(var(--safe-right) + 8px);
     margin-inline:auto;width:auto;max-width:292px;
@@ -4198,7 +4213,7 @@ window.M = window.M || {};
         { label: 'Estado', width: '120px', get: r => E.courseStatus[r.status], sort: r => r.status }
       ],
       actions: rec => btn('Subir PDF', () => M.editRecord('degree', rec.id), { icon: 'plus' }),
-      summary: rec => [facts([['Universidad', rec.institution], ['Nivel', E.degreeLevel[rec.level]], ['Terminada', rec.finished_on && fdate(rec.finished_on)]]), M.degree.subjectList(rec)],
+      summary: rec => [facts([['Nivel', E.degreeLevel[rec.level]], ['Terminada', rec.finished_on && fdate(rec.finished_on)]]), M.degree.subjectList(rec)],
       work: () => []
     },
 
@@ -4238,7 +4253,7 @@ window.M = window.M || {};
         { label: 'Disciplina', width: '180px', get: topicName },
         { label: 'Estudio', width: '130px', get: r => E.studyStatus[r.study_status] || '—', sort: r => r.study_status || '' }
       ],
-      summary: rec => [facts([['Es', E.caseSubject[rec.subject]], ['Resultado', E.caseOutcome[rec.outcome]], ['Sector', rec.industry], ['Época', rec.period], ['Estudio', E.studyStatus[rec.study_status]], ['Fuente', extLink(rec.url, rec)]]),
+      summary: rec => [facts([['Tipo', E.caseSubject[rec.subject]], ['Resultado', E.caseOutcome[rec.outcome]], ['Sector', rec.industry], ['Época', rec.period], ['Estudio', E.studyStatus[rec.study_status]], ['Fuente', extLink(rec.url, rec)]]),
         M.caseStudy?.section(rec),
         prose('Qué pasó', rec.story), prose('Decisiones clave', rec.decisions), prose(rec.outcome === 'exito' ? 'Por qué tuvo éxito' : 'Por qué fracasó', rec.causes), prose('Lecciones', rec.lessons), prose(rec.outcome === 'exito' ? 'Qué voy a imitar' : 'Qué voy a evitar', rec.application)],
       work: rec => [sessionList(rec.id), quoteList(rec.id), practiceList(rec.id)]
@@ -6162,7 +6177,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   function shelfLine(r) {
     if (r.kind === 'degree') {
       const p = M.degree.progressOf(r), base = [r.institution, E.degreeLevel[r.level]].filter(Boolean);
-      if (p.count) base.push(p.ok.length + '/' + p.count + ' materias');
+      if (p.count) base.unshift(p.ok.length + ' de ' + p.count + ' materias');
       return base.join(' · ') || KINDS.degree.one;
     }
     const real = r.plan_time && r.status !== 'completado' && r.study_status !== 'aprendido' ? M.planDates().get(r.id) : null;
@@ -6594,7 +6609,7 @@ window.M = window.M || {};
         h('div.tools',
           h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar documentos', value: state.q, oninput: e => { state.q = e.target.value; draw(); } }),
           ...M.libIcons('document'),
-          btn('Documento', create, { kind: 'primary', icon: 'plus' }))),
+          btn('Registrar documento', create, { kind: 'primary', icon: 'plus' }))),
       bar,
       h('section.card.fill', body));
   }
