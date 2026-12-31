@@ -411,35 +411,6 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .cal-side .icon-btn{width:24px;height:24px}
 .overdue{flex:0 1 40%;min-height:110px}
 
-.year{width:100%;max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.year>.tabs{align-self:center}
-.year-head{text-align:center;padding:14px 0 6px}
-.year-head h2{font:400 64px/1 var(--serif);letter-spacing:-.02em}
-.year-head p{margin-top:8px;color:var(--mute);font-size:15px}
-.year-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.year-list>li{display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 10px 10px 16px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow)}
-.year-mark{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;padding:0;background:none;border:1.5px solid var(--line-strong);color:var(--ink)}
-.year-mark.auto{border:0;background:radial-gradient(closest-side,var(--surface) 82%,transparent 84%),conic-gradient(var(--ink) calc(var(--v) * 1%),var(--surface-3) 0)}
-.year-mark b{font-size:10px;font-weight:700}
-.year-list .met .year-mark{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
-.year-goal{flex:1;min-width:0;min-height:44px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;background:none;border:0;padding:0;text-align:left;color:inherit;overflow-wrap:anywhere}
-.year-goal b{font:400 18px/1.3 var(--serif)}
-.year-goal small{color:var(--mute);font-size:12px}
-.year-list .met .year-goal b{color:var(--mute)}
-.year-write{display:flex;gap:8px;align-items:center;margin:0}
-.year-write input{flex:1;min-width:0;height:48px;padding:0 18px;border:0;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);font-size:16px}
-.year-write .btn{flex:none;width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center}
-.year-left{margin-top:14px;display:flex;flex-direction:column;gap:10px}
-.year-left h3{font:400 18px var(--serif)}
-.year-left .btn{flex:none}
-.year-ask{display:flex;flex-direction:column;align-items:center;gap:12px;margin:10px auto 6px;padding:26px 18px;width:min(620px,100%);text-align:center}
-.year-ask>small{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
-.year-ask h2{font:400 28px/1.2 var(--serif)}
-.year-ask .year-write{width:100%}
-.year-ask ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px}
-.year-ask li{font:400 16px var(--serif);overflow-wrap:anywhere}
-.year-ask li+li::before{content:'·';margin:0 10px 0 -6px;color:var(--mute)}
-.year-ask>a{font-weight:600;min-height:32px;display:grid;place-items:center}
 
 
 /* Conocimiento */
@@ -3186,7 +3157,7 @@ window.M = window.M || {};
       if (f.type === 'textarea') { input = h('textarea', { rows: f.rows || 3 }); input.value = v; }
       else if (f.type === 'select') {
         const opts = Array.isArray(f.options) ? f.options : Object.entries(f.options);
-        input = h('select', !f.req && h('option', { value: '' }, f.none || '—'), opts.map(([value, label]) => h('option', { value }, label)));
+        input = h('select', !f.req && h('option', { value: '' }, '—'), opts.map(([value, label]) => h('option', { value }, label)));
         input.value = v === '' && f.req ? opts[0]?.[0] : v;
       } else if (f.type === 'stars') {
         input = h('input', { type: 'hidden', value: v });
@@ -6895,7 +6866,6 @@ window.M = window.M || {};
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
       billboard(recent.slice(0, 5), alerts),
-      M.yearAsk(),
       row('Seguir aprendiendo', recent.slice(1), fromItem), // el primero ya está en grande arriba
       row('Por empezar', pendingWithCover(), rec => card({ rec })),
       row('Novedades', M.newsList(), n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n })));
@@ -6905,7 +6875,7 @@ window.M = window.M || {};
 })(window.M);
 </script>
 <script>
-/* mentis · Cronograma: horario semanal, actividades, programa y objetivos. */
+/* mentis · Cronograma: horario semanal, actividades y programa. */
 window.M = window.M || {};
 (function (M) {
   'use strict';
@@ -7220,89 +7190,6 @@ window.M = window.M || {};
       swipe(markedWeek(h('div.wk', { style: 'grid-template-columns:' + dates.map(d => 'minmax(' + (!matchMedia('(min-width:701px) and (max-width:1100px)').matches ? '0' : d === t || busy(d) ? '140px' : '54px') + ',' + (d === t ? '1.6' : busy(d) ? '1' : '.55') + 'fr)').join(' ') }, dates.map(column)))));
   }
 
-  /* ── Objetivos: un año, lo que uno quiere vivir en él ── */
-  let goalYear = null, asking = false;
-  const drafts = {}; // lo que se está escribiendo no se pierde si la página se repinta
-  const yearOf = g => Number(g.ends_on.slice(0, 4));
-  const goalsOf = y => store.all('goals').filter(g => g.metric !== 'ensenanzas' && yearOf(g) === y).sort((a, b) => a.created_at.localeCompare(b.created_at));
-  /** En diciembre ya se piensa en el año que viene. */
-  const planYear = () => { const t = today(); return Number(t.slice(0, 4)) + (t.slice(5, 7) === '12' ? 1 : 0); };
-
-  /** «Leer 12 libros» ya dice cómo se mide; lo demás lo marca uno mismo. */
-  function measureIn(title) {
-    const m = /(?:^|\s)(\d{1,5})\s+(libros?|cursos?|certificaci[oó]n(?:es)?|investigaci[oó]n(?:es)?|horas? de estudio)(?=\s|$|[.,;])/i.exec(title);
-    if (!m || !Number(m[1])) return {};
-    const w = m[2].toLowerCase();
-    return { target: Number(m[1]), metric: w.startsWith('libro') ? 'libros' : w.startsWith('curso') ? 'cursos' : w.startsWith('cert') ? 'certificaciones' : w.startsWith('inv') ? 'investigaciones' : 'horas' };
-  }
-  const wholeYear = y => ({ starts_on: y + '-01-01', ends_on: y + '-12-31' });
-
-  function yearWrite(y) {
-    const input = h('input', { type: 'text', maxlength: 200, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'Algo que quieres vivir en ' + y, placeholder: 'Viajar, leer 12 libros…', value: drafts[y] || '', oninput: e => { drafts[y] = e.target.value; } });
-    return h('form.year-write', { onsubmit: e => {
-      e.preventDefault();
-      const title = input.value.trim();
-      if (!title) return input.focus();
-      drafts[y] = '';
-      asking = true;
-      if (!attempt(() => store.apply([add('goals', { title, ...measureIn(title), ...wholeYear(y) })]))) { drafts[y] = title; return; }
-      document.querySelector('#main .year-write input')?.focus({ preventScroll: true }); // para seguir con el siguiente
-      document.querySelector('#main .bb-stage')?.style.setProperty('animation', 'none'); // la portada no parpadea con cada línea
-    } }, input, h('button.btn.primary', { type: 'submit', 'aria-label': 'Añadir' }, icon('plus', 18)));
-  }
-
-  function editGoal(g) {
-    formModal('Editar objetivo', [
-      { k: 'title', label: 'Objetivo', req: true, wide: true },
-      { k: 'metric', label: 'Cómo se cumple', type: 'select', none: 'Lo marco yo', options: Object.fromEntries(Object.entries(E.metric).filter(([k]) => k !== 'ensenanzas')) },
-      { k: 'target', label: 'Meta', type: 'number', min: 0.01, when: v => !!v.metric },
-      { k: 'starts_on', label: 'Desde', type: 'date', req: true, half: true },
-      { k: 'ends_on', label: 'Hasta', type: 'date', req: true, half: true }
-    ], g, v => store.apply([upd('goals', { id: g.id, ...v, target: v.metric ? v.target : null, done_on: v.metric ? null : g.done_on })]));
-  }
-
-  function goalRow(g) {
-    const t = today(), p = metrics.goalProgress(store.db, g, t), met = p.ratio >= 1, percent = Math.round(Math.min(1, p.ratio) * 100);
-    const line = [g.metric ? num(p.actual, 1) + ' de ' + num(g.target, 1) + ' · ' + E.metric[g.metric] : g.done_on ? 'Cumplido el ' + fdate(g.done_on) : null,
-      g.ends_on.endsWith('-12-31') ? null : 'Hasta el ' + fdate(g.ends_on)].filter(Boolean).join(' · ');
-    return h('li' + (met ? '.met' : ''),
-      g.metric ? h('span.year-mark.auto', { style: '--v:' + percent, role: 'img', 'aria-label': percent + '% cumplido' }, met ? icon('check', 16) : h('b', percent + '%'))
-        : g.starts_on > t && !met ? h('span.year-mark') // aún no empieza: no hay nada que marcar
-        : h('button.year-mark', { type: 'button', 'aria-pressed': String(met), 'aria-label': 'Cumplido: ' + g.title, onclick: () => attempt(() => store.apply([upd('goals', { id: g.id, done_on: met ? null : t })])) }, met ? icon('check', 16) : null),
-      h('button.year-goal', { type: 'button', onclick: () => editGoal(g) }, h('b', g.title), line ? h('small', line) : null),
-      remove('goals', g, 'objetivo'));
-  }
-
-  function goals() {
-    const now = Number(today().slice(0, 4)), plan = planYear();
-    const years = [...new Set([now, plan, ...store.all('goals').filter(g => g.metric !== 'ensenanzas').map(yearOf)])].sort();
-    const y = years.includes(goalYear) ? goalYear : plan, rows = goalsOf(y);
-    const met = g => metrics.goalProgress(store.db, g, today()).ratio >= 1;
-    // Al planear, lo que quedó del año anterior se ofrece; pasarlo lo decide uno
-    const planning = y === plan && (plan > now || today().slice(5, 7) === '01'), have = new Set(rows.map(g => M.norm(g.title)));
-    const left = planning ? goalsOf(y - 1).filter(g => g.starts_on.endsWith('-01-01') && g.ends_on.endsWith('-12-31') && !met(g) && !have.has(M.norm(g.title))) : [];
-    return h('div.plan.year',
-      years.length > 1 ? tabs(years.map(x => [String(x), String(x)]), String(y), v => { goalYear = Number(v); M.render(); }) : null,
-      h('header.year-head', h('h2', String(y)),
-        h('p', y >= now ? '¿Qué quieres vivir ' + (y === now ? 'este año' : 'en ' + y) + '?' : rows.length ? 'Cumpliste ' + rows.filter(met).length + ' de ' + rows.length : '')),
-      rows.length ? h('ul.year-list', rows.map(goalRow)) : null,
-      y >= now ? yearWrite(y) : null,
-      left.length ? h('section.year-left', h('h3', 'Lo que queda de ' + (y - 1)), h('ul.year-list', left.map(g => h('li', h('span.year-goal', h('b', g.title)),
-        btn('Llevar a ' + y, () => attempt(() => store.apply([add('goals', { title: g.title, metric: g.metric, target: g.target, ...wholeYear(y) })]))))))) : null);
-  }
-
-  /** En Inicio, al cerrar o abrir un año sin nada escrito: la pregunta, y se contesta ahí mismo. */
-  M.yearAsk = () => {
-    const t = today(), y = planYear(), rows = goalsOf(y), days = Math.round((parse(t.slice(0, 4) + '-12-31') - parse(t)) / 864e5);
-    if (!['12', '01'].includes(t.slice(5, 7)) || rows.length && !asking) return null;
-    const when = y > Number(t.slice(0, 4)) ? (days ? (days === 1 ? 'Queda ' : 'Quedan ') + M.plural(days, 'día', 'días') + ' de ' : 'Hoy termina ') + (y - 1) : 'Empieza ' + y;
-    return h('section.year-ask', { 'aria-label': 'Tu ' + y },
-      h('small', when), h('h2', '¿Qué quieres vivir en ' + y + '?'),
-      yearWrite(y),
-      rows.length ? h('ul', rows.map(g => h('li', g.title))) : null,
-      rows.length ? h('a', { href: '#/cronograma', onclick: () => { view = 'objetivos'; goalYear = y; } }, 'Ver mi ' + y + ' →') : null);
-  };
-
   /* ── TickTick: una URL de calendario que se mantiene al día ── */
 
   /** Todo lo que tiene fecha. `done` incluye las actividades hechas, marcadas con ✓. */
@@ -7329,7 +7216,6 @@ window.M = window.M || {};
     }
     for (const n of [...store.records('course'), ...store.records('certification'), ...store.records('document')]) if (n.review_on) push('revisar-' + n.id, 'Actualizar: ' + n.title, n.review_on);
     for (const c of store.records('certification')) { const end = metrics.certState(db, c, t).expires; if (end && end >= t) push('vence-' + c.id, 'Vence: ' + c.title, end); }
-    for (const g of db.goals) if (g.metric && g.metric !== 'ensenanzas' && g.ends_on >= t) push('objetivo-' + g.id, 'Objetivo: ' + g.title, g.ends_on);
     return events;
   }
   const wallTime = (day, time, plus = 0) => { const d = new Date(day + 'T' + time + ':00Z'); d.setUTCMinutes(d.getUTCMinutes() + plus); return d.toISOString().slice(0, 19); };
@@ -7556,12 +7442,12 @@ window.M = window.M || {};
   }
 
   function schedule() {
-    const body = { ruta: roadmap, objetivos: goals, horario: timetable }[view]();
+    const body = { ruta: roadmap, horario: timetable }[view]();
     return h('div.page',
       h('header.page-head.plan-head', h('h1', icon('calendar', 20), 'Plan'),
-        h('div.tools', tabs([['horario', 'Horario'], ['ruta', 'Programa'], ['objetivos', 'Objetivos']], view, v => { view = v; inside = false; M.render(); }),
+        h('div.tools', tabs([['horario', 'Horario'], ['ruta', 'Programa']], view, v => { view = v; inside = false; M.render(); }),
           view === 'ruta' && inside && (b => (b.classList.add('labeled'), b))(btn('Etapa', () => editStage(null), { kind: 'primary', icon: 'plus' })),
-          view !== 'objetivos' && view !== 'ruta' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
+          view !== 'ruta' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
       body);
   }
 
