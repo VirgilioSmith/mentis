@@ -674,6 +674,15 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 
 /* Cifras que filtran, grupos por estado y competencias */
 .tilebar{flex:none}
+.tilebar[hidden]{display:none}
+.shelf>.shelf-more{grid-column:1/-1;justify-self:center;justify-content:center;height:42px;padding:0 20px;border-radius:999px;margin:4px auto 8px}
+.tabs.progress-tabs{display:flex;margin:0 auto 14px;width:max-content;max-width:100%}
+.radar-wrap>.tabs.progress-tabs{margin-bottom:0}
+.radar-modal .stats-table th:not(.total){background:transparent}
+@media (min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine){
+  :root dialog.modal:has(.progress-tabs){width:min(900px,94vw);max-width:94vw}
+  :root .radar-wrap:has(>.progress-tabs)>.radar{max-height:max(300px,calc(100vh - 372px))}
+}
 .stats.pick{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 button.stat{font:inherit;text-align:left;border:2px solid transparent;cursor:pointer}
 button.stat:hover{filter:brightness(.97)}
@@ -5479,28 +5488,11 @@ window.M = window.M || {};
     return box;
   }
 
-  /** Cada cifra es también un filtro: [etiqueta, condición]. Sin condición, muestra todo. */
-  function tilesOf(kind, rows) {
+  /** La lista ya va agrupada por estado: arriba solo sale lo que pide atención. */
+  function tilesOf(kind) {
     const db = store.db, t = today();
-    const is = (field, value) => r => r[field] === value;
     const cert = key => r => metrics.certState(db, r, t).key === key;
-    const applied = r => db.practices.some(p => p.node_id === r.id);
-    const kase = (subject, outcome) => r => r.subject === subject && r.outcome === outcome;
-    // Terminado este año: la fecha de finalización o, en libros, una lectura anterior de este año
-    const year = t.slice(0, 4), thisYear = d => !!d && d.startsWith(year);
-    const bookYear = r => (r.status === 'terminado' && thisYear(r.finished_on)) || db.book_reads.some(x => x.book_id === r.id && thisYear(x.finished_on));
-    const courseYear = r => r.status === 'completado' && thisYear(r.finished_on);
-    const certYear = r => r.status === 'obtenida' && thisYear(r.issued_on);
-    return ({
-      book: [['Leyendo', is('status', 'leyendo')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'terminado')], ['Terminados en ' + year, bookYear]],
-      course: [['En curso', is('status', 'en_curso')], ['Pendientes', is('status', 'pendiente')], ['Terminados', is('status', 'completado')], ['Terminados en ' + year, courseYear]],
-      degree: [['En curso', is('status', 'en_curso')], ['Pendientes', is('status', 'pendiente')], ['Terminadas', is('status', 'completado')], ['Terminadas en ' + year, courseYear]],
-      certification: [['En proceso', is('status', 'en_proceso')], ['Vencidas', cert('vencida')], ['Por vencer (90 días)', cert('por_vencer')], ['Vigentes', cert('vigente')], ['Obtenidas en ' + year, certYear]],
-      research: [['Todas', null], ['Con documento', r => !!r.document_path], ['Con reflexión propia', r => !!(r.reflection || r.impact_reason)], ['Sin evaluar', r => !r.evidence_level || r.evidence_level === 'sin_evaluar']],
-      insight: [['Todas', null], ['Por aplicar', r => !applied(r)], ['Aplicadas', applied]],
-      case: [['Personas de éxito', kase('persona', 'exito')], ['Personas de fracaso', kase('persona', 'fracaso')], ['Empresas exitosas', kase('empresa', 'exito')], ['Empresas fracasadas', kase('empresa', 'fracaso')]],
-      competency: [['Todas', null], ['Bajo su objetivo', r => r.target_level > r.level], ['En su objetivo', r => !(r.target_level > r.level)], ['Avanzadas o más', r => r.level >= 4]]
-    })[kind] || [];
+    return ({ certification: [['Vencidas', cert('vencida')], ['Por vencer', cert('por_vencer')]] })[kind] || [];
   }
 
   /** Orden del listado: lo que está en marcha arriba, lo pendiente después y lo terminado al final. */
@@ -5535,9 +5527,17 @@ window.M = window.M || {};
   }
 
   /** Terminados por periodo, este año frente al anterior. Cada relectura cuenta. */
+  let looking = 'stats'; // lo último que se miró
+  /** Un mismo sitio con dos vistas: cambiar de una a otra no cierra nada a la vista. */
+  const progressTabs = (now, kind, shut) => {
+    const el = tabs([['stats', 'Estadísticas'], ['radar', 'Radar']], now, v => { if (v === now) return; looking = v; shut(); (v === 'radar' ? fodaDialog : statsDialog)(kind); });
+    el.classList.add('progress-tabs');
+    return el;
+  };
+  const progressTitle = kind => kind === 'all' ? 'Progreso' : 'Progreso · ' + (KINDS[kind]?.many || 'Todo');
   function statsDialog(kind) {
     const meta = KINDS[kind] || { one: 'Registro', many: 'Todo' };
-    const db = store.db, now = today(), year = Number(now.slice(0, 4)), many = meta.many.toLowerCase();
+    const db = store.db, now = today(), year = Number(now.slice(0, 4));
     // Cada apartado cuenta por la fecha que ya guarda; `what` la explica bajo la tabla
     const day = r => M.iso(new Date(r.created_at)); // la fecha de aquí, no la de Greenwich
     const span = x => x.started_on && x.finished_on && x.finished_on >= x.started_on ? Math.round((M.parse(x.finished_on) - M.parse(x.started_on)) / 864e5) : null;
@@ -5588,7 +5588,7 @@ window.M = window.M || {};
           (diff ? ' (' + (diff > 0 ? '+' : '−') + Math.abs(diff) + ').' : ' (igual).')));
     };
     paint();
-    M.ui.modal('Estadísticas de ' + many, view, c => [btn('Cerrar', c)], { wide: true });
+    const shut = M.ui.modal(progressTitle(kind), h('div', progressTabs('stats', kind, () => shut()), view), c => [btn('Cerrar', c)], { wide: true, radar: true });
   }
 
   /* Diccionario de habilidades: cada libro o curso se reconoce por las palabras de su nombre
@@ -6095,7 +6095,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       const left=strip.scrollLeft, classified=rows.filter(x=>x.skills.length).length, unclassified=rows.filter(x=>!x.skills.length&&!x.generic).length;
       const prev=btn('Anterior',()=>draw(view,null,page-1)),next=btn('Siguiente',()=>draw(view,null,page+1));
       prev.disabled=page===0;next.disabled=page===pages-1;
-      body.replaceChildren(...[areas(view),
+      body.replaceChildren(...[sorted?null:progressTabs('radar',scope,()=>close()),areas(view),
         calculating?h('div.radar-coverage',{'role':'status'},'Completando clasificación…'):null,
         axes.length?chart:M.ui.emptyState('No hay habilidades en esta área.'),
         pages>1?h('div.radar-pagination',prev,h('small',String(page+1)+' de '+pages),next):null,
@@ -6134,7 +6134,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     });
     find.input.hidden=true;
     if(sorted)flip.click();else draw('general');
-    close=M.ui.modal(sorted?'Clasificación':scope==='all'?'Radar de habilidades':'Radar · '+(KINDS[scope]?.many||'Todo'),body,c=>[find.input,flip,btn('Cerrar',c)],{wide:true,radar:true});
+    close=M.ui.modal(sorted?'Clasificación':progressTitle(scope),body,c=>[find.input,flip,btn('Cerrar',c)],{wide:true,radar:true});
   }
 
   /** Toda la biblioteca en una sola lista, con filtros por tipo, estado, clasificación y texto. */
@@ -6194,6 +6194,9 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
 
   /** En la biblioteca el orden es siempre el mismo: en curso, pendientes y terminados, con cuántos hay. */
   const STATE_ORDER = { curso: 0, pendiente: 1, '': 2, hecho: 3 };
+  const doneOn = r => r.finished_on || r.issued_on || r.conserved_on || '';
+  const lastDone = (a, b) => stateOf(a) === 'hecho' && stateOf(b) === 'hecho' ? doneOn(b).localeCompare(doneOn(a)) : 0;
+  const opened = new Set(); // secciones donde se pidió ver todos los terminados
   const byState = rows => {
     const name = { curso: 'En curso', pendiente: 'Pendientes', hecho: 'Terminados', '': 'Otros' };
     if (!rows.some(r => stateOf(r))) return null;
@@ -6267,7 +6270,12 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
   function shelf(rows, open, group, covers, line) {
     const box = h('div.shelf' + (covers ? '.covers' : ''));
     let last = null;
+    const place = location.hash.split('/')[1] || '', done = group && !opened.has(place) ? rows.filter(r => stateOf(r) === 'hecho').length : 0;
+    const most = matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches ? 6 : 12;
+    const folded = done > most + 2 && done < rows.length;
+    let shown = 0;
     for (const r of rows) {
+      if (folded && stateOf(r) === 'hecho' && ++shown > most) continue;
       const state = STATES[stateOf(r)], g = group?.(r);
       if (g && g !== last) { last = g; box.append(h('h4', g)); }
       const bar = stateOf(r) === 'hecho' ? null : progressCell(r);
@@ -6277,14 +6285,14 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
         // Bajo su título de grupo, repetir el estado en cada tarjeta solo quita sitio al nombre
         !covers && state && !g ? badge(...state) : null));
     }
+    if (folded) box.append(h('button.btn.shelf-more', { type: 'button', onclick: () => { opened.add(place); const all = shelf(rows, open, group, covers, line); box.replaceWith(all); all.querySelectorAll('.shelf-item')[rows.length - done + most]?.focus({ preventScroll: true }); } }, 'Ver todos los terminados · ' + done));
     return box;
   }
 
-  /* Estadísticas y radar: dos iconos, iguales en todas las secciones */
+  /* Estadísticas y radar: un solo icono, igual en todas las secciones */
   function libIcons(kind, s, draw) {
     const one = (cls, ic, label, onclick) => h('button.btn.ic.' + cls, { type: 'button', 'aria-label': label, title: label, onclick }, icon(ic, 18));
-    return [one('ic-stats', 'chart', 'Estadísticas', () => statsDialog(kind)),
-      one('ic-foda', 'foda', 'Radar de habilidades', () => fodaDialog(kind))];
+    return [one('ic-stats', 'chart', 'Progreso', () => (looking === 'radar' ? fodaDialog : statsDialog)(kind))];
   }
 
   function allPage() {
@@ -6293,7 +6301,6 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const areas = store.all('taxonomy').filter(t => t.level === 1).sort((a, b) => a.name.localeCompare(b.name, 'es'));
     if (s.area && !areas.some(a => a.id === s.area)) s.area = '';
     const body = h('div.page-body');
-    const bar = h('div.tilebar');
     const order = STATE_ORDER;
     const cols = filled([
       { label: 'Título', get: r => h('b', r.title), sort: r => r.title },
@@ -6310,23 +6317,17 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       const base = all.filter(r => (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
         M.recordMatches(r,q));
       const rows = base.filter(r => !s.status || stateOf(r) === s.status)
-        .sort((a, b) => order[stateOf(a)] - order[stateOf(b)] || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
-      const states = ['curso', 'pendiente', 'hecho'];
-      bar.replaceChildren(statTiles([['En curso', 'curso'], ['Pendientes', 'pendiente'], ['Terminados', 'hecho']].map(([label, k]) => [label, base.filter(r => stateOf(r) === k).length]),
-        states.indexOf(s.status) < 0 ? null : states.indexOf(s.status), i => { s.status = i == null ? '' : states[i]; draw(); }));
-      bar.classList.add('keep');
+        .sort((a, b) => order[stateOf(a)] - order[stateOf(b)] || lastDone(a, b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       document.body.classList.toggle('filtered', !!(s.status || s.area));
-      body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.') : !rows.length ? emptyState('Sin coincidencias') : shelf(rows, r => M.openEdit('todo', r), byState(rows)));
+      body.replaceChildren(!all.length ? emptyState('Todavía no hay nada en la biblioteca.', btn('Registrar', addAny, { kind: 'primary', icon: 'plus' })) : !rows.length ? emptyState('Sin coincidencias') : shelf(rows, r => M.openEdit('todo', r), byState(rows)));
     };
     draw();
 
     return h('div.page',
       h('header.page-head', h('h1', icon('book', 20), 'Todo'),
         h('div.tools.lib' + (s.open ? '.open' : ''),
-          h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar toda la biblioteca', value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
           ...libIcons('all', s, draw),
           btn('Registrar', addAny, { kind: 'primary', icon: 'plus' }))),
-      bar,
       h('section.card.fill', body));
   }
 
@@ -6334,8 +6335,8 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const spec = SPECS[kind], meta = KINDS[kind];
     const s = state[kind] || (state[kind] = { q: '', tile: null });
     const all = store.records(kind);
-    const tiles = tilesOf(kind, all);
-    if (s.tile != null && !tiles[s.tile]) s.tile = null;
+    const tiles = tilesOf(kind);
+    if (s.tile != null && !all.some(tiles[s.tile]?.[1] || (() => false))) s.tile = null;
     const body = h('div.page-body');
     const bar = h('div.tilebar');
     // Recién creado (sin tipo): solo la ficha. Al hacer clic en la lista: la ficha con el formulario
@@ -6349,7 +6350,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       const rows = all.filter(r => (lent ? r.holding === 'prestado' || r.holding === 'me_prestaron' : !test || test(r)) &&
         (!s.status || stateOf(r) === s.status) && (!s.area || store.discipline(r.topic_id)?.id === s.area) &&
         M.recordMatches(r,q))
-        .sort((a, b) => (lent ? (a.holding === 'me_prestaron') - (b.holding === 'me_prestaron') : 0) || STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || rank(a) - rank(b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
+        .sort((a, b) => (lent ? (a.holding === 'me_prestaron') - (b.holding === 'me_prestaron') : 0) || STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || rank(a) - rank(b) || lastDone(a, b) || bySchedule(a, b) || b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'es'));
       let content;
       if (!all.length) content = emptyState(kind === 'degree' ? 'Sube el PDF de tu pensum o de tu récord de notas y las materias se ponen solas.' : 'Todavía no hay ' + meta.many.toLowerCase() + '.', btn('Registrar ' + meta.one.toLowerCase(), () => M.editRecord(kind, null, {}, id => open({ id })), { kind: 'primary', icon: 'plus' }));
       else if (!rows.length) content = emptyState(lent && !q ? 'No tienes libros prestados. Se marca en Editar → ¿Dónde está?' : 'Sin coincidencias');
@@ -6362,15 +6363,15 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       else content = shelf(rows, open, byState(rows), kind === 'book');
       body.replaceChildren(content);
       document.body.classList.toggle('filtered', !!(s.status || s.area));
-      bar.hidden = !!lent;
-      bar.replaceChildren(statTiles(tiles.map(([label, fn]) => [label, fn ? all.filter(fn).length : all.length]), s.tile, i => { s.tile = i; draw(); }));
+      const counts = tiles.map(([label, fn]) => [label, all.filter(fn).length]);
+      bar.hidden = !counts.some(c => c[1]);
+      bar.replaceChildren(statTiles(counts, s.tile, i => { s.tile = i; draw(); }));
     };
     draw();
 
     return h('div.page',
       h('header.page-head', h('h1', icon(meta.icon, 20), meta.many),
         h('div.tools',
-          h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar ' + meta.many, value: s.q, oninput: e => { s.q = e.target.value; draw(); } }),
           kind === 'book' ? h('button.btn.ic.ic-lend', { type: 'button', 'aria-label': 'Libros prestados', title: 'Libros prestados', 'aria-pressed': String(!!s.lent),
             onclick: e => { s.lent = !s.lent; e.currentTarget.setAttribute('aria-pressed', String(s.lent)); draw(); } }, icon('lend', 18)) : null,
           ...(kind === 'competency' ? [] : libIcons(kind, s, draw)),
@@ -6623,9 +6624,11 @@ window.M = window.M || {};
     const create = () => M.editRecord('document', null, {}, id => { location.hash = '#/documentacion/' + id; });
     const body = h('div.page-body');
     const bar = h('div.tilebar');
-    const tiles = [['Desactualizados', 'desactualizado'], ['Por revisar (30 días)', 'por_revisar'], ['Sin revisión', 'sin_fecha'], ['Al día', 'al_dia']];
+    const tiles = [['Desactualizados', 'desactualizado'], ['Por revisar', 'por_revisar']];
+    if (!all.some(r => r.status === state.status)) state.status = '';
     const draw = () => {
       const picked = tiles.findIndex(t => t[1] === state.status);
+      bar.hidden = !all.some(r => tiles.some(t => t[1] === r.status));
       bar.replaceChildren(M.statTiles(tiles.map(([label, key]) => [label, all.filter(r => r.status === key).length]), picked < 0 ? null : picked, i => { state.status = i == null ? '' : tiles[i][1]; draw(); }));
       const q = norm(state.q);
       const list = all.filter(r => (!state.status || r.status === state.status) &&
@@ -6643,7 +6646,6 @@ window.M = window.M || {};
     return h('div.page',
       h('header.page-head', h('h1', 'Documentación'),
         h('div.tools',
-          h('input.filter', { type: 'search', placeholder: 'Filtrar…', 'aria-label': 'Filtrar documentos', value: state.q, oninput: e => { state.q = e.target.value; draw(); } }),
           ...M.libIcons('document'),
           btn('Registrar documento', create, { kind: 'primary', icon: 'plus' }))),
       bar,
@@ -7900,8 +7902,8 @@ window.M = window.M || {};
         path === 'libros' ? h('button.bar-tool.bar-lib.bar-lend', { type: 'button', 'aria-label': 'Libros prestados',
           'aria-pressed': document.querySelector('#main .tools>.ic-lend')?.getAttribute('aria-pressed') || 'false',
           onclick: e => { const real = document.querySelector('#main .tools>.ic-lend'); real?.click(); e.currentTarget.setAttribute('aria-pressed', real?.getAttribute('aria-pressed') || 'false'); scrollTo(0, 0); } }, icon('lend', 18)) : null,
-        ...(inLibrary(path) ? [['stats', 'Estadísticas'], ['foda', 'Radar de habilidades']].map(([k, label]) =>
-          h('button.bar-tool.bar-lib.bar-' + k, { type: 'button', 'aria-label': label, onclick: () => document.querySelector('#main .tools>.ic-' + k)?.click() }, icon(k === 'stats' ? 'chart' : k, 18))) : []),
+        ...(inLibrary(path) ? [['stats', 'Progreso']].map(([k, label]) =>
+          h('button.bar-tool.bar-lib.bar-' + k, { type: 'button', 'aria-label': label, onclick: () => document.querySelector('#main .tools>.ic-' + k)?.click() }, icon('chart', 18))) : []),
         inLibrary(path) ? h('button.bar-tool.bar-add', { type: 'button', 'aria-label': 'Registrar',
           onclick: () => document.querySelector('#main .page-head .tools>.btn.primary')?.click() }, icon('plus', 20)) : null,
         path === 'cronograma' ? h('button.bar-tool.bar-add.plan-add', { type: 'button', 'aria-label': 'Añadir actividad',
@@ -7926,7 +7928,7 @@ window.M = window.M || {};
     if (!touch) return;
     const t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y, quick = Date.now() - touch.at < 600;
     touch = null;
-    const { path, id } = route(), tabs = NAV[1][1].map(p => p[0]).filter(isOn), i = tabs.indexOf(path);
+    const { path, id } = route(), tabs = NAV[1][1].map(p => p[0]).filter(p => inUse(p, path)), i = tabs.indexOf(path);
     // Desde el borde manda el gesto de «atrás» del teléfono
     if (id || i < 0 || !quick || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || t.clientX - dx < 24 || t.clientX - dx > innerWidth - 24) return;
     const next = tabs[i + (dx < 0 ? 1 : -1)];
@@ -7958,13 +7960,20 @@ window.M = window.M || {};
   }
 
   /** Las secciones del grupo actual hacen de título de la página. */
+  /** Las secciones que se usan: libros y cursos siempre; las demás, cuando tienen algo. */
+  const inUse = (path, now) => {
+    if (!isOn(path)) return false;
+    if (path === now || ['todo', 'libros', 'cursos'].includes(path)) return true;
+    const view = ROUTES[path].view;
+    return view === 'documentacion' ? store.records('document').length > 0 || store.records('research').some(r => r.document_path) : store.records(view).length > 0;
+  };
   function sections(view, path) {
     const group = NAV.find(g => g[1].some(p => p[0] === path));
     if (!isOn(path)) return;
     const head = view.querySelector('.page-head');
     if (!group || group[1].length < 2 || !head) return;
     head.querySelector('h1').classList.add('sr-only');
-    head.prepend(h('nav.sections', { 'aria-label': 'Secciones de ' + group[0] }, group[1].filter(p => isOn(p[0])).map(([p, label]) =>
+    head.prepend(h('nav.sections', { 'aria-label': 'Secciones de ' + group[0] }, group[1].filter(p => inUse(p[0], path)).map(([p, label]) =>
       h('a' + (p === path ? '.on' : ''), { href: '#/' + p, 'aria-current': p === path ? 'page' : null }, label))));
     const nav = head.querySelector('.sections'), on = nav.querySelector('.on');
     requestAnimationFrame(() => { if (on) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2; });
@@ -8061,7 +8070,7 @@ window.M = window.M || {};
     ['', '#main .page', 'Inicio', 'Aquí ves lo que estás aprendiendo ahora y lo nuevo.', 'Pones el libro «Hábitos atómicos» como «En curso» y aparece aquí para seguirlo.'],
     ['todo', '#main .sections', 'Biblioteca', 'Todo lo tuyo, separado por tipo. Dentro: en curso, pendientes y terminados.', 'Buscas un curso de Excel: entras en «Cursos» y lo ves en su estado.'],
     ['todo', '#bar .bar-add, #main .page-head .tools>.btn.primary', 'Registrar', 'Con este botón añades un libro, curso, certificación u otro contenido.', 'Registrar → Libro → título «Hábitos atómicos», autor «James Clear» → Guardar.'],
-    ['todo', '#bar .bar-foda, #main .tools>.ic-foda', 'Radar de habilidades', 'Tus habilidades de un vistazo: dónde estás fuerte y qué te falta.', 'Terminas «Hábitos atómicos» y sube «Disciplina y hábitos».'],
+    ['todo', '#bar .bar-stats, #main .tools>.ic-stats', 'Progreso', 'Cuánto has terminado cada año y, en Radar, dónde estás fuerte y qué te falta.', 'Terminas «Hábitos atómicos» y sube «Disciplina y hábitos».'],
     ['cronograma', '#main .page-head', 'Plan', 'Tu cronograma: qué toca cada día y a qué hora.', 'Un curso de 19:00 a 21:00: al terminar ese día, lo marcas como hecho.'],
     ['todo', '#mobile-dock .bar-find, #bar .bar-find, #bar [aria-label^="Buscar (" ]', 'Buscar', 'Encuentra cualquier cosa por nombre, autor o tema.', 'Escribes «clear» y sale «Hábitos atómicos».'],
     ['ajustes', '#main .page', 'Ajustes', 'Tu cuenta, claro u oscuro, la clasificación, TickTick y este tutorial. Todo se guarda en tu cuenta, nada en el navegador.', 'Entras desde el teléfono con tu correo y ves lo mismo que en la computadora.']
