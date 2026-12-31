@@ -411,17 +411,35 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .cal-side .icon-btn{width:24px;height:24px}
 .overdue{flex:0 1 40%;min-height:110px}
 
-.goals{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));grid-auto-rows:max-content;gap:10px;align-content:start}
-.okr{display:flex;gap:16px;align-items:center;min-height:170px;padding:18px 12px 18px 20px;border-radius:22px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);--g:var(--info)}
-.okr.pos{--g:var(--pos)}.okr.warn{--g:var(--warn)}.okr.neg{--g:var(--neg)}
-.ring{width:96px;height:96px;flex:none;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,var(--surface) 76%,transparent 78%),conic-gradient(var(--g) calc(var(--v) * 1%),var(--surface-3) 0)}
-.ring b{font:400 22px var(--serif)}
-.goal-open{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;background:none;border:0;padding:0;text-align:left}
-.goal-open>b{font:400 18px/1.25 var(--serif)}
-.goal-open small{color:var(--mute);font-size:11px}
-.okr .icon-btn{align-self:flex-start}
-.goal-new{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:170px;border-radius:22px;background:none;border:1.5px dashed var(--line-strong);color:var(--mute);font-weight:600}
-.goal-new:hover{color:var(--ink);background:var(--surface)}
+.year{width:100%;max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.year>.tabs{align-self:center}
+.year-head{text-align:center;padding:14px 0 6px}
+.year-head h2{font:400 64px/1 var(--serif);letter-spacing:-.02em}
+.year-head p{margin-top:8px;color:var(--mute);font-size:15px}
+.year-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.year-list>li{display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 10px 10px 16px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow)}
+.year-mark{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;padding:0;background:none;border:1.5px solid var(--line-strong);color:var(--ink)}
+.year-mark.auto{border:0;background:radial-gradient(closest-side,var(--surface) 82%,transparent 84%),conic-gradient(var(--ink) calc(var(--v) * 1%),var(--surface-3) 0)}
+.year-mark b{font-size:10px;font-weight:700}
+.year-list .met .year-mark{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
+.year-goal{flex:1;min-width:0;min-height:44px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;background:none;border:0;padding:0;text-align:left;color:inherit;overflow-wrap:anywhere}
+.year-goal b{font:400 18px/1.3 var(--serif)}
+.year-goal small{color:var(--mute);font-size:12px}
+.year-list .met .year-goal b{color:var(--mute)}
+.year-write{display:flex;gap:8px;align-items:center;margin:0}
+.year-write input{flex:1;min-width:0;height:48px;padding:0 18px;border:0;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);font-size:16px}
+.year-write .btn{flex:none;width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center}
+.year-left{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.year-left h3{font:400 18px var(--serif)}
+.year-left .btn{flex:none}
+.year-ask{display:flex;flex-direction:column;align-items:center;gap:12px;margin:10px auto 6px;padding:26px 18px;width:min(620px,100%);text-align:center}
+.year-ask>small{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.year-ask h2{font:400 28px/1.2 var(--serif)}
+.year-ask .year-write{width:100%}
+.year-ask ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px}
+.year-ask li{font:400 16px var(--serif);overflow-wrap:anywhere}
+.year-ask li+li::before{content:'·';margin:0 10px 0 -6px;color:var(--mute)}
+.year-ask>a{font-weight:600;min-height:32px;display:grid;place-items:center}
 
 
 /* Conocimiento */
@@ -1112,7 +1130,6 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   .billboard .bb-chip{height:auto;min-height:42px;line-height:1.35;padding-block:12px;white-space:normal;border-radius:14px}
   .billboard .bb-chip .cut{display:none}
   .billboard .bb-chip .full{display:inline}
-  .goals{grid-template-columns:1fr}
   .page .settings{grid-template-columns:1fr}
   /* Ficha y formularios a pantalla completa */
   .drawer{inset:0;width:auto;border-radius:0}
@@ -2106,7 +2123,7 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
   #main{position:relative;inset:auto;min-height:100vh;padding-inline:max(14px,calc((100vw - 1560px)/2))}
   #main>.page{height:auto;min-height:100vh;overflow:visible}
   #main>.page>.fill,#main>.page>.two-col,#main>.page>.cal-layout,#main>.page>.settings,#main>.page>div:not([class]){flex:none;overflow:visible}
-  #main>.page .page-body,#main>.page .goals,#main>.page .stages,#main>.page .learning{flex:none;overflow:visible}
+  #main>.page .page-body,#main>.page .stages,#main>.page .learning{flex:none;overflow:visible}
   #main .wk{grid-template-rows:auto;align-items:stretch;overflow-x:auto;overflow-y:hidden}
   #main .wk-day>ul{overflow:visible;flex:none}
   #main .ag-list{overflow:visible;flex:none}
@@ -2150,11 +2167,6 @@ dialog.viewer>img{padding-inline:max(10px,var(--safe-left)) max(10px,var(--safe-
   :root #bar{padding-inline:max(10px,var(--safe-left)) max(10px,var(--safe-right))}
   #main{padding-bottom:calc(68px + var(--dock-bottom))}
   #main:not(:has(>.page.nf)){padding-inline:max(10px,var(--safe-left)) max(10px,var(--safe-right))}
-  .okr{min-height:0;padding:16px 8px 16px 16px;gap:14px}
-  .okr .ring{width:80px;height:80px}
-  .okr .ring b{font-size:19px}
-  .okr .icon-btn{margin-top:-8px}
-  .goal-new{flex-direction:row;min-height:56px;border-radius:18px}
   /* Programa: nombre y botones en una fila; el avance, debajo */
   .path-bar:has(.program-title){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px}
   .path-bar:has(.program-title)>:is(small,.stage-progress){grid-column:1/-1;grid-row:auto;padding-inline:4px;margin:0}
@@ -2203,7 +2215,7 @@ dialog.viewer>img{padding-inline:max(10px,var(--safe-left)) max(10px,var(--safe-
   :root #main:has(>.page.nf){min-height:100svh}
   #main>.page{height:auto;min-height:0;overflow:visible}
   #main>.page>.fill,#main>.page>.two-col,#main>.page>.cal-layout,#main>.page>.settings,#main>.page>div:not([class]){flex:none;overflow:visible}
-  #main>.page .page-body,#main>.page .goals,#main>.page .stages,#main>.page .learning,#main>.page .ag-list,#main .wk-day>ul{flex:none;max-height:none;overflow:visible}
+  #main>.page .page-body,#main>.page .stages,#main>.page .learning,#main>.page .ag-list,#main .wk-day>ul{flex:none;max-height:none;overflow:visible}
   :root:root #main .page .wk{flex:none;max-height:none;overflow:visible;grid-template-rows:auto}
   #main .settings .fold>.page-body,#main .rows.scroll,#main .read-list,:root .drawer .read-list{max-height:none;overflow:visible}
   #main .table-wrap{max-height:none;overflow-x:auto;overflow-y:hidden}
@@ -2366,7 +2378,7 @@ window.M = window.M || {};
     links: { source_id: nodeFk, target_id: nodeFk, relation: { r: true, e: E.relation }, note: {}, position: { n: [0, 100000] } },
     sessions: { node_id: { fk: 'nodes' }, on_date: { r: true, d: 1 }, minutes: { r: true, n: [1, 1440] }, pages: { n: [0, 100000] }, note: {} },
     practices: { node_id: nodeFk, on_date: { r: true, d: 1 }, description: { r: true }, outcome: {} },
-    goals: { title: { r: true }, metric: { r: true, e: E.metric }, target: { r: true, n: [0.01, 1e7] }, starts_on: { r: true, d: 1 }, ends_on: { r: true, d: 1 } },
+    goals: { title: { r: true }, metric: { e: E.metric }, target: { n: [0.01, 1e7] }, done_on: { d: 1 }, starts_on: { r: true, d: 1 }, ends_on: { r: true, d: 1 } },
     activities: { node_id: { fk: 'nodes' }, title: { r: true }, due_on: { r: true, d: 1 }, original_due_on: { d: 1 }, start_time: {}, minutes: { n: [1, 1440] }, status: { r: true, e: E.activity }, done_on: { d: 1 }, reschedules: { n: [0, 10000] } },
     timetable: { node_id: { fk: 'nodes' }, title: { r: true }, weekday: { r: true, n: [1, 7] }, start_time: { r: true }, minutes: { r: true, n: [1, 1440] } }
   };
@@ -2411,6 +2423,7 @@ window.M = window.M || {};
       order(row.plan_from, row.plan_to, 'La fecha de terminar es anterior a la de empezar', 'plan_to');
       order(row.issued_on, row.expires_on, 'El vencimiento no puede ser anterior a la obtención', 'expires_on');
       order(row.starts_on, row.ends_on, (table === 'routes' ? 'La etapa' : 'El objetivo') + ' termina antes de empezar', 'ends_on');
+      if (table === 'goals' && row.metric && !row.target) fail('Meta: es obligatorio', 'target');
       if (table === 'books') {
         if (row.total_pages && row.current_page > row.total_pages) fail('La página actual supera el total', 'current_page');
         if (row.status === 'terminado' && !row.finished_on) fail('Un libro terminado necesita fecha de finalización', 'finished_on');
@@ -2876,7 +2889,7 @@ window.M = window.M || {};
     const actual = sum(events(db, goal.metric), goal.starts_on, goal.ends_on < today ? goal.ends_on : today);
     const total = (parse(goal.ends_on) - parse(goal.starts_on)) / 864e5 + 1;
     const elapsed = Math.max(0, Math.min(total, (parse(today) - parse(goal.starts_on)) / 864e5 + 1));
-    const ratio = actual / goal.target;
+    const ratio = goal.metric ? actual / goal.target : goal.done_on ? 1 : 0;
     const expected = elapsed / total;
     return { actual, ratio, expected, state: ratio >= 1 ? 'cumplido' : goal.ends_on < today ? 'vencido' : ratio >= expected * 0.9 ? 'al día' : 'atrasado' };
   }
@@ -3173,7 +3186,7 @@ window.M = window.M || {};
       if (f.type === 'textarea') { input = h('textarea', { rows: f.rows || 3 }); input.value = v; }
       else if (f.type === 'select') {
         const opts = Array.isArray(f.options) ? f.options : Object.entries(f.options);
-        input = h('select', !f.req && h('option', { value: '' }, '—'), opts.map(([value, label]) => h('option', { value }, label)));
+        input = h('select', !f.req && h('option', { value: '' }, f.none || '—'), opts.map(([value, label]) => h('option', { value }, label)));
         input.value = v === '' && f.req ? opts[0]?.[0] : v;
       } else if (f.type === 'stars') {
         input = h('input', { type: 'hidden', value: v });
@@ -6872,19 +6885,17 @@ window.M = window.M || {};
 
   function proceso() {
     const t = today(), db = store.db, items = openItems(t);
-    const goals = db.goals.filter(g => g.metric !== 'ensenanzas' && g.starts_on <= t && g.ends_on >= t).map(g => metrics.goalProgress(db, g, t));
-    const behind = goals.filter(g => g.state === 'atrasado').length;
     const late = db.activities.filter(a => a.status === 'pendiente' && M.dueOf(a) < t).length;
 
     const active = items.filter(i => !i.review);
     const recent = [...active].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
     const alerts = [
-      behind ? h('a.bb-chip.alert', { href: '#/cronograma', onclick: () => M.openPlan('objetivos') }, plural(behind, 'objetivo atrasado', 'objetivos atrasados')) : null,
       late ? h('a.bb-chip.alert', { href: '#/cronograma' }, plural(late, 'actividad vencida', 'actividades vencidas')) : null];  // las clases del día se ven y se marcan en Plan
 
     return h('div.page.proceso.nf',
       h('header.page-head.sr-only', h('h1', 'Ahora aprendiendo')),
       billboard(recent.slice(0, 5), alerts),
+      M.yearAsk(),
       row('Seguir aprendiendo', recent.slice(1), fromItem), // el primero ya está en grande arriba
       row('Por empezar', pendingWithCover(), rec => card({ rec })),
       row('Novedades', M.newsList(), n => card({ rec: n.rec, line: n.text, note: fdate(n.date), flag: n })));
@@ -7209,33 +7220,88 @@ window.M = window.M || {};
       swipe(markedWeek(h('div.wk', { style: 'grid-template-columns:' + dates.map(d => 'minmax(' + (!matchMedia('(min-width:701px) and (max-width:1100px)').matches ? '0' : d === t || busy(d) ? '140px' : '54px') + ',' + (d === t ? '1.6' : busy(d) ? '1' : '.55') + 'fr)').join(' ') }, dates.map(column)))));
   }
 
-  function goals() {
-    const t = today();
-    const edit = g => formModal(g ? 'Editar objetivo' : 'Nuevo objetivo', [
-      { k: 'title', label: 'Objetivo', req: true, wide: true },
-      { k: 'metric', label: 'Se mide con', type: 'select', options: Object.fromEntries(Object.entries(E.metric).filter(([k]) => k !== 'ensenanzas')), req: true },
-      { k: 'target', label: 'Meta', type: 'number', req: true, min: 0.01 },
-      { k: 'starts_on', label: 'Desde', type: 'date', req: true, def: t.slice(0, 8) + '01' },
-      { k: 'ends_on', label: 'Hasta', type: 'date', req: true, def: t.slice(0, 4) + '-12-31' }
-    ], g || {}, v => store.apply([g ? upd('goals', { id: g.id, ...v }) : add('goals', v)]));
-    const tone = { cumplido: 'pos', 'al día': 'info', atrasado: 'warn', vencido: 'neg' };
-    const card = g => {
-      const p = metrics.goalProgress(store.db, g, t);
-      const percent = Math.round(Math.min(1, p.ratio) * 100);
-      const left = Math.round((parse(g.ends_on) - parse(t)) / 864e5);
-      return h('article.okr.' + tone[p.state],
-        h('div.ring', { style: '--v:' + percent, role: 'img', 'aria-label': percent + '% cumplido' }, h('b', percent + '%')),
-        h('button.goal-open', { type: 'button', onclick: () => edit(g) },
-          badge(M.cap(p.state), tone[p.state]), h('b', g.title),
-          h('span', num(p.actual, 1) + ' de ' + num(g.target, 1) + ' · ' + E.metric[g.metric]),
-          h('small', left < 0 ? 'Terminó el ' + fdate(g.ends_on) : left === 0 ? 'Termina hoy' : 'Hasta el ' + fdate(g.ends_on) + ' · ' + (left === 1 ? 'queda ' : 'quedan ') + M.plural(left, 'día', 'días'))),
-        remove('goals', g, 'objetivo'));
-    };
-    const rows = store.all('goals').filter(g => g.metric !== 'ensenanzas').sort((a, b) => a.ends_on.localeCompare(b.ends_on));
-    return h('div.plan',
-      h('div.goals', rows.map(card),
-        h('button.goal-new', { type: 'button', onclick: () => edit(null) }, icon('plus', 20), 'Nuevo objetivo')));
+  /* ── Objetivos: un año, lo que uno quiere vivir en él ── */
+  let goalYear = null, asking = false;
+  const drafts = {}; // lo que se está escribiendo no se pierde si la página se repinta
+  const yearOf = g => Number(g.ends_on.slice(0, 4));
+  const goalsOf = y => store.all('goals').filter(g => g.metric !== 'ensenanzas' && yearOf(g) === y).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  /** En diciembre ya se piensa en el año que viene. */
+  const planYear = () => { const t = today(); return Number(t.slice(0, 4)) + (t.slice(5, 7) === '12' ? 1 : 0); };
+
+  /** «Leer 12 libros» ya dice cómo se mide; lo demás lo marca uno mismo. */
+  function measureIn(title) {
+    const m = /(?:^|\s)(\d{1,5})\s+(libros?|cursos?|certificaci[oó]n(?:es)?|investigaci[oó]n(?:es)?|horas? de estudio)(?=\s|$|[.,;])/i.exec(title);
+    if (!m || !Number(m[1])) return {};
+    const w = m[2].toLowerCase();
+    return { target: Number(m[1]), metric: w.startsWith('libro') ? 'libros' : w.startsWith('curso') ? 'cursos' : w.startsWith('cert') ? 'certificaciones' : w.startsWith('inv') ? 'investigaciones' : 'horas' };
   }
+  const wholeYear = y => ({ starts_on: y + '-01-01', ends_on: y + '-12-31' });
+
+  function yearWrite(y) {
+    const input = h('input', { type: 'text', maxlength: 200, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'Algo que quieres vivir en ' + y, placeholder: 'Viajar, leer 12 libros…', value: drafts[y] || '', oninput: e => { drafts[y] = e.target.value; } });
+    return h('form.year-write', { onsubmit: e => {
+      e.preventDefault();
+      const title = input.value.trim();
+      if (!title) return input.focus();
+      drafts[y] = '';
+      asking = true;
+      if (!attempt(() => store.apply([add('goals', { title, ...measureIn(title), ...wholeYear(y) })]))) { drafts[y] = title; return; }
+      document.querySelector('#main .year-write input')?.focus({ preventScroll: true }); // para seguir con el siguiente
+      document.querySelector('#main .bb-stage')?.style.setProperty('animation', 'none'); // la portada no parpadea con cada línea
+    } }, input, h('button.btn.primary', { type: 'submit', 'aria-label': 'Añadir' }, icon('plus', 18)));
+  }
+
+  function editGoal(g) {
+    formModal('Editar objetivo', [
+      { k: 'title', label: 'Objetivo', req: true, wide: true },
+      { k: 'metric', label: 'Cómo se cumple', type: 'select', none: 'Lo marco yo', options: Object.fromEntries(Object.entries(E.metric).filter(([k]) => k !== 'ensenanzas')) },
+      { k: 'target', label: 'Meta', type: 'number', min: 0.01, when: v => !!v.metric },
+      { k: 'starts_on', label: 'Desde', type: 'date', req: true, half: true },
+      { k: 'ends_on', label: 'Hasta', type: 'date', req: true, half: true }
+    ], g, v => store.apply([upd('goals', { id: g.id, ...v, target: v.metric ? v.target : null, done_on: v.metric ? null : g.done_on })]));
+  }
+
+  function goalRow(g) {
+    const t = today(), p = metrics.goalProgress(store.db, g, t), met = p.ratio >= 1, percent = Math.round(Math.min(1, p.ratio) * 100);
+    const line = [g.metric ? num(p.actual, 1) + ' de ' + num(g.target, 1) + ' · ' + E.metric[g.metric] : g.done_on ? 'Cumplido el ' + fdate(g.done_on) : null,
+      g.ends_on.endsWith('-12-31') ? null : 'Hasta el ' + fdate(g.ends_on)].filter(Boolean).join(' · ');
+    return h('li' + (met ? '.met' : ''),
+      g.metric ? h('span.year-mark.auto', { style: '--v:' + percent, role: 'img', 'aria-label': percent + '% cumplido' }, met ? icon('check', 16) : h('b', percent + '%'))
+        : g.starts_on > t && !met ? h('span.year-mark') // aún no empieza: no hay nada que marcar
+        : h('button.year-mark', { type: 'button', 'aria-pressed': String(met), 'aria-label': 'Cumplido: ' + g.title, onclick: () => attempt(() => store.apply([upd('goals', { id: g.id, done_on: met ? null : t })])) }, met ? icon('check', 16) : null),
+      h('button.year-goal', { type: 'button', onclick: () => editGoal(g) }, h('b', g.title), line ? h('small', line) : null),
+      remove('goals', g, 'objetivo'));
+  }
+
+  function goals() {
+    const now = Number(today().slice(0, 4)), plan = planYear();
+    const years = [...new Set([now, plan, ...store.all('goals').filter(g => g.metric !== 'ensenanzas').map(yearOf)])].sort();
+    const y = years.includes(goalYear) ? goalYear : plan, rows = goalsOf(y);
+    const met = g => metrics.goalProgress(store.db, g, today()).ratio >= 1;
+    // Al planear, lo que quedó del año anterior se ofrece; pasarlo lo decide uno
+    const planning = y === plan && (plan > now || today().slice(5, 7) === '01'), have = new Set(rows.map(g => M.norm(g.title)));
+    const left = planning ? goalsOf(y - 1).filter(g => g.starts_on.endsWith('-01-01') && g.ends_on.endsWith('-12-31') && !met(g) && !have.has(M.norm(g.title))) : [];
+    return h('div.plan.year',
+      years.length > 1 ? tabs(years.map(x => [String(x), String(x)]), String(y), v => { goalYear = Number(v); M.render(); }) : null,
+      h('header.year-head', h('h2', String(y)),
+        h('p', y >= now ? '¿Qué quieres vivir ' + (y === now ? 'este año' : 'en ' + y) + '?' : rows.length ? 'Cumpliste ' + rows.filter(met).length + ' de ' + rows.length : '')),
+      rows.length ? h('ul.year-list', rows.map(goalRow)) : null,
+      y >= now ? yearWrite(y) : null,
+      left.length ? h('section.year-left', h('h3', 'Lo que queda de ' + (y - 1)), h('ul.year-list', left.map(g => h('li', h('span.year-goal', h('b', g.title)),
+        btn('Llevar a ' + y, () => attempt(() => store.apply([add('goals', { title: g.title, metric: g.metric, target: g.target, ...wholeYear(y) })]))))))) : null);
+  }
+
+  /** En Inicio, al cerrar o abrir un año sin nada escrito: la pregunta, y se contesta ahí mismo. */
+  M.yearAsk = () => {
+    const t = today(), y = planYear(), rows = goalsOf(y), days = Math.round((parse(t.slice(0, 4) + '-12-31') - parse(t)) / 864e5);
+    if (!['12', '01'].includes(t.slice(5, 7)) || rows.length && !asking) return null;
+    const when = y > Number(t.slice(0, 4)) ? (days ? (days === 1 ? 'Queda ' : 'Quedan ') + M.plural(days, 'día', 'días') + ' de ' : 'Hoy termina ') + (y - 1) : 'Empieza ' + y;
+    return h('section.year-ask', { 'aria-label': 'Tu ' + y },
+      h('small', when), h('h2', '¿Qué quieres vivir en ' + y + '?'),
+      yearWrite(y),
+      rows.length ? h('ul', rows.map(g => h('li', g.title))) : null,
+      rows.length ? h('a', { href: '#/cronograma', onclick: () => { view = 'objetivos'; goalYear = y; } }, 'Ver mi ' + y + ' →') : null);
+  };
 
   /* ── TickTick: una URL de calendario que se mantiene al día ── */
 
@@ -7263,7 +7329,7 @@ window.M = window.M || {};
     }
     for (const n of [...store.records('course'), ...store.records('certification'), ...store.records('document')]) if (n.review_on) push('revisar-' + n.id, 'Actualizar: ' + n.title, n.review_on);
     for (const c of store.records('certification')) { const end = metrics.certState(db, c, t).expires; if (end && end >= t) push('vence-' + c.id, 'Vence: ' + c.title, end); }
-    for (const g of db.goals) if (g.metric !== 'ensenanzas' && g.ends_on >= t) push('objetivo-' + g.id, 'Objetivo: ' + g.title, g.ends_on);
+    for (const g of db.goals) if (g.metric && g.metric !== 'ensenanzas' && g.ends_on >= t) push('objetivo-' + g.id, 'Objetivo: ' + g.title, g.ends_on);
     return events;
   }
   const wallTime = (day, time, plus = 0) => { const d = new Date(day + 'T' + time + ':00Z'); d.setUTCMinutes(d.getUTCMinutes() + plus); return d.toISOString().slice(0, 19); };
