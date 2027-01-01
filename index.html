@@ -828,8 +828,6 @@ html[data-theme=dark] :is(.switch input,input.switch):not(:checked)::after{backg
   .shelf.covers .cover{transition:translate .15s}
   .shelf.covers .cover-title{font-size:15px}
   .shelf.covers .shelf-text b{font-size:13px}
-  .modal.side{margin:12px 12px 12px auto;width:560px;height:calc(100vh - 24px);max-height:none;border-radius:24px}
-  .modal.side .modal-body{flex:1;padding:18px 20px}
 }
 .combo-list{display:flex;flex-direction:column;max-height:176px;overflow-y:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:4px}
 .combo-list[hidden]{display:none}
@@ -908,7 +906,6 @@ html[data-theme=dark] :is(.switch input,input.switch):not(:checked)::after{backg
 .radar-list li small.ok{color:var(--radar,#5b63d6)}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){.radar{max-height:none}.radar .name{font-size:11px}.radar .scale{font-size:10px}}
 /* En la computadora la ficha mide lo que tiene dentro: sin una columna vacía debajo */
-@media (min-width:701px) and (min-height:501px){:root .drawer{bottom:auto;max-height:calc(100% - 24px);min-height:min(360px,calc(100% - 24px))}}
 /* Ventana de la computadora a media pantalla: todo se ajusta, sin desplazar hacia los lados */
 @media (min-width:701px) and (max-width:1100px){
   :root .page .page-head{flex-wrap:wrap;row-gap:10px}
@@ -1344,51 +1341,62 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
 }
 @media (min-width:701px) and (prefers-reduced-motion:no-preference){
   .page.enter{animation:rise-pc .26s cubic-bezier(.2,.7,.2,1)}
-  .drawer.enter{animation:side .3s cubic-bezier(.2,.8,.2,1)}
+  .drawer.enter{animation:fade .24s ease-out}
   .scrim:has(+.drawer.enter),dialog.modal[open]::backdrop{animation:fade .22s ease-out}
   dialog.modal[open]{animation:grow .24s cubic-bezier(.2,.8,.2,1)}
-  dialog.modal.side[open]{animation:side .28s cubic-bezier(.2,.8,.2,1)}
   .btn:active,.icon-btn:active,.stat:active,.shelf-item:active{transform:scale(.98)}
 }
 @media (max-width:700px) and (prefers-reduced-motion:no-preference){
   .drawer.enter.fly{animation:fade .22s ease-out}
 }
-/* La ficha en la computadora toma el color de su portada, como en el teléfono */
+/* La ficha en la computadora: a pantalla completa, la portada a un lado y lo suyo al otro */
 .drawer.h0{--f:#7A5A3A}.drawer.h1{--f:#4F6354}.drawer.h2{--f:#8A6248}.drawer.h3{--f:#7A4C43}.drawer.h4{--f:#5C6140}
 @media (min-width:701px) and (min-height:501px), (min-width:701px) and (pointer:fine){
-  :root:root .drawer{--top:var(--f,#7A5A3A)}
-  :root:root .drawer>header{position:relative;isolation:isolate;overflow:hidden;flex:none;align-items:flex-start;gap:20px;padding:22px 22px 44px 26px;color:#FBF6EC;background:linear-gradient(180deg,var(--top) 0,color-mix(in srgb,var(--top) 66%,#0d0b09) 100%);transition:background .3s}
-  :root:root .drawer>:is(.drawer-web,.doc-art){background:var(--top)}
-  :root:root .drawer>.drawer-web{box-sizing:border-box;padding:22px 26px 0;object-fit:contain}
-  :root:root .drawer>:is(.drawer-web,.doc-art)+header{background:linear-gradient(180deg,var(--top) 0,color-mix(in srgb,var(--top) 72%,#0d0b09) 100%);padding-top:18px}
+  :root:root .drawer{--top:var(--f,#7A5A3A);inset:0;width:auto;max-width:none;border:0;border-radius:0;box-shadow:none;display:grid;grid-template-columns:clamp(270px,36vw,600px) minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);background:var(--bg)}
+  :root:root .drawer>header{grid-column:1;grid-row:1/-1;position:relative;isolation:isolate;overflow:hidden auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:28px;padding:40px clamp(24px,3vw,56px);color:#FBF6EC;background:linear-gradient(175deg,var(--top) 0,color-mix(in srgb,var(--top) 52%,#0d0b09) 100%)}
+  :root:root .drawer>header.webbed{overflow:hidden}
   :root:root .drawer>header::before,:root:root .drawer>header::after{display:none}
+  :root:root .drawer>header>.web-glow{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;filter:blur(60px) saturate(1.6) brightness(.5);transform:scale(1.5);opacity:.6}
   :root:root .drawer>header :is(h2,small,.tag,p){color:inherit}
-  :root:root .drawer>header .drawer-id{flex:1;align-items:flex-end;gap:22px}
-  :root:root .drawer>header .drawer-id>div{padding-bottom:4px;min-width:0}
-  :root:root .drawer>header .drawer-id .cover{width:124px;height:186px;border:0;border-radius:9px;overflow:hidden;box-shadow:0 22px 38px -12px rgb(0 0 0 / .6),0 0 0 1px rgb(255 255 255 / .1)}
+  :root:root .drawer>header>.drawer-id{order:2;flex:none;display:flex;flex-direction:column;align-items:center;gap:30px;width:100%;text-align:center}
+  :root:root .drawer>header>.drawer-id>div{min-width:0;max-width:100%}
+  :root:root .drawer>header>:is(.drawer-web,.doc-art){order:1;flex:none;margin:0;padding:0;background:none}
+  :root:root .drawer>header>.drawer-web{width:100%;height:auto;max-height:42vh;aspect-ratio:1200/630;object-fit:cover;border-radius:18px;box-shadow:0 30px 60px -20px rgb(0 0 0 / .7)}
+  :root:root .drawer>header>.doc-art>img{max-height:52vh;border-radius:10px}
+  :root:root .drawer>header.webbed>.drawer-id>:is(.drawer-logo,.cover){display:none}
+  :root:root .drawer>header .drawer-id .cover{width:min(66%,250px,calc((100vh - 330px) * .667));min-width:120px;height:auto;aspect-ratio:2/3;border:0;border-radius:12px;overflow:hidden;box-shadow:0 34px 64px -18px rgb(0 0 0 / .65),0 0 0 1px rgb(255 255 255 / .1)}
   :root:root .drawer>header .drawer-id .cover img{width:100%;height:100%;object-fit:cover}
-  :root:root .drawer>header .drawer-id .cover>svg{display:none}
+  :root:root .drawer>header .drawer-id .cover>svg,:root:root .drawer>header .drawer-id small>svg{display:none}
   :root:root .drawer>header .drawer-id .cover:not(:has(>img)){display:grid;place-items:center;background:linear-gradient(160deg,rgb(255 255 255 / .24),rgb(255 255 255 / .07))}
   :root:root .drawer>header .drawer-id .cover:not(:has(>img))::before{display:none}
-  :root:root .drawer>header .drawer-id .cover-title{display:block;padding:0 10px;font:400 15px/1.2 var(--serif);color:#FBF6EC;text-align:center}
-  :root:root .drawer>header .drawer-logo{width:92px;height:92px;border-radius:22px;background:rgb(255 255 255 / .14);box-shadow:none;color:#FBF6EC}
-  :root:root .drawer>header .drawer-logo>svg{width:42px;height:42px}
-  :root:root .drawer>header .drawer-logo .site-ic{width:92px;height:92px;background:transparent;padding:18px;border-radius:22px;color:#FBF6EC}
-  :root:root .drawer>header .drawer-id small{align-items:flex-start;opacity:.82}
-  :root:root .drawer>header .drawer-id small>svg{flex:none;margin-top:2px}
-  .drawer>header .drawer-by{display:block}
-  :root:root .drawer>header .drawer-id h2{font-size:30px;line-height:1.16;margin:6px 0 0;text-wrap:balance;overflow-wrap:anywhere}
-  :root:root .drawer>header :is(.drawer-by,.site-row){margin:8px 0 0;font-size:14px;opacity:.88}
-  :root:root .drawer>:is(.drawer-web,.doc-art)+header .drawer-id>:is(.drawer-logo,.cover){display:none}
-  :root:root .drawer>header .drawer-actions :is(.btn,button){border:0;background:rgb(20 16 12 / .32);color:#FBF6EC;box-shadow:none}
-  :root:root .drawer>header .drawer-actions :is(.btn,button):hover{background:rgb(20 16 12 / .5)}
-  :root:root .drawer>header .drawer-actions .icon-btn{border-radius:12px}
-  :root:root .drawer>header+*{position:relative;margin:-22px 0 0;padding:20px 24px 8px;border-radius:24px 24px 0 0;background:var(--surface)}
-  :root:root .drawer>.drawer-body{padding-inline:24px;padding-bottom:22px}
-  :root:root .drawer>header+.drawer-body{padding-top:22px}
+  :root:root .drawer>header .drawer-id .cover-title{display:block;padding:0 16px;font:400 23px/1.2 var(--serif);color:#FBF6EC;text-align:center}
+  :root:root .drawer>header .drawer-logo{width:132px;height:132px;border-radius:32px;background:rgb(255 255 255 / .14);box-shadow:none;color:#FBF6EC}
+  :root:root .drawer>header .drawer-logo>svg{width:58px;height:58px}
+  :root:root .drawer>header .drawer-logo .site-ic{width:132px;height:132px;background:transparent;padding:26px;border-radius:32px;color:#FBF6EC}
+  :root:root .drawer>header .drawer-logo .site-ic.letter{font-size:54px}
+  :root:root .drawer>header .drawer-id small{display:block;opacity:.8;letter-spacing:.12em;text-transform:uppercase;font-size:11px}
+  :root:root .drawer>header .drawer-id h2{margin:10px 0 0;font-size:clamp(26px,2.7vw,42px);line-height:1.14;text-wrap:balance;overflow-wrap:anywhere}
+  :root:root .drawer>header .drawer-id h2.long{font-size:clamp(21px,1.9vw,28px)}
+  :root:root .drawer>header :is(.drawer-by,.site-row){display:block;margin:10px 0 0;font-size:16px;opacity:.88}
+  :root:root .drawer>.drawer-actions{grid-column:3;grid-row:1;align-self:start;gap:8px;padding:24px 28px 0 12px}
+  :root:root .drawer>.drawer-actions :is(.btn,.icon-btn){height:42px;border-radius:999px}
+  :root:root .drawer>.drawer-actions .icon-btn{width:42px;display:grid;place-items:center;padding:0;border:1px solid var(--line);background:var(--surface)}
+  :root:root .drawer>.drawer-state{grid-column:2;grid-row:1;align-self:start;margin:0;padding:24px 0 0 clamp(28px,4vw,72px);background:none}
+  :root:root .drawer>.drawer-state .tabs button{min-height:36px;padding:0 16px}
+  :root:root .drawer>.drawer-body{grid-column:2/-1;grid-row:2;min-height:0;padding:34px clamp(28px,4vw,72px) 48px;gap:20px;background:none}
+  :root:root .drawer>.drawer-body>*{width:100%;max-width:860px}
+  :root:root .drawer>.drawer-body>:is(.block,.first-session),:root:root .drawer>.drawer-body>.link-add input{background:var(--surface)}
+  :root:root .drawer>.drawer-body>.facts{gap:22px 28px}
+  :root:root .drawer>.drawer-body>.facts dt{font-size:12px}
+  :root:root .drawer>.drawer-body>.facts dd{margin-top:3px;font-size:16px}
+}
+@media (min-width:701px) and (max-width:1000px) and (min-height:501px){
+  :root:root .drawer{grid-template-rows:auto auto minmax(0,1fr)}
+  :root:root .drawer>.drawer-actions{grid-column:2/-1;justify-self:end;padding-right:20px}
+  :root:root .drawer>.drawer-state{grid-column:2/-1;grid-row:2;padding-top:18px}
+  :root:root .drawer>.drawer-body{grid-row:3;padding-top:24px}
 }
 @keyframes rise-pc{from{opacity:0;transform:translateY(8px)}}
-@keyframes side{from{opacity:0;transform:translateX(36px)}}
 @keyframes grow{from{opacity:0;transform:scale(.97) translateY(6px)}}
 @keyframes fade{from{opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
@@ -1669,9 +1677,6 @@ dialog.viewer[open]{display:flex;flex-direction:column}
   :root:root .billboard .bb-stage:not(.web):not(:has(.bb-cover)) .bb-emblem{display:block;position:absolute;left:auto;right:calc(-1 * 34vw);top:50%;translate:0 -50%;color:var(--c);opacity:.35}
   :root:root .billboard .bb-stage:not(.web):not(:has(.bb-cover)) .bb-emblem>svg{width:150px;height:150px}
   :root:root[data-theme=dark] .billboard .bb-stage:not(.web) .bb-cover .cover:not(:has(>img)){background:linear-gradient(160deg,color-mix(in srgb,var(--c) 42%,#1a1c24),color-mix(in srgb,var(--c) 24%,#14161d))}
-  /* La ✕ de la ficha, siempre en la misma esquina */
-  :root:root .drawer>:is(.drawer-web,.doc-art)+header{position:static}
-  :root:root .drawer>:is(.drawer-web,.doc-art)+header .drawer-actions>.icon-btn:last-child{position:absolute;top:18px;right:18px;z-index:3}
   /* La semana: el día ya va marcado; dentro, solo lo que sigue */
   .wk-day .plan-row>input:disabled:not(:checked){opacity:.55}
 }
@@ -3063,15 +3068,15 @@ window.M = window.M || {};
       copy.scrollTop = from;
       if (inner) copy.querySelector('.drawer-body,.modal-body').scrollTop = inner;
       shade.animate({ opacity: [1, 0] }, { duration: 200, fill: 'forwards' });
-      copy.animate({ opacity: [1, 0], transform: ['none', onPhone() ? 'translateY(9%)' : side ? 'translateX(28px)' : 'scale(.97)'] }, { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      copy.animate({ opacity: [1, 0], transform: ['none', onPhone() ? 'translateY(9%)' : side ? 'none' : 'scale(.97)'] }, { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
       setTimeout(() => layer.remove(), 200);
     },
     from: null,
-    /** En el teléfono, la portada que tocaste crece hasta la ficha. */
+    /** La portada que tocaste crece hasta la ficha. */
     fly(id, drawer) {
       const start = motion.from;
       motion.from = null;
-      if (!start || calm() || !onPhone() || performance.now() - start.at > 700 || !start.href.endsWith('/' + id)) return;
+      if (!start || calm() || performance.now() - start.at > 700 || !start.href.endsWith('/' + id)) return;
       const cover = drawer.querySelector('.drawer-id .cover');
       if (!cover) return;
       const end = cover.getBoundingClientRect();
@@ -6538,18 +6543,20 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
     const path = store.topicPath(rec.topic_id).at(-1)?.name; // la ruta entera se ve en Editar
     const proof=courseProof(rec), document=proof?.cover_path ? {...rec,...proof} : isDoc(rec)?rec:null;
     const art=()=>document?docArt(document,false,rec.kind==='course'?'Constancia del curso':'Certificado'):webArt(rec);
+    const actions=()=>h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
+      iconBtn('trash', 'Eliminar', () => rec.kind === 'certification' ? dropCert(rec) : M.deleteRecord(rec, close)), phoneNow() ? null : iconBtn('x', 'Cerrar', close));
+    // En la computadora ocupa toda la pantalla: la portada a la izquierda y lo demás a la derecha
     return h('aside.drawer.kind-' + rec.kind + '.h' + [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 + '.' + M.ui.tone(rec.topic_id), { 'aria-label': meta.one + ': ' + rec.title },
-      phoneNow() ? null : art(),
-      h('header' + (phoneNow() && (document || M.portada?.(rec)) ? '.webbed' : ''),
+      phoneNow() ? null : actions(),
+      h('header' + (document || M.portada?.(rec) ? '.webbed' : ''),
         M.portada?.(rec) ? h('img.web-glow', { src: M.portada(rec), alt: '', 'aria-hidden': 'true', referrerpolicy: 'no-referrer' }) : null,
         h('div.drawer-id', (rec.kind === 'degree'||M.institutionLogoPath(rec)) ? universityLogo(rec,'drawer-logo') : rec.kind === 'book' || (rec.cover_path && !isDoc(rec)) ? cover(rec) : M.siteOf(rec) ? h('span.drawer-logo', M.siteIcon(rec)) : h('span.drawer-logo.type', icon(meta.icon, 32)), h('div',
           h('small', icon(meta.icon, 14), meta.one + (path ? ' · ' + path : '')),
           h('h2' + (rec.title.length > 70 ? '.long' : ''), rec.title),
           rec.kind === 'book' && M.authorNames(rec) ? h('p.drawer-by', M.authorNames(rec)) : null,
           rec.kind==='degree' && rec.institution ? h('p.site-row',rec.institution) : M.siteOf(rec) ? h('p.site-row', M.siteOf(rec).name) : null)),
-        !phoneNow() ? null : art(),
-        h('div.drawer-actions', spec.actions?.(rec), btn('Editar', () => M.editRecord(rec.kind, id), { icon: 'edit' }),
-          iconBtn('trash', 'Eliminar', () => rec.kind === 'certification' ? dropCert(rec) : M.deleteRecord(rec, close)), phoneNow() ? null : iconBtn('x', 'Cerrar', close))),
+        art(),
+        phoneNow() ? actions() : null),
       stateSwitch(rec),
       h('div.drawer-body', spec.summary(rec), courseCert(rec), !proof?.cover_path && linkBox(rec),
         M.LIBRARY_KINDS.includes(rec.kind) && studySessions(rec)),
