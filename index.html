@@ -2036,7 +2036,13 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
   :root:root .finder-chips button{height:40px;padding:0 15px}
   :root:root .finder-close{min-height:44px;padding:8px 4px}
   :root:root .drawer .subjects .rows li>.link.grow{min-height:40px}
-  :root:root .drawer .subjects .rows li>.subject-skill:not(.none){min-height:38px;border-radius:19px;padding-inline:14px}
+  :root:root .drawer .subjects .rows li>.subject-skill:not(.none){min-height:28px;border-radius:14px;padding:3px 12px}
+  :root:root .drawer .subjects .rows li>.subject-skill{position:relative}
+  .subject-skill::before{content:'';position:absolute;inset:-6px 0}
+  /* Los créditos y la habilidad comparten renglón */
+  :root:root .drawer .subjects .rows li>.subject-skill{grid-column:2/-1;justify-self:end;margin-top:-18px;max-width:calc(100% - 92px);text-align:right}
+  :root:root .drawer .subjects .rows li{row-gap:0}
+  .drawer.pulled{border-radius:28px 28px 0 0;box-shadow:0 -10px 40px rgb(0 0 0 / .25);overflow:hidden!important}
   .subject-check{width:24px;height:24px}
   .subject-check::before{inset:-10px}
   .aprobada .subject-check::after{left:7px;top:3.5px}
@@ -3092,7 +3098,7 @@ window.M = window.M || {};
       if (inner) copy.querySelector('.drawer-body,.modal-body').scrollTop = inner;
       shade?.animate({ opacity: [1, 0] }, { duration: 300, easing: 'ease-out', fill: 'forwards' });
       // En el teléfono una ventana baja entera; lo que ocupa la pantalla se desvanece
-      const falls = onPhone() && !side && box.height < innerHeight - 1;
+      const falls = onPhone() && (side ? box.top > 1 : box.height < innerHeight - 1);
       copy.animate(falls ? { transform: ['none', `translateY(${innerHeight - box.top}px)`] } : { opacity: [1, 0], transform: ['none', side ? onPhone() ? 'translateY(18px)' : 'none' : 'scale(.97)'] }, { duration: falls ? 380 : side ? 220 : 280, easing: falls ? EASE : 'ease-out', fill: 'forwards' });
       setTimeout(() => layer.remove(), falls ? 380 : 300);
     },
@@ -3119,6 +3125,32 @@ window.M = window.M || {};
       setTimeout(() => old.remove(), 620);
     },
     from: null,
+    /** En el teléfono, una ficha que está arriba del todo se cierra tirando de ella hacia abajo. */
+    pull(el, close) {
+      if (!onPhone()) return;
+      let start = null, by = 0, on = false;
+      const look = () => { el.classList.toggle('pulled', on); M.trackChrome?.(); };
+      const back = () => { start = null; if (!on) return; on = false; el.style.transition = calm() ? 'none' : 'translate .4s ' + EASE; el.style.translate = '0 0'; setTimeout(() => { if (on || !el.isConnected) return; el.style.transition = el.style.translate = ''; look(); }, calm() ? 0 : 400); };
+      el.addEventListener('touchstart', e => { const t = e.touches[0]; start = e.touches.length === 1 && el.scrollTop <= 0 && !e.target.closest('input,textarea,select') ? { x: t.clientX, y: t.clientY, at: performance.now() } : null; by = 0; }, { passive: true });
+      el.addEventListener('touchmove', e => {
+        if (!start) return;
+        const dx = e.touches[0].clientX - start.x, dy = e.touches[0].clientY - start.y;
+        if (!on) {
+          if (!dx && !dy) return;
+          if (dy <= Math.abs(dx) || !e.cancelable) { start = null; return; } // hacia arriba o de lado manda el desplazamiento normal
+          on = true; el.style.transition = 'none'; look();
+        }
+        by = Math.max(0, dy);
+        el.style.translate = '0 ' + by + 'px';
+        e.preventDefault();
+      }, { passive: false });
+      el.addEventListener('touchend', () => {
+        if (!start || !on) return (start = null);
+        const quick = by > 40 && by / (performance.now() - start.at) > .6;
+        if (by > 130 || quick) { start = null; close(); } else back();
+      });
+      el.addEventListener('touchcancel', back);
+    },
     /** La portada que tocaste crece hasta la ficha. */
     fly(id, drawer) {
       const start = motion.from;
@@ -6982,7 +7014,7 @@ window.M = window.M || {};
   const clock = min => String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
   const toneOf = nodeId => M.ui.tone(nodeId ? store.get('nodes', nodeId)?.topic_id : null);
   const DAYS_LONG = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-  const hours = minutes => num(minutes / 60, 1) + ' h';
+  const hours = minutes => minutes < 60 ? num(minutes) + ' min' : num(minutes / 60, 1) + ' h';
   const isLate = a => a.status === 'pendiente' && M.dueOf(a) < today();
   const slotsOn = d => store.all('timetable').filter(s => s.weekday === weekday(d)).sort((a, b) => a.start_time.localeCompare(b.start_time));
 
@@ -7822,7 +7854,7 @@ window.M = window.M || {};
     const bg=chromeRGB(style.getPropertyValue('--bg'),dark?[0,0,0]:[245,245,245]);
     const surface=dark?bg:chromeRGB(style.getPropertyValue('--surface'),bg);
     const fullscreen=mobile&&!gate?document.querySelector('dialog.radar-modal[open],dialog.finder[open],dialog.viewer[open]'):null;
-    const sheet=mobile&&!gate&&!fullscreen?document.querySelector('#drawer .drawer'):null;
+    const sheet=mobile&&!gate&&!fullscreen?document.querySelector('#drawer .drawer:not(.pulled)'):null;
     const stage=mobile&&!gate&&!fullscreen&&!sheet?document.querySelector('#main>.page.nf .bb-stage'):null;
     const safe=Math.max(0,parseFloat(style.getPropertyValue('--native-safe'))||0);
     const head=sheet?.querySelector(':scope > header'), element=head||stage, rect=element?.getBoundingClientRect();
@@ -7895,7 +7927,9 @@ window.M = window.M || {};
     lastTab = tab;
     const tool = (ic, label, attrs) => h((attrs.href ? 'a' : 'button') + '.bar-tool' + (attrs.href === '#/' + path ? '.on' : ''), { type: attrs.href ? null : 'button', title: label, 'aria-label': label, ...attrs }, icon(ic, 18));
     // El menú se crea una vez y ya no se quita: solo cambia cuál está marcado
-    menu ??= h('div.bar-nav', NAV.map(([label, pages], i) => h('a', { href: '#/' + pages[0][0], 'aria-label': label }, icon(['house', 'book', 'calendar'][i], 21), h('span', label))));
+    // Tocar la pestaña en la que ya estás sube al principio
+    const up = e => { if (e.currentTarget.getAttribute('href') !== (location.hash || '#/')) return; e.preventDefault(); for (const x of [window, document.querySelector('#main .page')]) x?.scrollTo({ top: 0, behavior: 'smooth' }); };
+    menu ??= h('div.bar-nav', NAV.map(([label, pages], i) => h('a', { href: '#/' + pages[0][0], 'aria-label': label, onclick: up }, icon(['house', 'book', 'calendar'][i], 21), h('span', label))));
     seek ??= h('button.bar-find', { type: 'button', onclick: () => find(route().path) }, icon('search', 22));
     menu.querySelectorAll('a').forEach((a, i) => {
       const on = i === tab;
@@ -8016,6 +8050,7 @@ window.M = window.M || {};
       if (whole) el.scrollTop = whole;
     }
     if (opening) M.motion.fly(id, el);
+    if (el) M.motion.pull(el, closeDrawer);
     if (el) { const web = M.portada?.(store.record(id)); if (web) M.lightDrawer(el, web); }
     paintBar();
     trackChrome();
@@ -8069,7 +8104,7 @@ window.M = window.M || {};
     if (problem) toast(problem, 'neg');
   }
 
-  Object.assign(M, { render, renderDrawer, setTheme, isOn, theme: { chosen: () => chosen, apply: applyTheme } });
+  Object.assign(M, { trackChrome, render, renderDrawer, setTheme, isOn, theme: { chosen: () => chosen, apply: applyTheme } });
   start();
 })(window.M);
 </script>
