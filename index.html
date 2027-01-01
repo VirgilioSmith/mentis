@@ -269,7 +269,7 @@ tr.click:hover,tr.click:focus-visible{background:var(--surface-2)}
 .step.ok{background:var(--solid);color:var(--on-solid)}
 
 /* Ficha lateral */
-.scrim{position:fixed;inset:0;background:rgba(19,21,28,.32);z-index:30}
+.scrim{position:fixed;inset:0;z-index:30}
 .drawer{position:fixed;top:12px;right:12px;bottom:12px;width:min(780px,calc(100vw - 90px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-lg);z-index:31;overflow:hidden}
 .drawer>header{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:14px 16px 10px}
 .drawer-id{display:flex;gap:14px;min-width:0}
@@ -577,7 +577,7 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .page.nf{gap:4px;overflow-x:hidden;padding-bottom:16px}
 .page.nf>.flix-row{flex:none}
 .billboard{position:relative;flex:0 0 212px;border-radius:22px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
-.bb-stage{position:absolute;inset:0;background:var(--p);animation:bb-in .6s ease}
+.bb-stage{position:absolute;inset:0;background:var(--p)}
 .bb-mark{position:absolute;right:120px;top:50%;transform:translateY(-58%) rotate(-8deg);color:var(--c);opacity:.22}
 .bb-cover{position:absolute;right:110px;top:22px;bottom:58px;aspect-ratio:2/3}
 .bb-cover .cover{width:100%;height:100%;aspect-ratio:auto}
@@ -602,7 +602,6 @@ input:not([type=checkbox]),select,textarea{border-radius:11px}
 .bb-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 11px;border:0;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);font-size:11px;font-weight:700;color:var(--ink)}
 .bb-chip.alert{color:var(--neg)}
 .bb-chip .full{display:none}
-@keyframes bb-in{from{opacity:.25}to{opacity:1}}
 .watch{display:block;height:4px;border-radius:4px;background:var(--surface-3);overflow:hidden}
 .watch>i{display:block;height:100%;border-radius:4px;background:var(--c)}
 
@@ -1325,29 +1324,44 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   .btn:active,.stat:active,.day-strip button:active,.billboard .bb-chip:active,.program:active,.flix-row .card:active{transform:scale(.97)}
 }
 @media (max-width:700px) and (prefers-reduced-motion:no-preference){
-  .page.enter{animation:rise .32s cubic-bezier(.2,.7,.2,1)}
-  .drawer.enter,dialog.modal[open]{animation:sheet .34s cubic-bezier(.2,.8,.2,1)}
+  .page.enter{animation:rise .46s var(--soft)}
+  .drawer.enter{animation:arrive .5s var(--soft)}
+  dialog.modal[open]{animation:sheet .5s var(--soft)}
   .plan-row.pop>input,.bb-check.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
   :root #bar .bar-nav a.slide::before{animation:drop .45s cubic-bezier(.3,1.5,.45,1)}
 }
 /* Movimiento en la computadora, y lo que comparten las dos */
+:root{--soft:cubic-bezier(.32,.72,0,1)}
+.veil{position:fixed;inset:0;z-index:60;pointer-events:none}
+.bb-ghost{pointer-events:none}
 .leaving-shade{position:fixed;inset:0;z-index:59;background:rgba(19,21,28,.32);pointer-events:none}
 .glide{position:absolute;z-index:0;pointer-events:none}
 .gliding>:not(.glide){z-index:1}
 :root:root:root .gliding>.on:not(#x){position:relative;background:none;box-shadow:none;transition:none}
 :root:root:root .gliding>.on:not(#x)::before{opacity:0;animation:none}
 @media (prefers-reduced-motion:no-preference){
-  .btn,.icon-btn,.stat,.tabs button,.sections a,.bar-nav a,.shelf-item,.link{transition:background-color .16s,color .16s,border-color .16s,transform .16s}
+  .btn,.icon-btn,.stat,.tabs button,.sections a,.bar-nav a,.shelf-item,.link{transition:background-color .24s,color .24s,border-color .24s,transform .3s var(--soft)}
+  .toast{animation:arrive .42s var(--soft)}
+  dialog.finder[open],dialog.viewer[open]{animation:fade .3s ease-out}
+  dialog.viewer[open]>img{animation:grow .46s var(--soft)}
+  details::details-content{opacity:0;transition:opacity .32s ease-out}
+  details[open]::details-content{opacity:1}
+  @supports (interpolate-size:allow-keywords){
+    :root{interpolate-size:allow-keywords}
+    details::details-content{block-size:0;overflow:clip;transition:block-size .42s var(--soft),opacity .32s ease-out,content-visibility .42s allow-discrete}
+    details[open]::details-content{block-size:auto}
+  }
 }
 @media (min-width:701px) and (prefers-reduced-motion:no-preference){
-  .page.enter{animation:rise-pc .26s cubic-bezier(.2,.7,.2,1)}
+  .page.enter{animation:rise-pc .44s var(--soft)}
   .drawer.enter{animation:fade .24s ease-out}
-  .scrim:has(+.drawer.enter),dialog.modal[open]::backdrop{animation:fade .22s ease-out}
-  dialog.modal[open]{animation:grow .24s cubic-bezier(.2,.8,.2,1)}
+  .drawer.enter>:is(.drawer-state,.drawer-actions,.drawer-body){animation:arrive .6s var(--soft)}
+  dialog.modal[open]::backdrop{animation:fade .36s ease-out}
+  dialog.modal[open]{animation:grow .42s var(--soft)}
   .btn:active,.icon-btn:active,.stat:active,.shelf-item:active{transform:scale(.98)}
 }
 @media (max-width:700px) and (prefers-reduced-motion:no-preference){
-  .drawer.enter.fly{animation:fade .22s ease-out}
+  .drawer.enter.fly{animation:fade .24s ease-out}
 }
 /* La ficha en la computadora: a pantalla completa, la portada a un lado y lo suyo al otro */
 .drawer.h0{--f:#7A5A3A}.drawer.h1{--f:#4F6354}.drawer.h2{--f:#8A6248}.drawer.h3{--f:#7A4C43}.drawer.h4{--f:#5C6140}
@@ -1397,10 +1411,11 @@ body.filtered .tools>.ic-filter,body.filtered .bar-tools>.bar-filter{background:
   :root:root .drawer>.drawer-body{grid-row:3;padding-top:24px}
 }
 @keyframes rise-pc{from{opacity:0;transform:translateY(8px)}}
-@keyframes grow{from{opacity:0;transform:scale(.97) translateY(6px)}}
+@keyframes grow{from{opacity:0;transform:scale(.96)}}
 @keyframes fade{from{opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
-@keyframes sheet{from{transform:translateY(8%);opacity:.3}}
+@keyframes sheet{from{transform:translateY(100%)}}
+@keyframes arrive{from{opacity:0;transform:translateY(18px)}}
 @keyframes pop{40%{transform:scale(1.35)}}
 @keyframes drop{from{transform:scale(.3);opacity:0}}
 /* Inicio: el logo de la página ocupa el sitio de la portada */
@@ -1808,7 +1823,7 @@ input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55
   :root body:has(#main>.page.nf) #bar .bar-tools .bar-tool{color:#FBF6EC;background:rgb(255 255 255 / .10);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .15);width:44px;height:44px}
   /* El fondo del contenido permanece independiente del color de la zona superior. */
   :root #main:has(>.page.nf){background-color:var(--bg);min-height:100%}
-  :root:root .page.nf.enter{animation:fade .2s ease-out}
+  :root:root .page.nf.enter{animation:fade .34s ease-out}
   :root #bar .bar-nav,:root #bar .bar-find{bottom:max(8px,calc(env(safe-area-inset-bottom) + 4px))}
   :root #bar .bar-nav{width:min(234px,calc(100vw - 76px));left:max(8px,calc(50% - 146px))}
   :root #bar .bar-find{left:auto;right:max(8px,calc(50% - 146px))}
@@ -1874,7 +1889,6 @@ input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55
   :root:root .page.nf .billboard .bb-progress{width:min(70%,320px)}
   :root:root .page.nf .billboard .bb-actions{width:min(100%,360px);margin-top:6px}
 }
-@media (prefers-reduced-motion:reduce){.bb-stage{animation:none!important}}
 
 
 
@@ -1931,7 +1945,7 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
   :root:root .drawer>header:not(:has(.web-glow))>.drawer-id{min-width:0}
   :root[data-native-chrome] #main:not(:has(>.page.nf)){background-color:var(--bg);min-height:100%}
   :root:root dialog.radar-modal{position:fixed;inset:0;margin:0;border-radius:0;border:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;overflow:hidden;box-shadow:none}
-  :root dialog.radar-modal[open]{animation:fade .2s ease-out}
+  :root dialog.radar-modal[open]{animation:fade .32s ease-out}
   :root:root dialog.radar-modal>header{padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));touch-action:auto}
   :root dialog.radar-modal>header::before{display:none}
   :root dialog.radar-modal>footer{padding:10px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));flex-wrap:wrap}
@@ -3013,7 +3027,10 @@ window.M = window.M || {};
     host.append(t);
     // Por encima de cualquier ventana abierta; si no, quedaría tapado
     if (host.showPopover) { host.popover = 'manual'; if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); }
-    if (tone !== 'wait') setTimeout(() => t.remove(), tone === 'neg' || undo ? 6000 : 2600);
+    if (tone !== 'wait') setTimeout(() => {
+      if (!calm()) t.animate({ opacity: [1, 0], transform: ['none', 'translateY(10px)'] }, { duration: 260, easing: 'ease-out', fill: 'forwards' });
+      setTimeout(() => t.remove(), calm() ? 0 : 260);
+    }, tone === 'neg' || undo ? 6000 : 2600);
     return t;
   }
   /** Ejecuta una acción y muestra el error de validación si lo hay. */
@@ -3049,7 +3066,7 @@ window.M = window.M || {};
      Todo es adorno: la acción ya ocurrió y nada espera por la animación. */
   const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
   const onPhone = () => matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches;
-  const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  const EASE = 'cubic-bezier(.32,.72,0,1)';
   const motion = M.motion = {
     /** Deja una copia que se desvanece donde estaba la ventana. */
     leave(el, side) {
@@ -3062,14 +3079,38 @@ window.M = window.M || {};
       const fix = { position: 'fixed', inset: 'auto', margin: '0', left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px', 'max-width': 'none', 'max-height': 'none', 'min-height': '0',
         display: look.display, 'flex-direction': look.flexDirection, 'border-radius': look.borderRadius, background: look.background, translate: 'none', animation: 'none', 'z-index': '60', 'pointer-events': 'none', overflow: 'hidden' };
       for (const [k, v] of Object.entries(fix)) copy.style.setProperty(k, v, 'important');
-      const shade = h('div.leaving-shade'), layer = h('div', { 'aria-hidden': 'true' }, shade, copy);
+      const shade = side ? null : h('div.leaving-shade'), layer = h('div', { 'aria-hidden': 'true' }, shade, copy);
       document.body.append(layer);
       const from = el.scrollTop, inner = el.querySelector('.drawer-body,.modal-body')?.scrollTop;
       copy.scrollTop = from;
       if (inner) copy.querySelector('.drawer-body,.modal-body').scrollTop = inner;
-      shade.animate({ opacity: [1, 0] }, { duration: 200, fill: 'forwards' });
-      copy.animate({ opacity: [1, 0], transform: ['none', onPhone() ? 'translateY(9%)' : side ? 'none' : 'scale(.97)'] }, { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
-      setTimeout(() => layer.remove(), 200);
+      shade?.animate({ opacity: [1, 0] }, { duration: 300, easing: 'ease-out', fill: 'forwards' });
+      // En el teléfono una ventana baja entera; lo que ocupa la pantalla se desvanece
+      const falls = onPhone() && !side && box.height < innerHeight - 1;
+      copy.animate(falls ? { transform: ['none', `translateY(${innerHeight - box.top}px)`] } : { opacity: [1, 0], transform: ['none', side ? onPhone() ? 'translateY(18px)' : 'none' : 'scale(.97)'] }, { duration: falls ? 380 : side ? 220 : 280, easing: falls ? EASE : 'ease-out', fill: 'forwards' });
+      setTimeout(() => layer.remove(), falls ? 380 : 300);
+    },
+    /** Lo que llenaba la pantalla se aclara hasta dejar ver lo de debajo. */
+    veil(color) {
+      if (calm()) return;
+      const el = h('div.veil', { 'aria-hidden': 'true', style: 'background:' + color });
+      document.body.append(el);
+      el.animate({ opacity: [1, 0] }, { duration: 320, easing: 'ease-out', fill: 'forwards' });
+      setTimeout(() => el.remove(), 320);
+    },
+    /** La cartelera anterior se funde sobre la nueva. */
+    melt(stage) {
+      if (!stage.isConnected || calm()) return;
+      stage.parentElement.querySelector('.bb-ghost')?.remove();
+      const old = stage.cloneNode(true);
+      old.classList.add('bb-ghost'); old.inert = true; old.setAttribute('aria-hidden', 'true');
+      for (const [k, v] of Object.entries({ position: 'absolute', inset: 'auto', margin: '0', left: stage.offsetLeft + 'px', top: stage.offsetTop + 'px', width: stage.offsetWidth + 'px', height: stage.offsetHeight + 'px' })) old.style.setProperty(k, v, 'important');
+      stage.after(old);
+      old.animate({ opacity: [1, 0] }, { duration: 620, easing: 'ease-in-out', fill: 'forwards' });
+      // Un título se va antes de que llegue el otro: nunca se pisan
+      for (const x of old.querySelectorAll('.bb-text,.bb-cover')) x.animate({ opacity: [1, 0] }, { duration: 180, easing: 'ease-out', fill: 'forwards' });
+      queueMicrotask(() => { for (const x of stage.querySelectorAll('.bb-text,.bb-cover')) x.animate({ opacity: [0, 1], transform: ['translateY(12px)', 'none'] }, { duration: 460, delay: 170, easing: EASE, fill: 'backwards' }); });
+      setTimeout(() => old.remove(), 620);
     },
     from: null,
     /** La portada que tocaste crece hasta la ficha. */
@@ -3082,7 +3123,7 @@ window.M = window.M || {};
       const end = cover.getBoundingClientRect();
       if (!end.width || end.top > innerHeight) return;
       drawer.classList.add('fly');
-      cover.animate([{ transformOrigin: '0 0', transform: `translate(${start.box.left - end.left}px,${start.box.top - end.top}px) scale(${start.box.width / end.width},${start.box.height / end.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 380, easing: EASE });
+      cover.animate([{ transformOrigin: '0 0', transform: `translate(${start.box.left - end.left}px,${start.box.top - end.top}px) scale(${start.box.width / end.width},${start.box.height / end.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 540, easing: EASE });
     }
   };
   document.addEventListener('click', e => {
@@ -3111,8 +3152,8 @@ window.M = window.M || {};
         mark.remove(); now.classList.remove('gliding'); if (loose) now.style.position = '';
         if (on) { on.getBoundingClientRect(); getComputedStyle(on).backgroundColor; requestAnimationFrame(() => { on.style.transition = ''; }); }
       };
-      mark.animate([{ transform: `translateX(${was.left - box.left}px)`, width: was.width + 'px' }, { transform: 'none', width: box.width + 'px' }], { duration: 300, easing: EASE }).onfinish = end;
-      setTimeout(end, 340);
+      mark.animate([{ transform: `translateX(${was.left - box.left}px)`, width: was.width + 'px' }, { transform: 'none', width: box.width + 'px' }], { duration: 400, easing: EASE }).onfinish = end;
+      setTimeout(end, 440);
     }));
   }, true);
 
@@ -3135,7 +3176,7 @@ window.M = window.M || {};
   /** En el teléfono, la ventana se cierra tirando de su cabecera hacia abajo. */
   function swipeDown(dlg, handle, dismiss) {
     let from = null, by = 0;
-    const back = () => { from = null; dlg.style.transition = 'translate .2s'; dlg.style.translate = ''; };
+    const back = () => { from = null; dlg.style.transition = 'translate .4s ' + EASE; dlg.style.translate = ''; };
     handle.addEventListener('touchstart', e => { if (e.target.closest('button')) return; from = e.touches[0].clientY; by = 0; dlg.style.transition = 'none'; }, { passive: true });
     handle.addEventListener('touchmove', e => {
       if (from === null) return;
@@ -6485,7 +6526,7 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       const dlg = h('dialog.viewer', { 'aria-label': rec.title, onclick: e => { if (e.target === dlg) shut(); } },
         h('header', iconBtn('x', 'Cerrar', () => shut()), h('b', rec.title), M.fileLink(rec.document_path || rec.cover_path, 'Descargar'),
           rec.kind === 'certification' ? iconBtn('trash', 'Borrar certificado', () => dropCert(rec, shut)) : null), h('img', { src: img.src, alt: img.alt }));
-      const shut = () => { dlg.close(); dlg.remove(); };
+      const shut = () => { M.motion.veil('#0f0e0c'); dlg.close(); dlg.remove(); };
       dlg.addEventListener('cancel', e => { e.preventDefault(); shut(); });
       document.body.append(dlg);
       dlg.showModal();
@@ -6807,6 +6848,7 @@ window.M = window.M || {};
     const stage = h('div.bb-stage');
     const dots = h('div.bb-dots');
     const paint = () => {
+      M.motion.melt(stage);
       const i = featured[slide], rec = i && i.rec;
       const hue = rec ? [...rec.title].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 5 : 0;
       stage.className = 'bb-stage h' + hue + ' ' + (rec ? tone(rec.topic_id) : 'tn');
@@ -7551,7 +7593,7 @@ window.M = window.M || {};
     const input = h('input', { type: 'search', placeholder: 'Escribe lo que buscas…', 'aria-label': 'Buscar', enterkeyhint: 'search', autocomplete: 'off', oninput: () => draw() });
     const dlg = h('dialog.finder', { 'aria-label': 'Buscar' },
       h('div.finder-head', h('label', icon('search', 18), input), h('button.finder-close', { type: 'button', onclick: () => close() }, 'Cancelar')), chips, list);
-    const close = () => { dlg.close(); dlg.remove(); };
+    const close = () => { M.motion.veil(getComputedStyle(dlg).backgroundColor); dlg.close(); dlg.remove(); };
     const item = (n, words) => {
       const rec = store.record(n.id);
       return h('button.shelf-item', { type: 'button', onclick: () => { close(); open(n.id); } }, M.thumb(rec),
@@ -7590,7 +7632,7 @@ window.M = window.M || {};
     const list = h('ul.rows', { role: 'listbox' });
     const input = h('input', { type: 'search', placeholder: only === 'course' ? 'Buscar un curso…' : matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches ? 'Buscar…' : 'Buscar en la biblioteca…', 'aria-label': 'Búsqueda global' });
     const dlg = h('dialog.modal.palette', h('div.palette-input', icon('search'), input, h('button.btn.palette-close', { type: 'button', onclick: () => close() }, 'Cerrar')), list);
-    const close = () => { dlg.close(); dlg.remove(); };
+    const close = () => { M.motion.leave(dlg); dlg.close(); dlg.remove(); };
     const go = n => { close(); open(n.id); };
     const recent = () => {
       const ids = [...store.all('sessions')].sort((a, b) => b.on_date.localeCompare(a.on_date)).map(x => x.node_id);
@@ -7830,6 +7872,7 @@ window.M = window.M || {};
     if(records.some(r=>r.type==='attributes'?r.target.matches?.('dialog'):[...r.addedNodes,...r.removedNodes].some(n=>n.id==='gate'||n.matches?.('dialog,.viewer,.drawer,.page,.bb-stage'))))trackChrome();
   }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
   function setTheme(theme) {
+    M.motion.veil(getComputedStyle(document.body).backgroundColor);
     applyTheme(theme);
     M.cloud?.touch();
     render();
