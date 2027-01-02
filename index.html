@@ -8177,12 +8177,16 @@ window.M = window.M || {};
   'use strict';
   const { h, store, files } = M;
   const { btn, modal, confirmBox, toast } = M.ui;
-  const URL_ = 'https://sxzpfkhqmovtebvbeldi.supabase.co';
-  const APIKEY = 'sb_publishable_wIrRFESN9sJttjLVHGjPCw_n5vromxC';
+  // La misma base y la misma cuenta que Vive y soma
+  const URL_ = 'https://sghlpmhiihmnaulibcja.supabase.co';
+  const APIKEY = 'sb_publishable_bhei3BYBE_HH84SJjFOqhw_0dNcJy9L';
+  // Donde estaba mentis antes: solo se lee, para traer los datos la primera vez
+  const OLD_URL = 'https://sxzpfkhqmovtebvbeldi.supabase.co';
+  const OLD_KEY = 'sb_publishable_wIrRFESN9sJttjLVHGjPCw_n5vromxC';
   const KEY = 'mentis.cloud';
 
   // La sesión queda abierta en este navegador hasta que la persona la cierra. Solo la sesión: los datos viven en la cuenta.
-  const SESSION = 'mentis-sesion';
+  const SESSION = 'mentis-sesion-vive', OLD_SESSION = 'mentis-sesion';
   const stored = () => { try { return JSON.parse(localStorage.getItem(SESSION)); } catch (e) { return null; } };
   let session = null;
   try {
@@ -8204,15 +8208,15 @@ window.M = window.M || {};
   const state = { note: '', timer: null, queue: Promise.resolve(), applying: false, asking: false, asked: false };
   const say = note => { state.note = note; const el = document.querySelector('.cloud-status'); if (el) el.textContent = note; };
 
-  const MESSAGES = { invalid_credentials: 'Correo o contraseña incorrectos. Si ya usas oken, es la misma contraseña.', email_not_confirmed: 'Falta confirmar tu correo: abre el enlace que te enviamos.',
+  const MESSAGES = { invalid_credentials: 'Correo o contraseña incorrectos. Es la misma contraseña que en Vive.', email_not_confirmed: 'Falta confirmar tu correo: abre el enlace que te enviamos.',
     weak_password: 'La contraseña es muy débil: usa al menos 8 caracteres.', over_email_send_rate_limit: 'Se enviaron demasiados correos. Espera un rato e inténtalo otra vez.',
     signup_disabled: 'Las cuentas nuevas están desactivadas.', validation_failed: 'Revisa el correo y la contraseña.', email_address_invalid: 'Ese correo no es válido.',
     same_password: 'Usa una contraseña distinta a la actual.', over_request_rate_limit: 'Demasiados intentos. Espera unos minutos.' };
 
-  async function call(path, { method = 'GET', body, headers = {}, token, raw } = {}) {
+  async function call(path, { method = 'GET', body, headers = {}, token, raw, base = URL_, apikey = APIKEY } = {}) {
     let res;
     try {
-      res = await fetch(URL_ + path, { method, headers: { apikey: APIKEY, ...(token && { Authorization: 'Bearer ' + token }), ...(body && !raw && { 'Content-Type': 'application/json' }), ...headers }, body: body && (raw ? body : JSON.stringify(body)) });
+      res = await fetch(base + path, { method, headers: { apikey, ...(token && { Authorization: 'Bearer ' + token }), ...(body && !raw && { 'Content-Type': 'application/json' }), ...headers }, body: body && (raw ? body : JSON.stringify(body)) });
     } catch (e) { throw Object.assign(new Error('Sin conexión con el servidor.'), { offline: true }); }
     if (!res.ok) {
       let info = {};
@@ -8445,12 +8449,60 @@ window.M = window.M || {};
     later();
   }
 
-  async function signIn(email, password) {
+  /* Mudanza: si la cuenta aún no tiene datos de mentis, se copian de donde estaban. Allí no se borra ni se cambia nada.
+     La fila de datos se guarda al final: si algo se corta, la próxima vez se vuelve a intentar. */
+  const old = (path, token, opts = {}) => call(path, { ...opts, token, base: OLD_URL, apikey: OLD_KEY });
+  async function oldAccess(email, password) {
+    const grant = async (type, body) => (await call('/auth/v1/token?grant_type=' + type, { method: 'POST', body, base: OLD_URL, apikey: OLD_KEY })).json();
+    for (const key of [OLD_SESSION, KEY]) {
+      let kept = null;
+      try { kept = JSON.parse(localStorage.getItem(key)); } catch (e) { /* ilegible */ }
+      if (!kept?.refresh || String(kept.email).toLowerCase() !== email.toLowerCase()) continue;
+      try { return await grant('refresh_token', { refresh_token: kept.refresh }); } catch (e) { if (e.offline) throw e; }
+    }
+    try { return await grant('password', { email, password }); } catch (e) { if (e.offline || e.status !== 400) throw e; }
+    return null;
+  }
+  async function move(email, password, say_) {
+    const [here] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + read().uid + '&select=version')).json();
+    if (here) return;
+    const access = await oldAccess(email, password);
+    if (!access) throw Object.assign(new Error('Para traer tus datos, escribe la contraseña que usabas antes en mentis.'), { needsOld: true });
+    const token = access.access_token, from = access.user.id, uid = read().uid;
+    const [row] = await (await old('/rest/v1/mentis_datos?user_id=eq.' + from + '&select=data,version,updated_at', token)).json();
+    if (!row) return;
+    say_('Trayendo tus archivos…');
+    const list = await (await old('/storage/v1/object/list/mentis', token, { method: 'POST', body: { prefix: from, limit: 1000 } })).json();
+    const there = await cloudFiles(uid);
+    for (const { name } of list) {
+      if (there.has(name)) continue;
+      const blob = await (await old('/storage/v1/object/authenticated/mentis/' + from + '/' + encodeURIComponent(name), token)).blob();
+      await authed('/storage/v1/object/mentis/' + uid + '/' + encodeURIComponent(name), { method: 'POST', body: blob, raw: true, headers: { 'Content-Type': blob.type } });
+    }
+    say_('Trayendo tu historial…');
+    const [copied] = await (await authed('/rest/v1/mentis_versiones?user_id=eq.' + uid + '&select=id&limit=1')).json();
+    if (!copied) {
+      const ids = await (await old('/rest/v1/mentis_versiones?user_id=eq.' + from + '&select=id&order=id', token)).json();
+      for (const { id } of ids) {
+        const [v] = await (await old('/rest/v1/mentis_versiones?id=eq.' + id + '&select=data,saved_at,origen,created_at', token)).json();
+        if (v) await authed('/rest/v1/mentis_versiones', { method: 'POST', body: { user_id: uid, ...v } });
+      }
+    }
+    say_('Trayendo tus datos…');
+    await authed('/rest/v1/mentis_datos', { method: 'POST', body: { user_id: uid, data: row.data, version: row.version, updated_at: row.updated_at } });
+  }
+
+  async function signIn(email, password, { oldPassword, skip, say: say_ = () => {} } = {}) {
     const data = await (await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })).json();
     const before = state.lost?.uid === data.user?.id ? state.lost : { version: 0, dirty: false, changes: 0 };
     write(keep(before, data));
     state.asked = false;
     state.first = false;
+    // Si la mudanza falla no se sigue: así no se crea una cuenta vacía por encima de los datos
+    if (!skip) {
+      try { await move(email, oldPassword || password, say_); }
+      catch (e) { write(null); throw e; }
+    }
     // La puerta no se quita hasta que los datos están aquí: así nada se escribe sobre una app vacía
     let failed = null;
     await (state.queue = state.queue.then(step).catch(e => { failed = e; }));
@@ -8501,23 +8553,34 @@ window.M = window.M || {};
     const create = async (mail, pass) => {
       const back = location.origin + location.pathname;
       const data = await (await call('/auth/v1/signup?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: { email: mail, password: pass } })).json();
-      if (data.access_token) return signIn(mail, pass);
+      if (data.access_token) return enter({});
       // Con un correo que ya existe el servidor no envía nada y devuelve la lista de identidades vacía
       const taken = (data.identities || data.user?.identities)?.length === 0;
-      status.textContent = taken ? 'Ese correo ya tiene cuenta. Elige «Entrar»: es la misma contraseña que en oken.'
+      status.textContent = taken ? 'Ese correo ya tiene cuenta. Elige «Entrar»: es la misma contraseña que en Vive.'
         : 'Te enviamos un correo para confirmar la cuenta. Ábrelo y luego entra aquí.';
+    };
+    const oldPass = h('input', { id: 'gate-old', type: 'password', autocomplete: 'off' });
+    const skipOld = h('button.btn', { type: 'button', onclick: () => enter({ skip: true }) }, 'No tenía datos en mentis');
+    const oldBox = h('div.gate-old', { hidden: true }, h('label', 'Contraseña anterior de mentis', oldPass), skipOld);
+    const enter = async extra => {
+      submit.disabled = true;
+      status.textContent = 'Un momento…';
+      try { await signIn(email.value.trim(), password.value, { ...extra, say: t => { status.textContent = t; } }); }
+      catch (err) { status.textContent = err.message; if (err.needsOld) oldBox.hidden = false; }
+      submit.disabled = false;
     };
     const form = h('form.gate-card', { onsubmit: async e => {
       e.preventDefault();
+      if (mode !== 'crear') return enter({ oldPassword: oldPass.value });
       submit.disabled = true;
       status.textContent = 'Un momento…';
-      try { await (mode === 'crear' ? create : signIn)(email.value.trim(), password.value); }
+      try { await create(email.value.trim(), password.value); }
       catch (err) { status.textContent = err.message; }
       submit.disabled = false;
     } },
-      h('h1', 'mentis'), h('p', 'Tu conocimiento, en tu cuenta.'),
+      h('h1', 'mentis'), h('p', 'Tu conocimiento, en tu cuenta de Vive.'),
       h('div.gate-tabs', choice),
-      h('label', 'Correo', email), h('label', 'Contraseña', password), submit, status);
+      h('label', 'Correo', email), h('label', 'Contraseña', password), oldBox, submit, status);
     for (const id of ['bar', 'main', 'mobile-dock']) document.getElementById(id)?.setAttribute('inert', '');
     document.body.append(h('div', { id: 'gate' }, form));
     if (!matchMedia('(pointer:coarse)').matches) email.focus();
@@ -8550,10 +8613,10 @@ window.M = window.M || {};
     const save = async close => {
       if (!one.reportValidity() || !two.reportValidity()) return;
       if (one.value !== two.value) return (status.textContent = 'Las dos contraseñas no coinciden.');
-      try { await authed('/auth/v1/user', { method: 'PUT', body: { password: one.value } }); close(); toast('Contraseña cambiada. Vale también para oken.'); }
+      try { await authed('/auth/v1/user', { method: 'PUT', body: { password: one.value } }); close(); toast('Contraseña cambiada. Vale también para Vive y soma.'); }
       catch (e) { status.textContent = e.message; }
     };
-    modal('Cambiar contraseña', h('div.gcal', h('p', 'Es la misma cuenta que en oken: la nueva contraseña vale en las dos.'), h('label', 'Contraseña nueva', one), h('label', 'Repítela', two), status),
+    modal('Cambiar contraseña', h('div.gcal', h('p', 'Es la misma cuenta que en Vive y soma: la nueva contraseña vale en todas.'), h('label', 'Contraseña nueva', one), h('label', 'Repítela', two), status),
       close => [btn('Guardar contraseña', () => save(close), { kind: 'primary' })]);
   }
 
