@@ -22,7 +22,6 @@ La rama `claude/historial-antes-1.1` guarda todo lo anterior a la versión 1.1: 
 ## Tus datos
 
 - Hace falta una cuenta e internet. Los datos se guardan en tu cuenta (Supabase, la misma de Vive y soma) y cada persona ve solo lo suyo.
-- La primera vez que entras, se copian tus datos desde donde estaban antes. Allí no se borra nada.
 - En el navegador solo queda la sesión, abierta hasta que se cierre en Ajustes. En un equipo prestado, ciérrala al terminar.
 - La URL para TickTick es opcional: quien la tenga puede ver los títulos y fechas.
 - Este repositorio es público: no subas aquí datos personales.

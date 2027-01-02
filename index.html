@@ -7341,7 +7341,7 @@ window.M = window.M || {};
   /* URL del calendario (para TickTick y demás): mentis sube una copia a un servidor cada vez que algo cambia.
      Quien tiene la URL puede leerlo; solo tu cuenta, que guarda la clave de escritura, puede cambiarlo. */
   const FKEY = 'mentis.feed';
-  const FEED = 'https://sxzpfkhqmovtebvbeldi.supabase.co/functions/v1/mentis-calendario';
+  const FEED = 'https://sghlpmhiihmnaulibcja.supabase.co/functions/v1/mentis-calendario';
   let fKeys = null;
   try { fKeys = JSON.parse(localStorage.getItem(FKEY)); } catch (e) { /* sin clave antigua */ }
   const fRead = () => fKeys, fWrite = v => { fKeys = v; };
@@ -8180,13 +8180,10 @@ window.M = window.M || {};
   // La misma base y la misma cuenta que Vive y soma
   const URL_ = 'https://sghlpmhiihmnaulibcja.supabase.co';
   const APIKEY = 'sb_publishable_bhei3BYBE_HH84SJjFOqhw_0dNcJy9L';
-  // Donde estaba mentis antes: solo se lee, para traer los datos la primera vez
-  const OLD_URL = 'https://sxzpfkhqmovtebvbeldi.supabase.co';
-  const OLD_KEY = 'sb_publishable_wIrRFESN9sJttjLVHGjPCw_n5vromxC';
   const KEY = 'mentis.cloud';
 
   // La sesión queda abierta en este navegador hasta que la persona la cierra. Solo la sesión: los datos viven en la cuenta.
-  const SESSION = 'mentis-sesion-vive', OLD_SESSION = 'mentis-sesion', MOVED = 'mentis-mudado';
+  const SESSION = 'mentis-sesion-vive';
   const stored = () => { try { return JSON.parse(localStorage.getItem(SESSION)); } catch (e) { return null; } };
   let session = null;
   try {
@@ -8213,10 +8210,10 @@ window.M = window.M || {};
     signup_disabled: 'Las cuentas nuevas están desactivadas.', validation_failed: 'Revisa el correo y la contraseña.', email_address_invalid: 'Ese correo no es válido.',
     same_password: 'Usa una contraseña distinta a la actual.', over_request_rate_limit: 'Demasiados intentos. Espera unos minutos.' };
 
-  async function call(path, { method = 'GET', body, headers = {}, token, raw, base = URL_, apikey = APIKEY } = {}) {
+  async function call(path, { method = 'GET', body, headers = {}, token, raw } = {}) {
     let res;
     try {
-      res = await fetch(base + path, { method, headers: { apikey, ...(token && { Authorization: 'Bearer ' + token }), ...(body && !raw && { 'Content-Type': 'application/json' }), ...headers }, body: body && (raw ? body : JSON.stringify(body)) });
+      res = await fetch(URL_ + path, { method, headers: { apikey: APIKEY, ...(token && { Authorization: 'Bearer ' + token }), ...(body && !raw && { 'Content-Type': 'application/json' }), ...headers }, body: body && (raw ? body : JSON.stringify(body)) });
     } catch (e) { throw Object.assign(new Error('Sin conexión con el servidor.'), { offline: true }); }
     if (!res.ok) {
       let info = {};
@@ -8449,67 +8446,16 @@ window.M = window.M || {};
     later();
   }
 
-  /* Mudanza: si la cuenta aún no tiene datos de mentis, se copian de donde estaban. Allí no se borra ni se cambia nada.
-     La fila de datos se guarda al final: si algo se corta, la próxima vez se vuelve a intentar. */
-  const old = (path, token, opts = {}) => call(path, { ...opts, token, base: OLD_URL, apikey: OLD_KEY });
-  async function oldAccess(email, password) {
-    const grant = async (type, body) => (await call('/auth/v1/token?grant_type=' + type, { method: 'POST', body, base: OLD_URL, apikey: OLD_KEY })).json();
-    for (const key of [OLD_SESSION, KEY]) {
-      let kept = null;
-      try { kept = JSON.parse(localStorage.getItem(key)); } catch (e) { /* ilegible */ }
-      if (!kept?.refresh || String(kept.email).toLowerCase() !== email.toLowerCase()) continue;
-      try { return await grant('refresh_token', { refresh_token: kept.refresh }); } catch (e) { if (e.offline) throw e; }
-    }
-    try { return await grant('password', { email, password }); } catch (e) { if (e.offline || e.status !== 400) throw e; }
-    return null;
-  }
-  async function move(email, password, say_) {
-    const [here] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + read().uid + '&select=data')).json();
-    // Una fila vacía no cuenta como «ya tiene datos»
-    if (here && !isEmpty(here.data.db)) return;
-    const access = await oldAccess(email, password);
-    if (!access) throw Object.assign(new Error('Ahora escribe también tu contraseña de oken, solo esta vez, para traer tus datos.'), { needsOld: true });
-    const token = access.access_token, from = access.user.id, uid = read().uid;
-    const [row] = await (await old('/rest/v1/mentis_datos?user_id=eq.' + from + '&select=data,version,updated_at', token)).json();
-    if (!row) return;
-    say_('Trayendo tus archivos…');
-    const list = await (await old('/storage/v1/object/list/mentis', token, { method: 'POST', body: { prefix: from, limit: 1000 } })).json();
-    const there = await cloudFiles(uid);
-    for (const { name } of list) {
-      if (there.has(name)) continue;
-      const blob = await (await old('/storage/v1/object/authenticated/mentis/' + from + '/' + encodeURIComponent(name), token)).blob();
-      await authed('/storage/v1/object/mentis/' + uid + '/' + encodeURIComponent(name), { method: 'POST', body: blob, raw: true, headers: { 'Content-Type': blob.type } });
-    }
-    say_('Trayendo tu historial…');
-    const [copied] = await (await authed('/rest/v1/mentis_versiones?user_id=eq.' + uid + '&select=id&limit=1')).json();
-    if (!copied) {
-      const ids = await (await old('/rest/v1/mentis_versiones?user_id=eq.' + from + '&select=id&order=id', token)).json();
-      for (const { id } of ids) {
-        const [v] = await (await old('/rest/v1/mentis_versiones?id=eq.' + id + '&select=data,saved_at,origen,created_at', token)).json();
-        if (v) await authed('/rest/v1/mentis_versiones', { method: 'POST', body: { user_id: uid, ...v } });
-      }
-    }
-    say_('Trayendo tus datos…');
-    await authed('/rest/v1/mentis_datos?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: { user_id: uid, data: row.data, version: row.version, updated_at: row.updated_at } });
-  }
-
-  async function signIn(email, password, { oldPassword, skip, say: say_ = () => {} } = {}) {
+  async function signIn(email, password) {
     const data = await (await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })).json();
     const before = state.lost?.uid === data.user?.id ? state.lost : { version: 0, dirty: false, changes: 0 };
-    // Sin guardar la sesión todavía: si la página se recarga a media mudanza, se vuelve a entrar y se reintenta
-    session = keep(before, data);
+    write(keep(before, data));
     state.asked = false;
     state.first = false;
-    // Si la mudanza falla no se sigue: así no se crea una cuenta vacía por encima de los datos
-    // La mudanza va en la misma fila de operaciones: la sincronización automática espera a que termine.
     // La puerta no se quita hasta que los datos están aquí: así nada se escribe sobre una app vacía
     let failed = null;
-    await (state.queue = state.queue
-      .then(() => skip ? null : move(email, oldPassword || password, say_))
-      .then(() => { write(read()); return step(); })
-      .catch(e => { failed = e; write(null); }));
-    if (failed) throw failed;
-    if (!skip) localStorage.setItem(MOVED, read().uid);
+    await (state.queue = state.queue.then(step).catch(e => { failed = e; }));
+    if (failed) { write(null); throw failed; }
     state.lost = null;
     hideGate();
     M.render();
@@ -8538,7 +8484,7 @@ window.M = window.M || {};
     for (const id of ['bar', 'main', 'mobile-dock']) document.getElementById(id)?.removeAttribute('inert');
   }
 
-  /* Como en oken: se elige «Entrar» o «Crear cuenta» y hay un solo botón. */
+  /* Se elige «Entrar» o «Crear cuenta» y hay un solo botón. */
   function showGate(note) {
     if (document.getElementById('gate')) return;
     let mode = 'entrar';
@@ -8556,34 +8502,23 @@ window.M = window.M || {};
     const create = async (mail, pass) => {
       const back = location.origin + location.pathname;
       const data = await (await call('/auth/v1/signup?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: { email: mail, password: pass } })).json();
-      if (data.access_token) return enter({});
+      if (data.access_token) return signIn(mail, pass);
       // Con un correo que ya existe el servidor no envía nada y devuelve la lista de identidades vacía
       const taken = (data.identities || data.user?.identities)?.length === 0;
       status.textContent = taken ? 'Ese correo ya tiene cuenta. Elige «Entrar»: es la misma contraseña que en Vive.'
         : 'Te enviamos un correo para confirmar la cuenta. Ábrelo y luego entra aquí.';
     };
-    const oldPass = h('input', { id: 'gate-old', type: 'password', autocomplete: 'off' });
-    const skipOld = h('button.btn', { type: 'button', onclick: () => enter({ skip: true }) }, 'No tenía datos en mentis');
-    const oldBox = h('div.gate-old', { hidden: true }, h('label', 'Tu contraseña de oken (solo esta vez)', oldPass), skipOld);
-    const enter = async extra => {
-      submit.disabled = true;
-      status.textContent = 'Un momento…';
-      try { await signIn(email.value.trim(), password.value, { ...extra, say: t => { status.textContent = t; } }); }
-      catch (err) { status.textContent = err.message; if (err.needsOld) oldBox.hidden = false; }
-      submit.disabled = false;
-    };
     const form = h('form.gate-card', { onsubmit: async e => {
       e.preventDefault();
-      if (mode !== 'crear') return enter({ oldPassword: oldPass.value });
       submit.disabled = true;
       status.textContent = 'Un momento…';
-      try { await create(email.value.trim(), password.value); }
+      try { await (mode === 'crear' ? create : signIn)(email.value.trim(), password.value); }
       catch (err) { status.textContent = err.message; }
       submit.disabled = false;
     } },
       h('h1', 'mentis'), h('p', 'Tu conocimiento, en tu cuenta de Vive.'),
       h('div.gate-tabs', choice),
-      h('label', 'Correo', email), h('label', 'Contraseña', password), oldBox, submit, status);
+      h('label', 'Correo', email), h('label', 'Contraseña', password), submit, status);
     for (const id of ['bar', 'main', 'mobile-dock']) document.getElementById(id)?.setAttribute('inert', '');
     document.body.append(h('div', { id: 'gate' }, form));
     if (!matchMedia('(pointer:coarse)').matches) email.focus();
@@ -8595,18 +8530,6 @@ window.M = window.M || {};
     const status = h('p.gate-status', { role: 'status' }, 'Abriendo tu cuenta…');
     const actions = h('div.actions');
     document.body.append(h('div', { id: 'gate' }, h('div.gate-card', h('h1', 'mentis'), status, actions)));
-    // Sesión abierta sobre una cuenta todavía vacía: hay que entrar otra vez para que se copien los datos
-    const uid = read().uid;
-    if (localStorage.getItem(MOVED) !== uid) {
-      try {
-        const [here] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + uid + '&select=data')).json();
-        if (!here || isEmpty(here.data.db)) {
-          write(null); hideGate();
-          return showGate('Para traer tus datos, entra una vez más con tu contraseña de Vive.');
-        }
-        localStorage.setItem(MOVED, uid);
-      } catch (e) { /* sin conexión: abajo se avisa y se puede reintentar */ }
-    }
     let failed = null;
     await (state.queue = state.queue.then(step).catch(e => { failed = e; }));
     if (failed && read()) {
