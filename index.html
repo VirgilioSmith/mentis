@@ -8186,7 +8186,7 @@ window.M = window.M || {};
   const KEY = 'mentis.cloud';
 
   // La sesión queda abierta en este navegador hasta que la persona la cierra. Solo la sesión: los datos viven en la cuenta.
-  const SESSION = 'mentis-sesion-vive', OLD_SESSION = 'mentis-sesion';
+  const SESSION = 'mentis-sesion-vive', OLD_SESSION = 'mentis-sesion', MOVED = 'mentis-mudado';
   const stored = () => { try { return JSON.parse(localStorage.getItem(SESSION)); } catch (e) { return null; } };
   let session = null;
   try {
@@ -8468,7 +8468,7 @@ window.M = window.M || {};
     // Una fila vacía no cuenta como «ya tiene datos»
     if (here && !isEmpty(here.data.db)) return;
     const access = await oldAccess(email, password);
-    if (!access) throw Object.assign(new Error('Para traer tus datos, escribe la contraseña que usabas antes en mentis.'), { needsOld: true });
+    if (!access) throw Object.assign(new Error('Ahora escribe también tu contraseña de oken, solo esta vez, para traer tus datos.'), { needsOld: true });
     const token = access.access_token, from = access.user.id, uid = read().uid;
     const [row] = await (await old('/rest/v1/mentis_datos?user_id=eq.' + from + '&select=data,version,updated_at', token)).json();
     if (!row) return;
@@ -8509,6 +8509,7 @@ window.M = window.M || {};
       .then(() => { write(read()); return step(); })
       .catch(e => { failed = e; write(null); }));
     if (failed) throw failed;
+    if (!skip) localStorage.setItem(MOVED, read().uid);
     state.lost = null;
     hideGate();
     M.render();
@@ -8563,7 +8564,7 @@ window.M = window.M || {};
     };
     const oldPass = h('input', { id: 'gate-old', type: 'password', autocomplete: 'off' });
     const skipOld = h('button.btn', { type: 'button', onclick: () => enter({ skip: true }) }, 'No tenía datos en mentis');
-    const oldBox = h('div.gate-old', { hidden: true }, h('label', 'Contraseña anterior de mentis', oldPass), skipOld);
+    const oldBox = h('div.gate-old', { hidden: true }, h('label', 'Tu contraseña de oken (solo esta vez)', oldPass), skipOld);
     const enter = async extra => {
       submit.disabled = true;
       status.textContent = 'Un momento…';
@@ -8594,6 +8595,18 @@ window.M = window.M || {};
     const status = h('p.gate-status', { role: 'status' }, 'Abriendo tu cuenta…');
     const actions = h('div.actions');
     document.body.append(h('div', { id: 'gate' }, h('div.gate-card', h('h1', 'mentis'), status, actions)));
+    // Sesión abierta sobre una cuenta todavía vacía: hay que entrar otra vez para que se copien los datos
+    const uid = read().uid;
+    if (localStorage.getItem(MOVED) !== uid) {
+      try {
+        const [here] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + uid + '&select=data')).json();
+        if (!here || isEmpty(here.data.db)) {
+          write(null); hideGate();
+          return showGate('Para traer tus datos, entra una vez más con tu contraseña de Vive.');
+        }
+        localStorage.setItem(MOVED, uid);
+      } catch (e) { /* sin conexión: abajo se avisa y se puede reintentar */ }
+    }
     let failed = null;
     await (state.queue = state.queue.then(step).catch(e => { failed = e; }));
     if (failed && read()) {
