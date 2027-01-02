@@ -2031,6 +2031,10 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .yt-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}.yt-study header .yt-actions{min-width:0}.yt-actions .btn{white-space:normal}
 /* En el teléfono, todo lo que se toca tiene sitio para el dedo */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
+  /* Con el teclado abierto, la ventana ocupa solo lo que se ve */
+  :root.typing:root dialog.modal[open]{margin-bottom:var(--lift);height:auto;max-height:calc(var(--seen) - 8px)}
+  :root.typing:root dialog.modal:not(.radar-modal)>footer{padding-top:8px;padding-bottom:8px}
+  :root.typing:root dialog.finder[open]{top:var(--seen-top);height:var(--seen);max-height:var(--seen)}
   :root:root .drawer .drawer-body .btn,:root:root .modal .modal-body .btn{min-height:40px}
   :root:root .link-edit{width:40px;height:40px}
   :root:root .finder-chips button{height:40px;padding:0 15px}
@@ -3210,6 +3214,30 @@ window.M = window.M || {};
       if (document.activeElement?.closest('dialog>header')) { dlg.tabIndex = -1; dlg.style.outline = 'none'; dlg.focus(); }
     }
     return close;
+  }
+  /* El teclado del teléfono tapa lo de abajo: la ventana se apoya encima de él, con «Guardar» a la vista. */
+  const view = window.visualViewport, root = document.documentElement;
+  let lifted = null;
+  const overKeyboard = () => {
+    const at = document.activeElement, dlg = at?.closest('dialog[open]'), tall = Math.max(innerHeight, root.clientHeight);
+    const on = onPhone() && view.scale < 1.05 && tall - view.height > 120 && dlg && at.matches('input,textarea,select');
+    if (!on) { if (lifted !== null) { lifted = null; root.classList.remove('typing'); } return; }
+    root.style.setProperty('--seen', view.height + 'px');
+    root.style.setProperty('--seen-top', view.offsetTop + 'px');
+    if (lifted === null) { lifted = 0; root.style.setProperty('--lift', '0px'); root.classList.add('typing'); }
+    if (dlg.matches('.modal')) {
+      lifted = Math.max(0, lifted + dlg.getBoundingClientRect().bottom - (view.offsetTop + view.height));
+      root.style.setProperty('--lift', lifted + 'px');
+    }
+    const body = at.closest('.modal-body');
+    if (!body) return;
+    const box = (at.closest('.field') || at).getBoundingClientRect(), frame = body.getBoundingClientRect();
+    if (box.bottom > frame.bottom - 8) body.scrollTop += Math.min(box.bottom - frame.bottom + 16, box.top - frame.top - 8);
+    else if (box.top < frame.top) body.scrollTop -= frame.top - box.top + 8;
+  };
+  if (view) {
+    for (const type of ['resize', 'scroll']) view.addEventListener(type, overKeyboard, { passive: true });
+    for (const type of ['focusin', 'focusout']) document.addEventListener(type, () => requestAnimationFrame(overKeyboard));
   }
   /** En el teléfono, la ventana se cierra tirando de su cabecera hacia abajo. */
   function swipeDown(dlg, handle, dismiss) {
@@ -6984,6 +7012,8 @@ window.M = window.M || {};
   const nodeOptions = current => store.all('nodes').filter(n => n.id === current || (M.LIBRARY_KINDS.includes(n.kind) && !M.courseEvidenceOf(store.db,n.id))).map(n => [n.id, KINDS[n.kind].one + ' · ' + n.title]);
   const remove = (t, row, what) => iconBtn('trash', 'Eliminar', () => confirmBox('Eliminar ' + what, '«' + row.title + '» se eliminará.', 'Eliminar', () => M.ui.erase([del(t, row.id)], 'Eliminado')));
 
+  // En el teléfono se ve un solo día: el «+» añade en ese
+  const mobileDay = () => matchMedia('(max-width:700px), (max-height:500px) and (pointer:coarse)').matches ? picked : null;
   function editActivity(a, preset = {}) {
     formModal(a ? 'Editar actividad' : 'Nueva actividad', [
       { k: 'title', label: 'Actividad', req: true, wide: true },
@@ -7542,7 +7572,7 @@ window.M = window.M || {};
       h('header.page-head.plan-head', h('h1', icon('calendar', 20), 'Plan'),
         h('div.tools', tabs([['horario', 'Horario'], ['ruta', 'Programa']], view, v => { view = v; inside = false; M.render(); }),
           view === 'ruta' && inside && (b => (b.classList.add('labeled'), b))(btn('Etapa', () => editStage(null), { kind: 'primary', icon: 'plus' })),
-          view !== 'ruta' && btn('Actividad', () => editActivity(null), { kind: 'primary', icon: 'plus' }))),
+          view !== 'ruta' && btn('Actividad', () => editActivity(null, mobileDay() ? { due_on: mobileDay() } : {}), { kind: 'primary', icon: 'plus' }))),
       body);
   }
 
