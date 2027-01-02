@@ -8464,8 +8464,9 @@ window.M = window.M || {};
     return null;
   }
   async function move(email, password, say_) {
-    const [here] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + read().uid + '&select=version')).json();
-    if (here) return;
+    const [here] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + read().uid + '&select=data')).json();
+    // Una fila vacía no cuenta como «ya tiene datos»
+    if (here && !isEmpty(here.data.db)) return;
     const access = await oldAccess(email, password);
     if (!access) throw Object.assign(new Error('Para traer tus datos, escribe la contraseña que usabas antes en mentis.'), { needsOld: true });
     const token = access.access_token, from = access.user.id, uid = read().uid;
@@ -8489,24 +8490,25 @@ window.M = window.M || {};
       }
     }
     say_('Trayendo tus datos…');
-    await authed('/rest/v1/mentis_datos', { method: 'POST', body: { user_id: uid, data: row.data, version: row.version, updated_at: row.updated_at } });
+    await authed('/rest/v1/mentis_datos?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: { user_id: uid, data: row.data, version: row.version, updated_at: row.updated_at } });
   }
 
   async function signIn(email, password, { oldPassword, skip, say: say_ = () => {} } = {}) {
     const data = await (await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })).json();
     const before = state.lost?.uid === data.user?.id ? state.lost : { version: 0, dirty: false, changes: 0 };
-    write(keep(before, data));
+    // Sin guardar la sesión todavía: si la página se recarga a media mudanza, se vuelve a entrar y se reintenta
+    session = keep(before, data);
     state.asked = false;
     state.first = false;
     // Si la mudanza falla no se sigue: así no se crea una cuenta vacía por encima de los datos
-    if (!skip) {
-      try { await move(email, oldPassword || password, say_); }
-      catch (e) { write(null); throw e; }
-    }
+    // La mudanza va en la misma fila de operaciones: la sincronización automática espera a que termine.
     // La puerta no se quita hasta que los datos están aquí: así nada se escribe sobre una app vacía
     let failed = null;
-    await (state.queue = state.queue.then(step).catch(e => { failed = e; }));
-    if (failed) { write(null); throw failed; }
+    await (state.queue = state.queue
+      .then(() => skip ? null : move(email, oldPassword || password, say_))
+      .then(() => { write(read()); return step(); })
+      .catch(e => { failed = e; write(null); }));
+    if (failed) throw failed;
     state.lost = null;
     hideGate();
     M.render();
