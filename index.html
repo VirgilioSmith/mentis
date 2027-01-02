@@ -2031,6 +2031,8 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .yt-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}.yt-study header .yt-actions{min-width:0}.yt-actions .btn{white-space:normal}
 /* Al abrir se ve solo el nombre; el sitio del aviso se guarda para que no salte */
 :root .gate-card p.gate-status.opening:empty{display:block;min-height:1.5em}
+/* Dos toques seguidos no agrandan la página */
+:where(a,button,input,select,textarea,summary,label){touch-action:manipulation}
 /* En el teléfono, todo lo que se toca tiene sitio para el dedo */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   /* Con el teclado abierto, la ventana ocupa solo lo que se ve */
@@ -3818,7 +3820,7 @@ window.M = window.M || {};
     const to = kind_ => moveKind(rec, kind_, () => {
       (shut || (() => box.querySelector('.modal-head button, header button')?.click()))();
       // Sin «hashchange», que cerraría el formulario recién abierto
-      if (location.hash.endsWith('/' + id)) { history.replaceState(null, '', '#/' + KINDS[kind_].route + '/' + id); M.render(); }
+      if (location.hash.endsWith('/' + id)) { history.replaceState(history.state, '', '#/' + KINDS[kind_].route + '/' + id); M.render(); }
       editRecord(kind_, id, {}, done);
     }, changed?.() ?? false);
     box.querySelector('form').prepend(h('div.field.wide.kind-pick', { role: 'group', 'aria-label': 'Tipo' }, h('span.seg', MOVABLE.map(k =>
@@ -8067,7 +8069,7 @@ window.M = window.M || {};
     requestAnimationFrame(() => { if (on) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2; });
   }
 
-  let lastPath = null, closing = false;
+  let lastPath = null, closing = false; let keepPlace = false;
   const places = {}; // por dónde ibas en cada sección, para volver ahí al cerrar una ficha
   function closeDrawer() {
     const { path, id } = route(), back = M.backTo;
@@ -8109,7 +8111,7 @@ window.M = window.M || {};
     if (moved && !closing) view.classList.add('enter');
     main.replaceChildren(store.db.demo ? h('span.demo-flag', 'Datos de prueba') : '', view);
     [...main.querySelectorAll('.page-body,.table-wrap,.page')].forEach((e, i) => { if (scrolls[i]) e.scrollTop = scrolls[i]; });
-    if (moved) { scrollTo({top:closing?(places[path]||0):0,behavior:'instant'}); }
+    if (moved) { scrollTo({top:closing||keepPlace?(places[path]||0):0,behavior:'instant'}); }
     else if(sameWindowY!=null&&Math.abs(scrollY-sameWindowY)>1)scrollTo({top:sameWindowY,behavior:'instant'});
     lastPath = path;
     document.title = (path ? spec.label + ' · ' : '') + 'mentis';
@@ -8127,14 +8129,29 @@ window.M = window.M || {};
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.getRegistration().then(x => x?.unregister()).catch(() => {});
     if (window.caches) caches.keys().then(keys => keys.filter(k => k.startsWith('mentis-')).forEach(k => caches.delete(k))).catch(() => {});
     store.listeners.push(render);
+    // Cada página visitada queda marcada: si al llegar ya lo estaba, es que se volvió atrás
+    const mark = () => { if (!history.state?.seen) history.replaceState({ seen: true }, ''); };
+    mark();
+    history.scrollRestoration = 'manual'; // el sitio de cada página lo recuerda render()
+    let tab = false;
+    document.addEventListener('click', e => { tab = !!e.target.closest?.('#mobile-dock a'); }, true);
     window.addEventListener('hashchange', e => {
+      const back = !!history.state?.seen, top = [...document.querySelectorAll('dialog[open]')].pop();
+      // Volver atrás con una ventana abierta cierra solo esa ventana, y pregunta si hay algo escrito
+      if (back && top) {
+        history.pushState({ seen: true }, '', e.oldURL);
+        if (top.dispatchEvent(new Event('cancel', { cancelable: true }))) { top.close(); top.remove(); }
+        return;
+      }
+      mark();
+      keepPlace = back || tab; tab = false;
       // Una ficha abierta desde Inicio o desde Plan vuelve allí al cerrarse
       const from = new URL(e.oldURL).hash || '#/', { id } = route();
       if (from === '#/' || from === '#/cronograma') M.backTo = id ? { id, from } : null;
       document.querySelectorAll('dialog').forEach(d => d.remove());
       closing = !id && /^#\/[^/]+\/./.test(from);
       render();
-      closing = false;
+      closing = keepPlace = false;
     });
     window.addEventListener('keydown', e => {
       if (document.getElementById('gate')) return;
