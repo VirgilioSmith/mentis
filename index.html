@@ -2029,11 +2029,14 @@ dialog.radar-modal .modal-body{flex:1 1 auto;min-height:0;overscroll-behavior:co
 .radar .axis.none .name{opacity:.76}
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){.radar-wrap>.radar{max-width:min(100%,460px);max-height:none}.radar-areas{scroll-snap-type:x proximity}.radar-areas button{scroll-snap-align:center}}
 .yt-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}.yt-study header .yt-actions{min-width:0}.yt-actions .btn{white-space:normal}
+/* Al abrir se ve solo el nombre; el sitio del aviso se guarda para que no salte */
+:root .gate-card p.gate-status.opening:empty{display:block;min-height:1.5em}
 /* En el teléfono, todo lo que se toca tiene sitio para el dedo */
 @media (max-width:700px), (max-height:500px) and (pointer:coarse){
   /* Con el teclado abierto, la ventana ocupa solo lo que se ve */
   :root.typing:root dialog.modal[open]{margin-bottom:var(--lift);height:auto;max-height:calc(var(--seen) - 8px)}
   :root.typing:root dialog.modal:not(.radar-modal)>footer{padding-top:8px;padding-bottom:8px}
+  dialog.viewer.pulled{border-radius:22px;overflow:hidden}
   :root.typing:root dialog.finder[open]{top:var(--seen-top);height:var(--seen);max-height:var(--seen)}
   :root:root .drawer .drawer-body .btn,:root:root .modal .modal-body .btn{min-height:40px}
   :root:root .link-edit{width:40px;height:40px}
@@ -3135,7 +3138,7 @@ window.M = window.M || {};
       let start = null, by = 0, on = false;
       const look = () => { el.classList.toggle('pulled', on); M.trackChrome?.(); };
       const back = () => { start = null; if (!on) return; on = false; el.style.transition = calm() ? 'none' : 'translate .4s ' + EASE; el.style.translate = '0 0'; setTimeout(() => { if (on || !el.isConnected) return; el.style.transition = el.style.translate = ''; look(); }, calm() ? 0 : 400); };
-      el.addEventListener('touchstart', e => { const t = e.touches[0]; start = e.touches.length === 1 && el.scrollTop <= 0 && !e.target.closest('input,textarea,select') ? { x: t.clientX, y: t.clientY, at: performance.now() } : null; by = 0; }, { passive: true });
+      el.addEventListener('touchstart', e => { const t = e.touches[0]; start = e.touches.length === 1 && el.scrollTop <= 0 && !(window.visualViewport?.scale > 1.05) && !e.target.closest('input,textarea,select') ? { x: t.clientX, y: t.clientY, at: performance.now() } : null; by = 0; }, { passive: true });
       el.addEventListener('touchmove', e => {
         if (!start) return;
         const dx = e.touches[0].clientX - start.x, dy = e.touches[0].clientY - start.y;
@@ -6592,10 +6595,18 @@ otra|derecho civil|derecho penal|derecho procesal|derecho romano|derecho constit
       const dlg = h('dialog.viewer', { 'aria-label': rec.title, onclick: e => { if (e.target === dlg) shut(); } },
         h('header', iconBtn('x', 'Cerrar', () => shut()), h('b', rec.title), M.fileLink(rec.document_path || rec.cover_path, 'Descargar'),
           rec.kind === 'certification' ? iconBtn('trash', 'Borrar certificado', () => dropCert(rec, shut)) : null), h('img', { src: img.src, alt: img.alt }));
-      const shut = () => { M.motion.veil('#0f0e0c'); dlg.close(); dlg.remove(); };
+      const shut = () => { if (!dlg.isConnected) return; M.motion.veil('#0f0e0c'); dlg.close(); dlg.remove(); };
+      // Tirando hacia abajo termina de bajar desde donde lo soltó el dedo
+      const drop = () => {
+        const end = () => { dlg.close(); dlg.remove(); };
+        if (matchMedia('(prefers-reduced-motion:reduce)').matches) return end();
+        dlg.style.transition = 'translate .28s ease-out'; dlg.style.translate = '0 100%'; dlg.style.pointerEvents = 'none';
+        setTimeout(end, 280);
+      };
       dlg.addEventListener('cancel', e => { e.preventDefault(); shut(); });
       document.body.append(dlg);
       dlg.showModal();
+      M.motion.pull(dlg, drop);
     } }, img);
     img.addEventListener('load',()=>{box.disabled=false;},{once:true});
     const fallback=()=>{box.closest('header')?.classList.remove('webbed');box.remove();};
@@ -8337,10 +8348,10 @@ window.M = window.M || {};
   }
 
   /** Trae la cuenta a este equipo. */
-  async function pull() {
-    const s = read(), changes = s.changes || 0;
+  async function pull(got) {
+    const s = read(), changes = got ? got.changes : s.changes || 0;
     say('Trayendo tus datos…');
-    const [row] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=data,version')).json();
+    const row = got ? got.row : (await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=data,version')).json())[0];
     const db = M.validateAll(row.data.db);
     db.demo = !!row.data.db.demo;
     remoteNames = row.data.names || {};
@@ -8370,8 +8381,10 @@ window.M = window.M || {};
   async function step() {
     const s = read();
     if (!s) return;
-    const [row] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=version')).json();
-    const useCloud = async () => { await pull(); await done(); };
+    // Al abrir aquí no hay nada: los datos se piden de una vez, sin preguntar antes la versión
+    const blank = () => (store.db.demo && !store.db.history.length) || isEmpty(store.db), opening = !s.version && !s.dirty && blank();
+    const [row] = await (await authed('/rest/v1/mentis_datos?user_id=eq.' + s.uid + '&select=' + (opening ? 'data,version' : 'version'))).json();
+    const useCloud = async () => { await pull(opening && { row, changes: s.changes || 0 }); await done(); };
     const discardLocal = async () => {
       if (!isEmpty(store.db) && !(store.db.demo && !store.db.history.length))
         await authed('/rest/v1/mentis_versiones', { method: 'POST', body: { user_id: s.uid, origen: 'equipo', data: { db: store.db, names: {} } } });
@@ -8380,7 +8393,7 @@ window.M = window.M || {};
     const useLocal = async () => { patch({ version: row ? row.version : 0 }); if (await push()) await done(); else say('Otro equipo acaba de guardar: se pondrá al día en un momento.'); };
     if (!s.version) { // primera vez en este navegador
       if (row) {
-        if ((store.db.demo && !store.db.history.length) || isEmpty(store.db)) return useCloud();
+        if (blank()) return useCloud();
         return choose('¿Qué datos usamos?', 'Tu cuenta ya tiene datos y este equipo también. El que no elijas se reemplaza.', [['Subir los de este equipo', useLocal], ['Usar los de mi cuenta', discardLocal, true]]);
       }
       if (!store.db.demo) { state.first = isEmpty(store.db); return useLocal(); }
@@ -8557,20 +8570,25 @@ window.M = window.M || {};
   /* Al abrir la página con la sesión guardada: se traen los datos antes de dejar tocar nada. */
   async function resume() {
     for (const id of ['bar', 'main', 'mobile-dock']) document.getElementById(id)?.setAttribute('inert', '');
-    const status = h('p.gate-status', { role: 'status' }, 'Abriendo tu cuenta…');
+    const status = h('p.gate-status.opening', { role: 'status' });
     const actions = h('div.actions');
     document.body.append(h('div', { id: 'gate' }, h('div.gate-card', h('h1', 'mentis'), status, actions)));
     let failed = null;
     await (state.queue = state.queue.then(step).catch(e => { failed = e; }));
     if (failed && read()) {
+      status.classList.remove('opening');
       status.textContent = failed.message;
+      // Al volver la señal se abre sola
+      const gate = document.getElementById('gate'), again = () => { removeEventListener('online', again); if (gate.isConnected) { hideGate(); resume(); } };
+      if (failed.offline) addEventListener('online', again);
       actions.replaceChildren(
         btn('Reintentar', () => { hideGate(); resume(); }, { kind: 'primary' }),
         btn('Cerrar sesión', () => { write(null); hideGate(); showGate(); }));
       return;
     }
+    if (failed) { hideGate(); return showGate('La sesión caducó. Entra otra vez.'); }
+    M.motion.veil(getComputedStyle(document.getElementById('gate')).backgroundColor);
     hideGate();
-    if (failed) return showGate('La sesión caducó. Entra otra vez.');
     M.render();
   }
 
